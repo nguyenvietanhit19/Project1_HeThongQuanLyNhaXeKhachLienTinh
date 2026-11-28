@@ -9,9 +9,53 @@ from zoneinfo import ZoneInfo
 import psycopg2.errors
 
 from app.repositories import chuyen_xe_repository as repo
+from app.repositories import nhat_ky_admin_repository as nhat_ky_admin_repo
+from app.repositories import phan_cong_dieu_do_repository as phan_cong_repo
 from app.repositories import xe_repository as xe_repo
+from app.services import dieu_do_service
 from app.services import gia_ve_service
+from app.services import thong_bao_khach_service as thong_bao
 from app.utils.loi import GiaTriLoi
+
+DUONG_DAN_CHUYEN_QUAN_LY = "/nhan-vien/quan-ly/chuyen.html"
+
+
+def duong_dan_chuyen_quan_ly(chu_trinh_id) -> str:
+    """Đường dẫn trong thông báo gửi QUẢN LÝ: mở trang Chuyến của chính quản lý, đúng chu trình — quản lý giám sát, không mở trang
+    Gán xe của điều độ viên (chốt 29/11/2026: quản lý không làm thay điều độ viên)."""
+    return f"{DUONG_DAN_CHUYEN_QUAN_LY}?chu_trinh={chu_trinh_id}" if chu_trinh_id else DUONG_DAN_CHUYEN_QUAN_LY
+
+
+def _ly_do_nhac(chuyen: dict) -> str:
+    if chuyen["trang_thai"] == "gap_su_co":
+        return "đang gặp sự cố"
+    if chuyen.get("dang_hoan"):
+        return "đang hoãn vì quá giờ mà chưa có xe"
+    if chuyen["trang_thai"] == "chua_khoi_hanh" and not chuyen.get("xe_id"):
+        return "chưa được gán xe"
+    return "cần kiểm tra"
+
+
+def nhac_dieu_do_vien(chuyen_id: str, quan_ly_id: str, ghi_chu: str | None) -> dict:
+    """Quản lý giám sát, không gán xe thay: thấy chuyến có vấn đề thì nhắc đúng điều độ viên phụ trách tuyến (thông báo mở thẳng
+    thẻ chu trình ở trang Gán xe). Ghi nhật ký thao tác của quản lý."""
+    chuyen = repo.tim_chuyen_theo_id_ql(chuyen_id)
+    if not chuyen:
+        raise GiaTriLoi("Không tìm thấy chuyến")
+    if chuyen["trang_thai"] in ("hoan_thanh", "da_huy"):
+        raise GiaTriLoi("Chuyến đã kết thúc, không cần nhắc điều độ viên")
+    nguoi_nhan = phan_cong_repo.danh_sach_dieu_do_vien_cua_tuyen(str(chuyen["tuyen_id"]))
+    if not nguoi_nhan:
+        raise GiaTriLoi(f"Tuyến {chuyen['ma_tuyen']} chưa có điều độ viên phụ trách — hãy phân công ở trang Tuyến")
+    ghi_chu = (ghi_chu or "").strip() or None
+    gio = chuyen["gio_khoi_hanh"].astimezone(MUI_GIO_VN).strftime("%H:%M %d/%m")
+    noi_dung = (f"Quản lý nhắc: chuyến {chuyen['ma']} ({chuyen['ten_tuyen']}, {gio}) {_ly_do_nhac(chuyen)} — cần xử lý."
+                + (f" Ghi chú: {ghi_chu}" if ghi_chu else ""))
+    for n in nguoi_nhan:
+        thong_bao.gui(str(n["id"]), noi_dung, duong_dan=dieu_do_service.duong_dan_chu_trinh(chuyen.get("chu_trinh_id")))
+    nhat_ky_admin_repo.ghi(quan_ly_id, "nhac_dieu_do_vien", "chuyen_xe", chuyen_id,
+                           f"{chuyen['ma']}: nhắc {', '.join(n['ho_ten'] for n in nguoi_nhan)}" + (f" — {ghi_chu}" if ghi_chu else ""))
+    return {"nguoi_nhan": [n["ho_ten"] for n in nguoi_nhan]}
 
 MUI_GIO_VN = ZoneInfo("Asia/Ho_Chi_Minh")
 
@@ -24,6 +68,8 @@ def danh_sach_chuyen(
     trang_thai: str | None,
     da_gan_xe: bool | None,
     lich_chay_id: str | None = None,
+    dang_hoan: bool | None = None,
+    chu_trinh_id: str | None = None,
 ) -> list[dict]:
     # tu_ngay/den_ngay là ngày lịch (không có giờ) theo giờ VN — quy đổi thành
     # mốc TIMESTAMPTZ đúng nửa đêm giờ VN, đến ngày lấy tới HẾT ngày đó (mốc
@@ -34,7 +80,7 @@ def danh_sach_chuyen(
         if den_ngay
         else None
     )
-    return repo.danh_sach_chuyen(tuyen_id, chieu, tu_thoi_diem, den_thoi_diem, trang_thai, da_gan_xe, lich_chay_id)
+    return repo.danh_sach_chuyen(tuyen_id, chieu, tu_thoi_diem, den_thoi_diem, trang_thai, da_gan_xe, lich_chay_id, dang_hoan, chu_trinh_id)
 
 
 def chi_tiet_chuyen(chuyen_id: str) -> dict:

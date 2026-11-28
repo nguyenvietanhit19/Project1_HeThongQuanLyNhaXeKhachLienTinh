@@ -108,6 +108,25 @@ def danh_sach_tuyen_cua_dieu_do_vien(nguoi_dung_id: str) -> list[dict]:
         release_connection(conn)
 
 
+def danh_sach_dieu_do_vien_cua_tuyen(tuyen_id: str) -> list[dict]:
+    """Điều độ viên đang hoạt động phụ trách tuyến kèm họ tên — quản lý "Nhắc điều độ viên phụ trách" một chuyến."""
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT nd.id, nd.ho_ten FROM dieu_do_vien_tuyen d
+                JOIN nguoi_dung nd ON nd.id = d.nguoi_dung_id
+                WHERE d.tuyen_id = %s AND nd.vai_tro = 'dieu_do_vien' AND nd.dang_hoat_dong = true
+                ORDER BY nd.ho_ten
+                """,
+                (tuyen_id,),
+            )
+            return _thanh_list(cur, cur.fetchall())
+    finally:
+        release_connection(conn)
+
+
 def danh_sach_id_dieu_do_vien_cua_tuyen(tuyen_id: str) -> list[str]:
     """Id các điều độ viên đang hoạt động phụ trách tuyến — dùng gửi cảnh báo sự cố (UC-17)."""
     conn = get_connection()

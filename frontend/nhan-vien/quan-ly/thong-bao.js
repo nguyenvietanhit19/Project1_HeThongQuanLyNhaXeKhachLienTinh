@@ -103,6 +103,14 @@
     return typeof duongDan === "string" && duongDan.startsWith("/nhan-vien/") && !duongDan.includes("//") ? duongDan : null;
   }
 
+  // Quản lý giám sát, không gán xe thay điều độ viên (chốt 29/11/2026): đường dẫn tới trang Gán xe (kể cả thông báo cũ đã lưu)
+  // được mở ở trang Chuyến của quản lý, đúng chu trình đó. Vai trò khác giữ nguyên đường dẫn.
+  function duongDanChoVaiTro(duongDan) {
+    if (!duongDan || localStorage.getItem("vai_tro") !== "quan_ly" || !duongDan.startsWith("/nhan-vien/dieu-do/gan-xe.html")) return duongDan;
+    const chuTrinh = new URL(duongDan, location.origin).searchParams.get("chu_trinh");
+    return "/nhan-vien/quan-ly/chuyen.html" + (chuTrinh ? `?chu_trinh=${encodeURIComponent(chuTrinh)}` : "?xem=dang_hoan");
+  }
+
   function veHuyHieu() {
     huyHieu.textContent = soChuaDoc > 99 ? "99+" : String(soChuaDoc);
     huyHieu.hidden = soChuaDoc === 0;
@@ -314,7 +322,7 @@
       /* vẫn cho đi tiếp */
     }
     dongBang();
-    const dich = duongDanAnToan(tb && tb.duong_dan);
+    const dich = duongDanChoVaiTro(duongDanAnToan(tb && tb.duong_dan));
     if (dich) {
       const url = new URL(dich, location.origin);
       if (url.pathname !== location.pathname) {

@@ -351,7 +351,7 @@ function hienThiDanhSach() {
   if (!ds.length) {
     let thongDiep = coLoc() ? "Không có chu trình nào khớp bộ lọc." : "Không có chu trình nào khởi hành trong khoảng này.";
     if (!dsTuyen.length) {
-      thongDiep = nguoiDung.vaiTro === "quan_ly" ? "Chưa có tuyến nào." : "Bạn chưa được phân công phụ trách tuyến nào — hãy liên hệ quản lý để được phân công.";
+      thongDiep = "Bạn chưa được phân công phụ trách tuyến nào — hãy liên hệ quản lý để được phân công.";
     }
     const moRong = dsTuyen.length && coLoc() && soNgay !== String(CUA_SO_TOI_DA_NGAY);
     gxDs.innerHTML = `<div class="kv-trong">${thongDiep}${moRong ? `<br><button type="button" class="nv-btn-secondary gx-mo-rong" id="gx-mo-rong">Tìm trong ${CUA_SO_TOI_DA_NGAY} ngày tới</button>` : ""}</div>`;
@@ -483,7 +483,7 @@ async function nhayToiChuTrinh(id) {
 
 // ---------- Khởi động ----------
 const CUA_SO_TOI_DA_NGAY = 7;
-const nguoiDung = yeuCauVaiTro("dieu_do_vien", "quan_ly");
+const nguoiDung = yeuCauVaiTro("dieu_do_vien"); // quản lý giám sát ở trang Chuyến của mình, không gán xe thay (chốt 29/11/2026)
 if (nguoiDung) {
   renderSidebar(document.getElementById("nv-sidebar"), "/nhan-vien/dieu-do/gan-xe.html", menuDieuDoCho(nguoiDung.vaiTro), "Điều độ");
   const selectCuaSo = document.getElementById("loc-cua-so");

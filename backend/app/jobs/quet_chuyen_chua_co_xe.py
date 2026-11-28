@@ -17,7 +17,7 @@ from app.repositories import dieu_do_repository as repo
 from app.repositories import nguoi_dung_repository as nguoi_dung_repo
 from app.repositories import thong_bao_repository as thong_bao_repo
 from app.repositories import ve_repository as ve_repo
-from app.services import dieu_do_service
+from app.services import chuyen_service, dieu_do_service
 from app.services import thong_bao_khach_service as thong_bao
 
 logger = logging.getLogger(__name__)
@@ -79,10 +79,11 @@ def chuyen_sang_dang_hoan(bay_gio: datetime.datetime) -> int:
     for c in vua_hoan:
         try:
             noi_dung = f"Chuyến {c['ma']} ({c['ten_tuyen']}, {_gio(c['gio_khoi_hanh'])}) đã quá giờ khởi hành mà chưa có xe — chuyến chuyển sang ĐANG HOÃN, cần gán xe ngay."
-            nguoi_nhan = set(dieu_do_service.nguoi_nhan_thong_bao_cua_tuyen(str(c["tuyen_id"])))
-            nguoi_nhan.update(nguoi_dung_repo.danh_sach_id_theo_vai_tro("quan_ly", chi_dang_hoat_dong=True))
-            for nguoi_id in nguoi_nhan:
-                thong_bao.gui(nguoi_id, noi_dung, duong_dan=dieu_do_service.duong_dan_chu_trinh(c["chu_trinh_id"]))
+            quan_ly = set(nguoi_dung_repo.danh_sach_id_theo_vai_tro("quan_ly", chi_dang_hoat_dong=True))
+            for nguoi_id in set(dieu_do_service.nguoi_nhan_thong_bao_cua_tuyen(str(c["tuyen_id"]))) | quan_ly:
+                # Quản lý giám sát: thông báo mở trang Chuyến của quản lý; điều độ viên mở thẻ chu trình ở trang Gán xe
+                duong_dan = chuyen_service.duong_dan_chuyen_quan_ly(c["chu_trinh_id"]) if nguoi_id in quan_ly else dieu_do_service.duong_dan_chu_trinh(c["chu_trinh_id"])
+                thong_bao.gui(nguoi_id, noi_dung, duong_dan=duong_dan)
             khach_noi_dung = (
                 f"Chuyến {c['ma']} lúc {_gio(c['gio_khoi_hanh'])} đang hoãn do nhà xe chưa bố trí được xe. "
                 "Bạn có thể hủy vé nhận hoàn 100% hoặc chờ chuyến chạy theo giờ mới."

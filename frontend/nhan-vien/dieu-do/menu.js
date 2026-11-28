@@ -15,7 +15,5 @@ const MENU_DIEU_DO = [
   },
 ];
 
-const MUC_VE_TRANG_QUAN_LY = { label: "Về trang quản lý", href: "/nhan-vien/quan-ly/chuyen.html", icon: '<path d="M15 6l-6 6 6 6"/>' };
-
-// Menu theo vai trò: quản lý có thêm đường quay về khu quản lý
-const menuDieuDoCho = (vaiTro) => (vaiTro === "quan_ly" ? [...MENU_DIEU_DO, MUC_VE_TRANG_QUAN_LY] : MENU_DIEU_DO);
+// Chỉ điều độ viên dùng các trang này (quản lý giám sát ở trang của mình — chốt 29/11/2026); giữ tên hàm cho các trang đang gọi
+const menuDieuDoCho = () => MENU_DIEU_DO;

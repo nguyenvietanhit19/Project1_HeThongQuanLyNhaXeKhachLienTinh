@@ -370,7 +370,7 @@ _SELECT_CHUYEN_QL = """
     SELECT c.id, c.ma, c.tuyen_id, t.ma AS ma_tuyen, t.ten AS ten_tuyen, c.chieu, c.gio_khoi_hanh,
            CASE WHEN tp.tong_phut > 0 THEN c.gio_khoi_hanh + tp.tong_phut * interval '1 minute' END AS gio_ket_thuc,
            c.loai_xe_id, lx.ma AS ma_loai_xe, lx.ten AS ten_loai_xe, c.he_so_gia, c.he_so_ghe, c.trang_thai,
-           c.xe_id, x.bien_so AS bien_so_xe, c.lich_chay_dinh_ky_id,
+           c.xe_id, x.bien_so AS bien_so_xe, c.lich_chay_dinh_ky_id, c.dang_hoan, c.chu_trinh_id,
            (SELECT count(*) FROM ve v WHERE v.chuyen_id = c.id AND v.trang_thai IN ('giu_cho', 'da_thanh_toan')) AS so_ve_dang_hoat_dong
     FROM chuyen_xe c
     JOIN tuyen t ON t.id = c.tuyen_id
@@ -390,12 +390,20 @@ def danh_sach_chuyen(
     trang_thai: str | None = None,
     da_gan_xe: bool | None = None,
     lich_chay_id: str | None = None,
+    dang_hoan: bool | None = None,
+    chu_trinh_id: str | None = None,
 ) -> list[dict]:
     conn = get_connection()
     try:
         with conn.cursor() as cur:
             dieu_kien = []
             tham_so: list = []
+            if dang_hoan is not None:
+                dieu_kien.append("c.dang_hoan = %s")
+                tham_so.append(dang_hoan)
+            if chu_trinh_id:
+                dieu_kien.append("c.chu_trinh_id = %s")
+                tham_so.append(chu_trinh_id)
             if tuyen_id:
                 dieu_kien.append("c.tuyen_id = %s")
                 tham_so.append(tuyen_id)

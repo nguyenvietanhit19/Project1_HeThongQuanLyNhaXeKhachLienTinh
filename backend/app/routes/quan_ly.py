@@ -5,13 +5,13 @@ trả response (ARCHITECTURE.md mục 2) — mọi route ở đây yêu cầu va
 """
 
 from datetime import date, time
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
 
-from app.middleware.auth_middleware import yeu_cau_vai_tro
-from app.schemas.chuyen_quan_ly_schema import ChuyenQuanLyResponse, SuaGioChuyenRequest
+from app.middleware.auth_middleware import NguoiDungHienTai, yeu_cau_vai_tro
+from app.schemas.chuyen_quan_ly_schema import ChuyenQuanLyResponse, NhacDieuDoVienRequest, NhacDieuDoVienResponse, SuaGioChuyenRequest
 from app.schemas.don_hang_schema import GanVanPhongCanBoRequest
 from app.schemas.dia_diem_schema import (
     DiemDonTraRequest,
@@ -350,11 +350,23 @@ def danh_sach_chuyen(
     trang_thai: Literal["chua_khoi_hanh", "dang_chay", "gap_su_co", "hoan_thanh", "da_huy"] | None = None,
     da_gan_xe: bool | None = None,
     lich_chay_id: UUID | None = None,
+    dang_hoan: bool | None = None,
+    chu_trinh_id: UUID | None = None,
 ):
     return chuyen_service.danh_sach_chuyen(
         str(tuyen_id) if tuyen_id else None, chieu, tu_ngay, den_ngay, trang_thai, da_gan_xe,
-        str(lich_chay_id) if lich_chay_id else None,
+        str(lich_chay_id) if lich_chay_id else None, dang_hoan, str(chu_trinh_id) if chu_trinh_id else None,
     )
+
+
+@router.post("/chuyen/{chuyen_id}/nhac-dieu-do-vien", response_model=NhacDieuDoVienResponse)
+def nhac_dieu_do_vien(
+    chuyen_id: UUID,
+    nguoi_dung: Annotated[NguoiDungHienTai, Depends(yeu_cau_vai_tro("quan_ly"))],
+    du_lieu: NhacDieuDoVienRequest | None = None,
+):
+    """Quản lý nhắc điều độ viên phụ trách tuyến xử lý 1 chuyến (chưa gán xe / đang hoãn / sự cố) — quản lý không gán xe thay."""
+    return chuyen_service.nhac_dieu_do_vien(str(chuyen_id), nguoi_dung.id, du_lieu.ghi_chu if du_lieu else None)
 
 
 @router.get("/chuyen/{chuyen_id}", response_model=ChuyenQuanLyResponse)

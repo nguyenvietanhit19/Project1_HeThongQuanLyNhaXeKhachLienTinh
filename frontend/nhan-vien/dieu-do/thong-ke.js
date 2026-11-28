@@ -162,7 +162,7 @@ async function tai(imLang = false) {
   }
 }
 
-const nguoiDung = yeuCauVaiTro("dieu_do_vien", "quan_ly");
+const nguoiDung = yeuCauVaiTro("dieu_do_vien");
 if (nguoiDung) {
   renderSidebar(document.getElementById("nv-sidebar"), "/nhan-vien/dieu-do/thong-ke.html", menuDieuDoCho(nguoiDung.vaiTro), "Điều độ");
   const selectCuaSo = document.getElementById("loc-cua-so");
