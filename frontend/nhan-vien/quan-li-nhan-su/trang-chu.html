@@ -6,11 +6,25 @@
 <link rel="icon" type="image/png" href="/shared/assets/favicon.png" />
 <title>Tổng quan — Quản lý nhân sự</title>
 <link rel="stylesheet" href="/shared/design-tokens.css" />
-<!-- Dùng chung bộ khung "nv-*" với frontend/nhan-vien/quan-ly/ (cùng kiểu
-     giao diện quản trị) thay vì nhân bản ~4200 dòng CSS — xem ghi chú ở
-     đầu nav.js về lý do 2 domain này không dùng chung JS dù chung CSS. -->
+<!-- Dùng chung khung "nv-*" với frontend/nhan-vien/quan-ly/ (xem ghi chú đầu nav.js), cùng thẻ số + biểu đồ của trang Thống kê
+     (thong-ke.css + thong-ke-bieu-do.js: màu theo vai trò đã kiểm tra cho người mù màu, một trục, có bảng nổi khi di chuột) -->
 <link rel="stylesheet" href="/nhan-vien/quan-ly/style.css" />
-<style>@media (min-width: 1100px) { #luoi-thong-ke { grid-template-columns: repeat(5, minmax(0, 1fr)); } }</style>
+<link rel="stylesheet" href="/nhan-vien/quan-ly/thong-ke.css" />
+<style>
+  .tqns-the-link { text-decoration: none; color: inherit; }
+  .tqns-the-link:hover .tkq-the { border-color: var(--color-secondary); }
+  .tqns-ngay { font-size: 13px; color: var(--tkq-chu-phu); white-space: nowrap; }
+  .tqns-con-han { font-weight: 700; white-space: nowrap; }
+  .tqns-con-han--nguy { color: var(--tkq-nguy); }
+  .tqns-con-han--canh { color: #a15c00; }
+  .tqns-nk { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+  .tqns-nk li { display: grid; grid-template-columns: 92px 1fr; gap: 10px; padding: 9px 4px; border-bottom: 1px solid var(--tkq-vien); font-size: 14px; }
+  .tqns-nk li:last-child { border-bottom: none; }
+  .tqns-nk time { color: var(--tkq-chu-phu); font-size: 12.5px; }
+  .tqns-nk b { font-weight: 700; }
+  .tqns-xem-them { font-size: 13.5px; font-weight: 600; color: var(--color-secondary); text-decoration: none; white-space: nowrap; }
+  .tqns-xem-them:hover { text-decoration: underline; }
+</style>
 </head>
 <body class="nhan-vien-shell">
   <div class="nv-layout">
@@ -29,32 +43,18 @@
             </svg>
           </div>
           <div class="nv-page-intro__body">
-            <p class="nv-page-intro__title">Quản lý nhân sự</p>
-            <p class="nv-page-intro__desc">Quản lý hồ sơ và giấy tờ của tài xế, phụ xe — họ tên, CCCD, bằng lái, giấy khám sức khỏe; cấp tài khoản cho phụ xe sau khi có hồ sơ. Không quản lý tuyến, giá, xe hay biên chế (các việc đó thuộc Quản lý).</p>
+            <p class="nv-page-intro__title">Nhân sự vận hành</p>
+            <p class="nv-page-intro__desc" id="tq-ngay">Tình hình tài xế, phụ xe, giấy tờ và tài khoản vận hành.</p>
+          </div>
+          <div class="nv-page-intro__stat">
+            <span class="nv-page-intro__stat-num" id="stat-so-luong">—</span>
+            <span class="nv-page-intro__stat-label">đang làm</span>
           </div>
         </div>
 
-        <!-- Dùng lại .gv-thong-ke/.gv-stat của trang Giá vé (chỉ mượn style thẻ
-             thống kê có sẵn, không click-lọc được như bên đó) — tiết kiệm
-             CSS cho 1 trang "tạm thời", xem ghi chú đầu file. -->
-        <div class="gv-thong-ke" id="luoi-thong-ke">
-          <div class="gv-stat gv-stat--du"><span class="gv-stat__so" id="tk-dang-lam">—</span><span class="gv-stat__nhan" title="Tài khoản nhân viên vận hành (phụ xe, quầy vé, gửi hàng, điều độ) chưa bị khóa / cho nghỉ việc">Nhân viên đang hoạt động</span></div>
-          <div class="gv-stat"><span class="gv-stat__so" id="tk-tai-xe">—</span><span class="gv-stat__nhan">Tài xế</span></div>
-          <div class="gv-stat gv-stat--chua-du"><span class="gv-stat__so" id="tk-phu-xe">—</span><span class="gv-stat__nhan">Phụ xe</span></div>
-          <div class="gv-stat gv-stat--chua-co"><span class="gv-stat__so" id="tk-nghi-viec">—</span><span class="gv-stat__nhan">Đã nghỉ việc</span></div>
-          <!-- Hồ sơ phụ xe đang làm nhưng chưa có tài khoản (hồ sơ tạo trước, tài khoản tạo sau; tài xế không có tài khoản nên không đếm ở đây) -->
-          <a class="gv-stat gv-stat--het-han" id="tk-chua-tai-khoan-the" href="/nhan-vien/quan-li-nhan-su/tai-khoan.html" style="text-decoration:none;" title="Mở trang Tài khoản cán bộ để tạo tài khoản cho các phụ xe này"><span class="gv-stat__so" id="tk-chua-tai-khoan">—</span><span class="gv-stat__nhan">Phụ xe chưa có tài khoản</span></a>
+        <div class="tkq" id="tq">
+          <div class="tkq-bd-trong">Đang tải số liệu...</div>
         </div>
-
-        <div class="card" style="margin-top:20px; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;">
-          <div>
-            <p style="font-weight:700; margin:0 0 4px;">Hồ sơ nhân sự vận hành</p>
-            <p class="nv-text-phu" style="margin:0;">Thêm hồ sơ mới, cập nhật thông tin và giấy tờ, cho nghỉ việc tài xế/phụ xe.</p>
-          </div>
-          <a class="btn-primary" href="/nhan-vien/quan-li-nhan-su/ho-so.html" style="text-decoration:none; display:inline-flex; align-items:center;">Mở danh sách hồ sơ →</a>
-        </div>
-
-        <div id="loi-trang" class="text-error" hidden style="margin-top:16px;"></div>
       </main>
     </div>
   </div>
@@ -64,36 +64,180 @@
   <script src="/nhan-vien/quan-ly/nav.js"></script>
   <script src="/nhan-vien/quan-ly/tai-khoan.js"></script>
   <script src="/nhan-vien/quan-li-nhan-su/nav.js"></script>
+  <script src="/nhan-vien/quan-ly/thong-ke-bieu-do.js"></script>
   <script>
     const nguoiDung = yeuCauVaiTro("quan_ly_nhan_su");
     if (nguoiDung) {
       renderSidebar(document.getElementById("nv-sidebar"), "/nhan-vien/quan-li-nhan-su/trang-chu.html", MENU_QUAN_LY_NHAN_SU, "Quản lý nhân sự");
     }
 
+    const esc = BD.esc;
+    // Màu theo vai trò, cùng bảng màu trang Thống kê (đã kiểm tra cho người mù màu). Tài xế luôn xanh dương, phụ xe luôn cam.
+    const MAU = { taiXe: "#2a78d6", phuXe: "#eb6834", nghi: "#1baf7a", s4: "#eda100", xam: "#b9b7c4" };
+    const MAU_HANG = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#b9b7c4"];
+    const NHAN_VAI_TRO = { phu_xe: "Phụ xe", nhan_vien_quay_ve: "Nhân viên quầy vé", nhan_vien_gui_hang: "Nhân viên gửi hàng", dieu_do_vien: "Điều độ viên" };
+    const NHAN_CHUC_DANH = { tai_xe: "Tài xế", phu_xe: "Phụ xe" };
+    const NHAN_GIAY_TO = { bang_lai: "Bằng lái", giay_kham_suc_khoe: "Giấy khám sức khỏe" };
+    const HO_SO = "/nhan-vien/quan-li-nhan-su/ho-so.html";
+
+    const so = (n) => Number(n || 0).toLocaleString("vi-VN");
+    const ngayVN = (iso) => (iso ? iso.split("-").reverse().join("/") : "—");
+    const thangNgan = (t) => `T${Number(t.slice(5))}`;
+    const thangDai = (t) => `Tháng ${Number(t.slice(5))}/${t.slice(0, 4)}`;
+    function thamNien(thang) {
+      if (thang == null) return "—";
+      const nam = Math.floor(thang / 12), du = thang % 12;
+      return nam ? `${nam} năm${du ? ` ${du} tháng` : ""}` : `${du} tháng`;
+    }
+
+    function the({ nhan, gt, phu = "", lop = "", href = "" }) {
+      const html = `<div class="tkq-the ${lop}">
+          <span class="tkq-the__nhan">${esc(nhan)}</span>
+          <strong class="tkq-the__so">${esc(gt)}</strong>
+          <span class="tkq-the__duoi">${phu ? `<small>${esc(phu)}</small>` : ""}</span>
+        </div>`;
+      return href ? `<a class="tqns-the-link" href="${href}">${html}</a>` : html;
+    }
+
+    function khoi(tieuDe, noiDung, { rong = false, phai = "" } = {}) {
+      return `<section class="tkq-khoi${rong ? " tkq-khoi--rong" : ""}">
+          <header class="tkq-khoi__dau"><h2>${esc(tieuDe)}</h2>${phai}</header>
+          ${noiDung}
+        </section>`;
+    }
+
+    function htmlCanXuLy(d) {
+      const g = d.giay_to, bc = d.bien_che;
+      const viec = [
+        { so: g.het_han, nhan: "Giấy tờ đã hết hạn", muc: "nguy", href: HO_SO },
+        { so: g.sap_het_han, nhan: `Giấy tờ hết hạn trong ${d.nguong_canh_bao_ngay} ngày tới`, muc: "canh", href: HO_SO },
+        { so: g.tai_xe_thieu_bang_lai, nhan: "Tài xế chưa có bằng lái", muc: "nguy", href: HO_SO },
+        { so: g.tai_xe_thieu_kham_suc_khoe, nhan: "Tài xế chưa có giấy khám sức khỏe", muc: "canh", href: HO_SO },
+        { so: d.phu_xe_chua_co_tai_khoan, nhan: "Phụ xe chưa có tài khoản đăng nhập", muc: "canh", href: "/nhan-vien/quan-li-nhan-su/tai-khoan.html" },
+        { so: bc.tai_xe_chua_co_xe + bc.phu_xe_chua_co_xe, nhan: "Nhân sự đang làm chưa thuộc xe nào", phu: `${so(bc.tai_xe_chua_co_xe)} tài xế · ${so(bc.phu_xe_chua_co_xe)} phụ xe`, muc: "canh", href: `${HO_SO}?xe=__chua_co_xe` },
+      ];
+      const dem = viec.filter((x) => x.so).length;
+      const ds = `<ul class="tkq-viec">${viec.map((x) => {
+        const muc = x.so ? x.muc : "tot";
+        return `<li><a class="tkq-viec__muc tkq-viec__muc--${muc}" href="${x.href}">
+            <i>${x.so ? "!" : "✓"}</i><span>${esc(x.nhan)}${x.so && x.phu ? `<small>${esc(x.phu)}</small>` : ""}</span><b>${so(x.so)}</b>
+          </a></li>`;
+      }).join("")}</ul>`;
+      return khoi("Cần xử lý", ds, { phai: `<span class="tkq-dem${dem ? " tkq-dem--nguy" : ""}">${dem ? `${dem} việc` : "Không có"}</span>` });
+    }
+
+    function htmlGiayTo(d) {
+      const g = d.giay_to;
+      if (!g.danh_sach.length) {
+        return khoi("Giấy tờ hết hạn & sắp hết hạn", `<div class="tkq-bd-trong">Không có giấy tờ nào hết hạn hoặc hết hạn trong ${d.nguong_canh_bao_ngay} ngày tới</div>`, { rong: true });
+      }
+      const dong = g.danh_sach.map((x) => {
+        const muc = x.tinh_trang === "het_han" ? "nguy" : "canh";
+        const conLai = x.so_ngay_con < 0 ? `Quá hạn ${so(-x.so_ngay_con)} ngày` : x.so_ngay_con === 0 ? "Hết hạn hôm nay" : `Còn ${so(x.so_ngay_con)} ngày`;
+        return `<tr>
+            <td><strong>${esc(x.ho_ten)}</strong>${x.ma ? ` <span class="tqns-ngay">${esc(x.ma)}</span>` : ""}</td>
+            <td>${NHAN_CHUC_DANH[x.chuc_danh] || esc(x.chuc_danh)}</td>
+            <td>${NHAN_GIAY_TO[x.loai] || esc(x.loai)}${x.hang ? ` · hạng ${esc(x.hang)}` : ""}</td>
+            <td class="so">${ngayVN(x.ngay_het_han)}</td>
+            <td class="so"><span class="tqns-con-han tqns-con-han--${muc}">${conLai}</span></td>
+          </tr>`;
+      }).join("");
+      const conNua = g.tong_can_xu_ly - g.danh_sach.length;
+      return khoi("Giấy tờ hết hạn & sắp hết hạn", `<div class="tkq-bang-cuon"><table class="tkq-bang">
+          <thead><tr><th>Nhân sự</th><th>Chức danh</th><th>Giấy tờ</th><th class="so">Ngày hết hạn</th><th class="so">Tình trạng</th></tr></thead>
+          <tbody>${dong}</tbody></table></div>${conNua > 0 ? `<div class="tkq-con-nua">và ${so(conNua)} giấy tờ nữa</div>` : ""}`,
+        { rong: true, phai: `<a class="tqns-xem-them" href="${HO_SO}">Mở hồ sơ →</a>` });
+    }
+
+    function htmlThaoTac(items) {
+      const ds = items.length
+        ? `<ul class="tqns-nk">${items.map((n) => {
+            const t = new Date(n.thoi_gian);
+            const gio = t.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
+            return `<li><time datetime="${esc(n.thoi_gian)}">${esc(gio)}</time><span><b>${esc(n.nhan_hanh_dong)}</b> · ${esc(n.doi_tuong_hien_thi)}</span></li>`;
+          }).join("")}</ul>`
+        : '<div class="tkq-bd-trong">Chưa có thao tác nào</div>';
+      return khoi("Thao tác gần đây", ds, { phai: '<a class="tqns-xem-them" href="/nhan-vien/quan-li-nhan-su/nhat-ky.html">Xem nhật ký →</a>' });
+    }
+
+    function ve(d, nhatKy) {
+      const q = d.quy_mo, g = d.giay_to, bc = d.bien_che;
+      document.getElementById("stat-so-luong").textContent = so(q.dang_lam);
+      document.getElementById("tq-ngay").textContent = `Số liệu tính tới ngày ${ngayVN(d.hom_nay)}.`;
+      const canGiayTo = g.het_han + g.sap_het_han + g.tai_xe_thieu_bang_lai;
+      const chuaCoXe = bc.tai_xe_chua_co_xe + bc.phu_xe_chua_co_xe;
+      const tkHoatDong = d.tai_khoan.reduce((s, t) => s + t.hoat_dong, 0), tkKhoa = d.tai_khoan.reduce((s, t) => s + t.bi_khoa, 0);
+
+      const theSo = [
+        the({ nhan: "Đang làm", gt: so(q.dang_lam), phu: `${so(q.tai_xe)} tài xế · ${so(q.phu_xe)} phụ xe`, lop: "tkq-the--chinh", href: HO_SO }),
+        the({ nhan: "Giấy tờ cần xử lý", gt: so(canGiayTo), phu: `${so(g.het_han)} hết hạn · ${so(g.sap_het_han)} sắp hết hạn`, lop: g.het_han || g.tai_xe_thieu_bang_lai ? "tkq-the--nguy" : g.sap_het_han ? "tkq-the--canh" : "", href: HO_SO }),
+        the({ nhan: "Chưa thuộc xe nào", gt: so(chuaCoXe), phu: `${so(bc.tai_xe_chua_co_xe)} tài xế · ${so(bc.phu_xe_chua_co_xe)} phụ xe`, lop: chuaCoXe ? "tkq-the--canh" : "", href: `${HO_SO}?xe=__chua_co_xe` }),
+        the({ nhan: "Biến động 12 tháng", gt: `+${so(q.vao_12_thang)} / −${so(q.nghi_12_thang)}`, phu: `${so(q.vao_12_thang)} vào làm · ${so(q.nghi_12_thang)} nghỉ việc` }),
+        the({ nhan: "Thâm niên trung bình", gt: thamNien(q.tham_nien_tb_thang), phu: q.tuoi_tb != null ? `Tuổi trung bình ${String(q.tuoi_tb).replace(".", ",")}` : "" }),
+        the({ nhan: "Tài khoản vận hành", gt: so(tkHoatDong), phu: tkKhoa ? `đang hoạt động · ${so(tkKhoa)} bị khóa` : "đang hoạt động", href: "/nhan-vien/quan-li-nhan-su/tai-khoan.html" }),
+      ].join("");
+
+      document.getElementById("tq").innerHTML = `
+        <div class="tkq-the-luoi">${theSo}</div>
+        <div class="tkq-luoi tkq-luoi--2-1">
+          ${khoi("Vào làm & nghỉ việc theo tháng", '<div class="tkq-bd" id="bd-bien-dong"></div>')}
+          ${htmlCanXuLy(d)}
+        </div>
+        ${htmlGiayTo(d)}
+        <div class="tkq-luoi tkq-luoi--3">
+          ${khoi("Cơ cấu nhân sự đang làm", '<div class="tkq-bd" id="bd-co-cau"></div>')}
+          ${khoi("Hạng bằng lái của tài xế", '<div class="tkq-bd" id="bd-hang"></div>')}
+          ${khoi("Tài khoản vận hành", '<div class="tkq-bd" id="bd-tai-khoan"></div>')}
+        </div>
+        <div class="tkq-luoi tkq-luoi--3">
+          ${khoi("Thâm niên", '<div class="tkq-bd" id="bd-tham-nien"></div>')}
+          ${khoi("Độ tuổi", '<div class="tkq-bd" id="bd-tuoi"></div>')}
+          ${nhatKy === null ? khoi("Thao tác gần đây", '<div class="tkq-bd-trong">Không tải được nhật ký</div>') : htmlThaoTac(nhatKy)}
+        </div>`;
+
+      const bd = d.bien_dong;
+      BD.thoiGian(document.getElementById("bd-bien-dong"), {
+        nhan: bd.map((r) => thangNgan(r.thang)), tieuDeMoc: bd.map((r) => thangDai(r.thang)),
+        chuoi: [
+          { ten: "Tài xế vào làm", mau: MAU.taiXe, giaTri: bd.map((r) => r.vao_tai_xe) },
+          { ten: "Phụ xe vào làm", mau: MAU.phuXe, giaTri: bd.map((r) => r.vao_phu_xe) },
+          { ten: "Nghỉ việc", mau: MAU.nghi, giaTri: bd.map((r) => r.nghi_viec) },
+        ],
+        dinhDang: (n) => `${so(n)} người`, dinhDangTruc: (n) => so(n),
+        chuTrong: "Không có ai vào làm hay nghỉ việc trong 12 tháng qua", moTa: "Số người vào làm và nghỉ việc theo tháng",
+      });
+      BD.tron(document.getElementById("bd-co-cau"), {
+        phan: [{ ten: "Tài xế", mau: MAU.taiXe, giaTri: q.tai_xe }, { ten: "Phụ xe", mau: MAU.phuXe, giaTri: q.phu_xe }],
+        giua: { so: so(q.dang_lam), nhan: "người" }, dinhDang: (n) => `${so(n)} người`, chuTrong: "Chưa có nhân sự đang làm",
+      });
+      BD.tron(document.getElementById("bd-hang"), {
+        phan: d.hang_bang_lai.map((h, i) => ({ ten: /^[A-Z0-9]+$/.test(h.hang) ? `Hạng ${h.hang}` : h.hang, mau: h.hang === "Chưa có bằng lái" ? MAU.xam : MAU_HANG[Math.min(i, 3)], giaTri: h.so })),
+        giua: { so: so(q.tai_xe), nhan: "tài xế" }, dinhDang: (n) => `${so(n)} người`, chuTrong: "Chưa có tài xế đang làm",
+      });
+      BD.ngang(document.getElementById("bd-tai-khoan"), {
+        hang: d.tai_khoan.map((t) => ({ ten: NHAN_VAI_TRO[t.vai_tro] || t.vai_tro, giaTri: [t.hoat_dong, t.bi_khoa] })),
+        doan: [{ ten: "Đang hoạt động", mau: MAU.taiXe }, { ten: "Bị khóa", mau: MAU.xam }],
+        dinhDang: (n) => so(n), chuTrong: "Chưa có tài khoản vận hành nào",
+      });
+      const coCau = (ds) => ({
+        hang: ds.map((r) => ({ ten: r.nhom, giaTri: [r.tai_xe, r.phu_xe] })),
+        doan: [{ ten: "Tài xế", mau: MAU.taiXe }, { ten: "Phụ xe", mau: MAU.phuXe }],
+        dinhDang: (n) => `${so(n)} người`, dinhDangNhan: (h) => so(h.ds[0] + h.ds[1]), chuTrong: "Chưa có số liệu",
+      });
+      BD.ngang(document.getElementById("bd-tham-nien"), coCau(d.tham_nien));
+      BD.ngang(document.getElementById("bd-tuoi"), coCau(d.do_tuoi));
+    }
+
     (async () => {
+      const goc = document.getElementById("tq");
       try {
-        const ds = await apiGet("/quan-ly-nhan-su/ho-so");
-        const dangLam = ds.filter((h) => h.trang_thai === "dang_lam");
-        document.getElementById("tk-tai-xe").textContent = dangLam.filter((h) => h.chuc_danh === "tai_xe").length;
-        document.getElementById("tk-phu-xe").textContent = dangLam.filter((h) => h.chuc_danh === "phu_xe").length;
-        document.getElementById("tk-nghi-viec").textContent = ds.length - dangLam.length;
-
-        // Thẻ đầu: đếm TÀI KHOẢN nhân viên vận hành còn hoạt động (chưa bị khóa / cho nghỉ việc), không đếm hồ sơ — tài xế không có tài khoản nên không nằm trong số này
-        try {
-          const dsTaiKhoan = await apiGet("/quan-ly-nhan-su/tai-khoan");
-          document.getElementById("tk-dang-lam").textContent = dsTaiKhoan.filter((t) => t.dang_hoat_dong).length;
-        } catch (e) { /* giữ "—" */ }
-
-        // Lỗi ở đây không làm mất 4 số trên — chỉ thẻ này giữ dấu "—"
-        try {
-          const chuaCoTaiKhoan = await apiGet("/quan-ly-nhan-su/ho-so-phu-xe-chua-co-tai-khoan");
-          document.getElementById("tk-chua-tai-khoan").textContent = chuaCoTaiKhoan.length;
-          if (chuaCoTaiKhoan.length === 0) document.getElementById("tk-chua-tai-khoan-the").className = "gv-stat gv-stat--on-dinh";
-        } catch (e) { /* giữ "—" */ }
+        const [d, nk] = await Promise.all([
+          apiGet("/quan-ly-nhan-su/tong-quan"),
+          apiGet("/quan-ly-nhan-su/nhat-ky?so_dong=6").catch(() => null), // lỗi nhật ký không làm hỏng cả trang
+        ]);
+        ve(d, nk ? nk.items : null);
       } catch (err) {
-        const el = document.getElementById("loi-trang");
-        el.textContent = err.message;
-        el.hidden = false;
+        goc.innerHTML = `<div class="text-error">${esc(err.message)}</div>`;
       }
     })();
   </script>
