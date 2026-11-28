@@ -47,6 +47,7 @@
             <option value="chua_khoi_hanh">Chưa khởi hành</option>
             <option value="dang_chay">Đang chạy</option>
             <option value="gap_su_co">Gặp sự cố</option>
+            <option value="dang_hoan">Đang hoãn (chưa có xe)</option>
             <option value="hoan_thanh">Hoàn thành</option>
             <option value="da_huy">Đã hủy</option>
           </select>
@@ -55,6 +56,7 @@
           <button type="button" class="nv-btn-secondary cyn-xoa-loc" id="loc-btn-xoa">Xóa lọc</button>
         </div>
 
+        <div class="nv-hint" id="cy-loc-chu-trinh" hidden style="display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px;"></div>
         <div class="gv-thong-ke cyn-thong-ke" id="cy-thong-ke"></div>
 
         <div id="cy-ds">Đang tải...</div>
@@ -142,7 +144,9 @@
       if (boLocChieu) query.set("chieu", boLocChieu);
       if (tuNgay) query.set("tu_ngay", tuNgay);
       if (denNgay) query.set("den_ngay", denNgay);
-      if (trangThai) query.set("trang_thai", trangThai);
+      if (trangThai === "dang_hoan") query.set("dang_hoan", "true");
+      else if (trangThai) query.set("trang_thai", trangThai);
+      if (chuTrinhLoc) query.set("chu_trinh_id", chuTrinhLoc);
       return query.toString();
     }
 
@@ -192,6 +196,10 @@
       try {
         dsChuyenDaTai = await apiGet(`/quan-ly/chuyen${locHienTai() ? "?" + locHienTai() : ""}`);
         hienThiDanhSach();
+        if (moChuyenSauKhiTai) {
+          moChuyenSauKhiTai = false;
+          if (dsChuyenDaTai.length) moModalChiTiet(dsChuyenDaTai[0].id);
+        }
       } catch (err) {
         cyDs.innerHTML = `<div class="text-error">${esc(err.message)}</div>`;
       }
@@ -209,6 +217,8 @@
       document.getElementById("loc-trang-thai").value = "";
       boLocChieu = "";
       boLocNhanh = "";
+      chuTrinhLoc = "";
+      veLocChuTrinh();
       renderChipChieu();
       taiDanhSach();
     });
@@ -256,7 +266,7 @@
               <span class="cyn-the__loai">${esc(c.ma_loai_xe)} · ${esc(c.ten_loai_xe)}</span>
             </span>
           </span>
-          <span class="cyn-the__xe">${c.bien_so_xe ? `<span class="xe-bien-so cyn-bien-so">${esc(c.bien_so_xe)}</span>` : '<span class="cyn-chua-gan">Chưa gán xe</span>'}</span>
+          <span class="cyn-the__xe">${c.bien_so_xe ? `<span class="xe-bien-so cyn-bien-so">${esc(c.bien_so_xe)}</span>` : '<span class="cyn-chua-gan">Chưa gán xe</span>'}${c.dang_hoan ? ' <span class="pill pill--nho pill--do">Đang hoãn</span>' : ""}</span>
           <span class="cyn-the__ve${c.so_ve_dang_hoat_dong ? " co-ve" : ""}">${c.so_ve_dang_hoat_dong ? `<b>${c.so_ve_dang_hoat_dong}</b> vé` : "Chưa có vé"}</span>
         </button>`;
     }
@@ -289,10 +299,53 @@
     TrangThaiTrang.chonLaiSelect(document.getElementById("loc-trang-thai"), ttTrang.trangThai);
     renderChipChieu();
 
+    // ---------- Mở từ "Cần xử lý" (Thống kê) hoặc từ thông báo ----------
+    // ?xem=dang_hoan | su_co | chua_gan_xe : đặt sẵn bộ lọc tương ứng (bỏ bộ lọc cũ đang nhớ)
+    // ?chu_trinh=<id>                     : chỉ hiện 2 chuyến của chu trình đó và mở chi tiết chuyến đầu
+    let chuTrinhLoc = "";
+    let moChuyenSauKhiTai = false;
+    function ngayVN(cong = 0) {
+      const d = new Date(Date.now() + cong * 86400000);
+      return d.toLocaleDateString("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" });
+    }
+    function apDungDuongDan(search) {
+      const ts = new URLSearchParams(search);
+      const xem = ts.get("xem");
+      const chuTrinh = ts.get("chu_trinh");
+      if (!xem && !chuTrinh) return false;
+      ["loc-ma", "loc-tuyen", "loc-tu-ngay", "loc-den-ngay", "loc-trang-thai"].forEach((id) => { document.getElementById(id).value = ""; });
+      boLocChieu = "";
+      boLocNhanh = "";
+      chuTrinhLoc = chuTrinh || "";
+      moChuyenSauKhiTai = !!chuTrinh;
+      if (xem === "dang_hoan") document.getElementById("loc-trang-thai").value = "dang_hoan";
+      if (xem === "su_co") document.getElementById("loc-trang-thai").value = "gap_su_co";
+      if (xem === "chua_gan_xe") {
+        document.getElementById("loc-tu-ngay").value = ngayVN(0);
+        document.getElementById("loc-den-ngay").value = ngayVN(2);
+        boLocNhanh = "chua_gan_xe";
+      }
+      renderChipChieu();
+      veLocChuTrinh();
+      history.replaceState(null, "", location.pathname); // tải lại trang thì về bộ lọc bình thường
+      return true;
+    }
+    function veLocChuTrinh() {
+      const o = document.getElementById("cy-loc-chu-trinh");
+      o.hidden = !chuTrinhLoc;
+      o.innerHTML = chuTrinhLoc
+        ? '<span>Đang xem chu trình được nhắc trong thông báo (chuyến đi + chuyến về).</span><button type="button" class="nv-btn-secondary" id="cy-bo-chu-trinh">Xem tất cả chuyến</button>'
+        : "";
+      document.getElementById("cy-bo-chu-trinh")?.addEventListener("click", () => { chuTrinhLoc = ""; veLocChuTrinh(); taiDanhSach(); });
+    }
+    // Bấm thông báo khi đang ở chính trang này (thong-bao.js đổi tham số, không tải lại trang)
+    window.addEventListener("nv-duong-dan-doi", (e) => { if (apDungDuongDan(e.detail.search)) taiDanhSach(); });
+
     (async () => {
       try {
         await naploadDauVao();
         TrangThaiTrang.chonLaiSelect(document.getElementById("loc-tuyen"), ttTrang.tuyen);
+        apDungDuongDan(location.search);
         await taiDanhSach();
       } catch (err) {
         cyDs.innerHTML = `<div class="text-error">${esc(err.message)}</div>`;

@@ -1,6 +1,6 @@
 """Điều độ viên gán xe theo CHU TRÌNH (chuyến đi + chuyến về cùng `chu_trinh_id`) — UC-44, DIEU_DO_VIEN_THEO_TUYEN_DE_XUAT.md.
 
-Phạm vi: chu trình thuộc điều độ viên được `quan_ly` phân công phụ trách TUYẾN đó (bảng dieu_do_vien_tuyen); quản lý thay được mọi tuyến.
+Phạm vi: chu trình thuộc điều độ viên được `quan_ly` phân công phụ trách TUYẾN đó (bảng dieu_do_vien_tuyen); nhánh "quản lý = mọi tuyến" bên dưới không còn dùng tới vì routes/dieu_do.py chỉ cho `dieu_do_vien` (chốt 29/11/2026: quản lý giám sát, không gán xe thay — dùng "Nhắc điều độ viên phụ trách" ở chuyen_service).
 Gán xe cho chu trình thì cả hai chuyến nhận cùng xe trong 1 giao dịch. Cửa sổ làm việc mặc định 3 ngày tới.
 Kiểm tra mọi quy tắc (loại xe, trạng thái xe, tuyến cố định, trùng lịch, đúng vị trí, chuyến kế tiếp) nằm ở `danh_gia_xe` —
 dùng chung cho danh sách xe gợi ý (hiện mọi lý do) và lúc gán thật (chặn nếu còn lý do nào).

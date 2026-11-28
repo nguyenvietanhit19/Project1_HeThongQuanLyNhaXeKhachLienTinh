@@ -261,11 +261,12 @@ function veTongQuan(d) {
   const v = d.viec_can_xu_ly;
   const viec = [
     { so: v.hoan_dang_cho, nhan: "Khoản hoàn tiền đang chờ chuyển", phu: v.hoan_dang_cho ? tien(v.tien_hoan_dang_cho) : "", muc: "nguy", tab: "hoan-tien" },
-    { so: v.chuyen_dang_hoan, nhan: "Chuyến đang hoãn (quá giờ chưa có xe)", muc: "nguy", href: "/nhan-vien/dieu-do/gan-xe.html" },
-    { so: v.chuyen_gap_su_co, nhan: "Chuyến đang gặp sự cố", muc: "nguy", href: "/nhan-vien/dieu-do/gan-xe.html" },
-    { so: v.chuyen_chua_gan_xe, nhan: "Chuyến trong 48 giờ tới chưa gán xe", muc: "canh", href: "/nhan-vien/dieu-do/gan-xe.html" },
-    { so: v.hang_qua_han, nhan: "Đơn hàng quá hạn lưu kho", muc: "nguy", href: "/nhan-vien/gui-hang/index.html" },
-    { so: v.hang_cho_lau, nhan: "Đơn hàng chờ lấy quá lâu", muc: "canh", href: "/nhan-vien/gui-hang/index.html" },
+    // Quản lý giám sát (chốt 29/11/2026): mở trang của chính quản lý, không sang trang Gán xe / Gửi hàng của vai trò khác
+    { so: v.chuyen_dang_hoan, nhan: "Chuyến đang hoãn (quá giờ chưa có xe)", muc: "nguy", href: "/nhan-vien/quan-ly/chuyen.html?xem=dang_hoan" },
+    { so: v.chuyen_gap_su_co, nhan: "Chuyến đang gặp sự cố", muc: "nguy", href: "/nhan-vien/quan-ly/chuyen.html?xem=su_co" },
+    { so: v.chuyen_chua_gan_xe, nhan: "Chuyến trong 48 giờ tới chưa gán xe", muc: "canh", href: "/nhan-vien/quan-ly/chuyen.html?xem=chua_gan_xe" },
+    { so: v.hang_qua_han, nhan: "Đơn hàng quá hạn lưu kho", muc: "nguy", tab: "gui-hang" },
+    { so: v.hang_cho_lau, nhan: "Đơn hàng chờ lấy quá lâu", muc: "canh", tab: "gui-hang" },
     { so: v.xe_thieu_nhan_su, nhan: "Xe cố định tuyến thiếu nhân sự", muc: "canh", href: "/nhan-vien/quan-ly/xe.html" },
     { so: v.giay_to_can_gia_han, nhan: "Giấy tờ nhân sự hết / sắp hết hạn", muc: "canh", tab: "xe-nhan-su" },
   ];

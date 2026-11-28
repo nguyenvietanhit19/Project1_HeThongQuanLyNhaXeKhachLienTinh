@@ -22,7 +22,8 @@ from app.services import dieu_do_service
 
 router = APIRouter(prefix="/dieu-do", tags=["dieu-do"])
 
-NguoiGan = Annotated[NguoiDungHienTai, Depends(yeu_cau_vai_tro("dieu_do_vien", "quan_ly"))]
+# Chỉ điều độ viên (chốt 29/11/2026): quản lý giám sát ở trang của mình và "nhắc điều độ viên phụ trách", không gán / đổi xe thay
+NguoiGan = Annotated[NguoiDungHienTai, Depends(yeu_cau_vai_tro("dieu_do_vien"))]
 
 
 @router.get("/tuyen", response_model=list[TuyenPhuTrachResponse])

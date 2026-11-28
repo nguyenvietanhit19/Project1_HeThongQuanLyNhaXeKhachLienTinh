@@ -26,9 +26,15 @@ NHAN_HANH_DONG = {
     "cho_nghi_viec": "Cho nghỉ việc",
     "doi_van_phong": "Đổi văn phòng",
 }
+# Hành động chỉ quản lý làm (bảng nhat_ky_admin, không có CHECK như nhat_ky_quan_ly_nhan_su)
+NHAN_HANH_DONG_QUAN_LY = {
+    "nhac_dieu_do_vien": "Nhắc điều độ viên",
+}
+_NHAN_MOI_HANH_DONG = {**NHAN_HANH_DONG, **NHAN_HANH_DONG_QUAN_LY}
 NHAN_DOI_TUONG = {
     "nguoi_dung": "Tài khoản",
     "nhan_su_van_hanh": "Hồ sơ nhân sự",
+    "chuyen_xe": "Chuyến",
 }
 
 
@@ -54,7 +60,7 @@ def _doi_tuong_hien_thi(dong: dict) -> str:
 def _gan_nhan(dong: dict) -> dict:
     return {
         **dong,
-        "nhan_hanh_dong": NHAN_HANH_DONG.get(dong["hanh_dong"], dong["hanh_dong"]),
+        "nhan_hanh_dong": _NHAN_MOI_HANH_DONG.get(dong["hanh_dong"], dong["hanh_dong"]),
         "doi_tuong_hien_thi": _doi_tuong_hien_thi(dong),
     }
 
@@ -112,7 +118,7 @@ def tuy_chon_loc(actor_id: str, actor_vai_tro: str) -> dict:
     gioi_han = _gioi_han(actor_id, actor_vai_tro)
     gia_tri = repo.cac_gia_tri_loc(gioi_han)
     return {
-        "hanh_dong": [{"gia_tri": g, "nhan": NHAN_HANH_DONG.get(g, g)} for g in gia_tri["hanh_dong"]],
+        "hanh_dong": [{"gia_tri": g, "nhan": _NHAN_MOI_HANH_DONG.get(g, g)} for g in gia_tri["hanh_dong"]],
         "doi_tuong_loai": [{"gia_tri": g, "nhan": NHAN_DOI_TUONG.get(g, g)} for g in gia_tri["doi_tuong_loai"]],
         "nguoi_thuc_hien": [] if gioi_han else repo.danh_sach_nguoi_thuc_hien(),
     }

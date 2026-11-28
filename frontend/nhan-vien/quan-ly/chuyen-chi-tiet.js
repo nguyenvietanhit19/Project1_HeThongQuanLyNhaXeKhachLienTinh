@@ -370,7 +370,9 @@ const ChuyenChiTiet = (() => {
         </div>
         ${htmlChieu(c.chieu)}
         <span class="pill pill--nho ${pillTrangThai(c.trang_thai)}">${NHAN_TRANG_THAI[c.trang_thai] || c.trang_thai}</span>
+        ${c.dang_hoan ? '<span class="pill pill--nho pill--do">Đang hoãn</span>' : ""}
       </div>
+      ${htmlNhac(c)}
 
       <div class="ctn-meta">
         <div><span>Mã chuyến</span>${htmlMa(esc(c.ma))}</div>
@@ -410,11 +412,70 @@ const ChuyenChiTiet = (() => {
     noiDung.querySelector("#ct-btn-dong").addEventListener("click", () => {
       modal.hidden = true;
     });
+    ganNhac();
 
     if (coTheSua) {
       noiDung.querySelector("#ct-btn-sua").addEventListener("click", moFormSuaGio);
       noiDung.querySelector("#ct-btn-xoa").addEventListener("click", xoaChuyenHienTai);
     }
+  }
+
+  // ---------- Nhắc điều độ viên phụ trách (quản lý giám sát, không gán xe thay — chốt 29/11/2026) ----------
+  function canNhac(c) {
+    if (!["chua_khoi_hanh", "dang_chay", "gap_su_co"].includes(c.trang_thai)) return null;
+    if (c.trang_thai === "gap_su_co") return "Chuyến đang gặp sự cố.";
+    if (c.dang_hoan) return "Chuyến đang hoãn: đã quá giờ khởi hành mà chưa có xe.";
+    if (c.trang_thai === "chua_khoi_hanh" && !c.xe_id) return "Chuyến chưa được gán xe.";
+    return null;
+  }
+  const daNhac = new Map(); // chuyến -> câu "Đã nhắc ... lúc ..." (trong phiên trang)
+  function htmlNhac(c) {
+    const lyDo = canNhac(c);
+    if (!lyDo) return "";
+    const ketQua = daNhac.get(c.id);
+    return `<div class="nv-hint" id="ct-nhac" style="margin:12px 0; display:grid; gap:8px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+          <span><b>${esc(lyDo)}</b> Việc gán / đổi xe do điều độ viên phụ trách tuyến xử lý.</span>
+          <button type="button" class="btn-primary" id="ct-nhac-mo" style="white-space:nowrap;">Nhắc điều độ viên phụ trách</button>
+        </div>
+        <div id="ct-nhac-form" hidden style="display:flex; gap:8px; flex-wrap:wrap;">
+          <input class="input-field" id="ct-nhac-ghi-chu" maxlength="300" placeholder="Lời nhắn thêm (không bắt buộc)" style="flex:1; min-width:200px;" />
+          <button type="button" class="btn-primary" id="ct-nhac-gui">Gửi nhắc</button>
+        </div>
+        <div id="ct-nhac-kq" ${ketQua ? "" : "hidden"} style="font-weight:600;">${esc(ketQua || "")}</div>
+      </div>`;
+  }
+  function ganNhac() {
+    const khoi = noiDung.querySelector("#ct-nhac");
+    if (!khoi) return;
+    const form = khoi.querySelector("#ct-nhac-form");
+    const kq = khoi.querySelector("#ct-nhac-kq");
+    khoi.querySelector("#ct-nhac-mo").addEventListener("click", () => {
+      form.hidden = !form.hidden;
+      if (!form.hidden) khoi.querySelector("#ct-nhac-ghi-chu").focus();
+    });
+    khoi.querySelector("#ct-nhac-gui").addEventListener("click", async (e) => {
+      const nut = e.currentTarget;
+      nut.classList.add("is-loading");
+      nut.disabled = true;
+      kq.style.color = "";
+      try {
+        const ghiChu = khoi.querySelector("#ct-nhac-ghi-chu").value.trim();
+        const r = await apiPost(`/quan-ly/chuyen/${chuyenDangXem.id}/nhac-dieu-do-vien`, { ghi_chu: ghiChu || null });
+        const gio = new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+        const chu = `Đã nhắc ${r.nguoi_nhan.join(", ")} lúc ${gio}.`;
+        daNhac.set(chuyenDangXem.id, chu);
+        kq.textContent = chu;
+        form.hidden = true;
+      } catch (err) {
+        kq.textContent = err.message;
+        kq.style.color = "#b42318";
+      } finally {
+        kq.hidden = false;
+        nut.classList.remove("is-loading");
+        nut.disabled = false;
+      }
+    });
   }
 
   function moFormSuaGio() {

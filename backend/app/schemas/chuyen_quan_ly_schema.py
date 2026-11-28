@@ -6,7 +6,7 @@ from datetime import date, datetime, time
 from decimal import Decimal
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class SuaGioChuyenRequest(BaseModel):
@@ -70,8 +70,18 @@ class ChuyenQuanLyResponse(BaseModel):
     xe_id: UUID | None = None
     bien_so_xe: str | None = None
     lich_chay_dinh_ky_id: UUID | None = None
+    dang_hoan: bool = False  # quá giờ khởi hành mà chưa có xe (UC-44)
+    chu_trinh_id: UUID | None = None  # chuyến đi + chuyến về cùng 1 chu kỳ
     so_ve_dang_hoat_dong: int
     so_tang: int = 1  # chỉ có ở màn chi tiết
     so_do_ghe: list[GheTrenChuyen] = []  # chỉ có ở màn chi tiết 1 chuyến
     cac_ve_tren_ghe: list[VeTrenGhe] = []  # vé đang chiếm ghế (giữ còn hạn/đã thanh toán/đã lên-xuống xe) — chỉ ở màn chi tiết
     bang_gia: BangGiaChuyen | None = None  # chỉ có ở màn chi tiết 1 chuyến; None = ngày đó chưa có giá (khách không thấy chuyến)
+
+
+class NhacDieuDoVienRequest(BaseModel):
+    ghi_chu: str | None = Field(default=None, max_length=300)  # lời nhắn thêm của quản lý (không bắt buộc)
+
+
+class NhacDieuDoVienResponse(BaseModel):
+    nguoi_nhan: list[str]  # họ tên các điều độ viên đã được nhắc

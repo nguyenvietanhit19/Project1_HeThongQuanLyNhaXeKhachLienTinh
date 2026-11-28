@@ -95,7 +95,9 @@ def test_chuyen_sang_dang_hoan_bao_dieu_do_vien_quan_ly_va_khach(monkeypatch):
     noi_dung_khach = next(nd for n, nd, _ in gia.da_gui if n == "kh-1")
     assert "hoàn 100%" in noi_dung_khach
     assert next(nd for n, nd, _ in gia.da_gui if n == "ddv-1").count("ĐANG HOÃN") == 1
-    assert {d for n, _, d in gia.da_gui if n != "kh-1" and n != "kh-2"} == {"/nhan-vien/dieu-do/gan-xe.html?chu_trinh=ct-1"}  # thông báo cho cán bộ có đường dẫn tới chu trình
+    # Điều độ viên mở thẻ chu trình ở trang Gán xe; quản lý mở trang Chuyến của chính quản lý (quản lý giám sát, không gán xe thay)
+    assert next(d for n, _, d in gia.da_gui if n == "ddv-1") == "/nhan-vien/dieu-do/gan-xe.html?chu_trinh=ct-1"
+    assert next(d for n, _, d in gia.da_gui if n == "ql-1") == "/nhan-vien/quan-ly/chuyen.html?chu_trinh=ct-1"
 
 
 def test_chi_hoan_chuyen_qua_gio_trong_12_gio_gan_day(monkeypatch):
