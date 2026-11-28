@@ -42,10 +42,12 @@ def lay_bien_che(xe_id: str) -> list[dict]:
 def danh_sach_nhan_su_dang_lam() -> list[dict]:
     """Ứng viên đưa vào biên chế: mọi nhân sự đang làm (kèm xe hiện tại và dấu hiệu giấy tờ có vấn đề) — giao diện lọc/tìm tại chỗ."""
     hom_nay = _hom_nay()
+    bien_che = nhan_su_repo.bien_che_theo_nhan_su()
     ket_qua = []
     for n in nhan_su_repo.danh_sach_dang_lam():
         tinh_trang = phan_loai_han(n.pop("ngay_het_han_giay_to_som", None), hom_nay)
         n["giay_to_tinh_trang"] = tinh_trang if tinh_trang in ("het_han", "sap_het_han") else None
+        n["bien_che"] = bien_che.get(str(n["id"]), [])
         ket_qua.append(n)
     return ket_qua
 
@@ -86,7 +88,7 @@ def chi_tiet_nhan_su(nhan_su_id: str) -> dict:
         "tai_khoan_hoat_dong": tai_khoan["dang_hoat_dong"] if tai_khoan else None,
         "giay_to": giay_to,
         "bien_che": [
-            {"xe_id": b["xe_id"], "bien_so": b["bien_so"], "loai": b["loai"], "trang_thai": b["trang_thai"]}
+            {k: b.get(k) for k in ("xe_id", "bien_so", "ten_loai_xe", "tuyen_id", "ma_tuyen", "ten_tuyen", "loai", "trang_thai")}
             for b in nhan_su_repo.bien_che_cua_nhan_su(nhan_su_id)
         ],
     }

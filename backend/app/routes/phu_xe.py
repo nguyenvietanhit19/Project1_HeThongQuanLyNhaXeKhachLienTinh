@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends
 from app.middleware.auth_middleware import NguoiDungHienTai, yeu_cau_vai_tro
 from app.schemas.chuyen_xe_schema import (
     BatDauDiChuyenRequest,
+    BienCheCuaToiResponse,
     BaoSuCoRequest,
     ChiTietDonHangResponse,
     ChuyenDaChayResponse,
@@ -38,6 +39,12 @@ _phu_xe = Annotated[NguoiDungHienTai, Depends(yeu_cau_vai_tro("phu_xe"))]
 @router.get("/chuyen-cua-toi", response_model=list[ChuyenPhuXeResponse])
 def chuyen_cua_toi(nguoi_dung: _phu_xe):
     return chuyen_xe_service.danh_sach_chuyen_cua_toi(nguoi_dung.id)
+
+
+@router.get("/bien-che-cua-toi", response_model=BienCheCuaToiResponse)
+def bien_che_cua_toi(nguoi_dung: _phu_xe):
+    """Xe mình đang thuộc biên chế, tuyến của xe và người đi cùng xe."""
+    return phu_xe_chi_tiet_service.bien_che_cua_toi(nguoi_dung.id)
 
 
 @router.get("/thong-ke", response_model=ThongKePhuXeResponse)

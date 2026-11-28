@@ -60,9 +60,10 @@ def _gan_url_giay_to(giay_to: dict) -> dict:
 # ---------------------------------------------------------
 def danh_sach_ho_so(chi_dang_lam: bool = False) -> list[dict]:
     """Danh sách tóm tắt. chi_dang_lam=True thì bỏ qua người đã nghỉ việc.
-    Thêm cờ co_tai_khoan (phụ xe có tài khoản, tài xế thì không)."""
+    Thêm cờ co_tai_khoan (phụ xe có tài khoản, tài xế thì không) và biên chế kèm xe + tuyến để tra cứu "ai thuộc xe nào, tuyến nào"."""
+    bien_che = nhan_su_repo.bien_che_theo_nhan_su()
     return [
-        {**h, "co_tai_khoan": h["nguoi_dung_id"] is not None}
+        {**h, "co_tai_khoan": h["nguoi_dung_id"] is not None, "bien_che": bien_che.get(str(h["id"]), [])}
         for h in nhan_su_repo.danh_sach_ho_so(chi_dang_lam)
     ]
 
@@ -76,6 +77,17 @@ def xem_chi_tiet(nhan_su_id: str) -> dict:
         raise KhongTimThay("Không tìm thấy hồ sơ nhân sự")
     ho_so = _gan_url_anh(ho_so)
     ho_so["giay_to"] = [_gan_url_giay_to(g) for g in giay_to_repo.danh_sach_theo_nhan_su(nhan_su_id)]
+    return ho_so
+
+
+def xem_chi_tiet_day_du(nhan_su_id: str) -> dict:
+    """Hồ sơ cho hộp "Chi tiết" (trang Hồ sơ, trang Tài khoản cán bộ): như xem_chi_tiet, thêm xe đang/đã thuộc biên chế
+    (kèm tuyến) và email + trạng thái tài khoản nếu là phụ xe có tài khoản."""
+    ho_so = xem_chi_tiet(nhan_su_id)
+    ho_so["bien_che"] = nhan_su_repo.bien_che_cua_nhan_su(nhan_su_id)
+    tai_khoan = nhan_su_repo.email_tai_khoan(str(ho_so["nguoi_dung_id"])) if ho_so.get("nguoi_dung_id") else None
+    ho_so["email"] = tai_khoan["email"] if tai_khoan else None
+    ho_so["tai_khoan_hoat_dong"] = tai_khoan["dang_hoat_dong"] if tai_khoan else None
     return ho_so
 
 

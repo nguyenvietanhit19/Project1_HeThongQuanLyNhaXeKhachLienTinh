@@ -89,3 +89,16 @@ def chuyen_da_chay(nguoi_dung_id: str, tu_ngay, den_ngay) -> list[dict]:
     if not xe_id:
         return []
     return chuyen_xe_repo.danh_sach_chuyen_da_chay(xe_id, tu_ngay, den_ngay)
+
+
+def bien_che_cua_toi(nguoi_dung_id: str) -> dict:
+    """Phụ xe tự xem mình thuộc biên chế xe nào, xe chạy tuyến nào và đi cùng ai (NGHIEP_VU.md mục 3.2). Dòng tạm nghỉ vẫn trả về
+    để giao diện ghi rõ; người đi cùng chỉ lấy cho dòng đang hoạt động."""
+    nhan_su = nhan_su_repo.tim_theo_nguoi_dung_id(nguoi_dung_id)
+    if not nhan_su or nhan_su["chuc_danh"] != "phu_xe":
+        raise KhongDuQuyen("Tài khoản không phải phụ xe")
+    nhan_su_id = str(nhan_su["id"])
+    ds = nhan_su_repo.bien_che_theo_nhan_su([nhan_su_id]).get(nhan_su_id, [])
+    for b in ds:
+        b["dong_nghiep"] = nhan_su_repo.dong_nghiep_cung_xe(str(b["xe_id"]), nhan_su_id) if b["trang_thai"] == "dang_hoat_dong" else []
+    return {"bien_che": ds}

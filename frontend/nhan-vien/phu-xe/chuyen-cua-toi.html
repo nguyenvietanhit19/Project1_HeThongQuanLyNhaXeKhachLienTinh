@@ -9,6 +9,23 @@
 <link rel="stylesheet" href="phu-xe-pro.css?v=17" />
 <link rel="manifest" href="manifest.webmanifest" />
 <script src="phu-xe-theme.js?v=1"></script>
+<style>
+  .xct { margin-bottom: 14px; padding: 14px 16px; border-radius: 16px; background: var(--px-tim-nen, #F2EEFB);
+         border: 1px solid var(--px-vien, rgba(91, 62, 150, 0.14)); }
+  .xct + .xct { margin-top: -6px; }
+  .xct__dau { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .xct__nhan { font-size: 12.5px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: var(--px-tim-chu, #5B3E96); }
+  .xct__tuyen { margin-top: 8px; font-weight: 700; color: var(--color-text-primary); }
+  .xct__loai { margin-top: 2px; font-size: 13.5px; color: var(--color-text-muted); }
+  .xct__dn { list-style: none; margin: 10px 0 0; padding: 10px 0 0; border-top: 1px dashed var(--px-vien, rgba(91, 62, 150, 0.2));
+             display: grid; gap: 6px; }
+  .xct__dn li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 14px; color: var(--color-text-primary); }
+  .xct__vai { min-width: 52px; font-size: 12.5px; color: var(--color-text-muted); }
+  .xct__dn a { margin-left: auto; font-weight: 700; color: var(--px-tim-chu, #5B3E96); text-decoration: none; white-space: nowrap; }
+  .xct--trong { color: var(--color-text-primary); font-size: 14px; }
+  .xct--nghi { background: var(--px-cam-nen, #FFF4E0); }
+  .xct--nghi .xct__nhan { color: var(--px-cam-chu, #8A5000); }
+</style>
 </head>
 <body class="phu-xe-page">
   <div class="app-shell">
@@ -18,12 +35,13 @@
       <p class="topbar-sub" id="loi-chao">Xin chào</p>
     </div>
     <div class="topbar-actions">
-      <button class="btn-icon-circle btn-icon-circle--dark" onclick="taiDanhSach()" title="Tải lại" aria-label="Tải lại">↻</button>
+      <button class="btn-icon-circle btn-icon-circle--dark" onclick="taiLai()" title="Tải lại" aria-label="Tải lại">↻</button>
     </div>
   </div>
 
   <div class="container container--pull-up">
     <div class="card">
+      <div id="xe-cua-toi" aria-live="polite"></div>
       <div class="search-box" style="position:static;padding:0 0 12px;">
         <input class="input-field" type="search" id="o-tim-kiem" inputmode="search" autocomplete="off"
                placeholder="Tìm tuyến, biển số, giờ, trạng thái..." aria-label="Tìm chuyến xe" />
@@ -77,11 +95,59 @@
     }
 
     let danhSachChuyen = [];
+    let daTaiChuyen = false;
+    let xeCuaToi = null; // null = chưa tải xong; [] = chưa thuộc biên chế xe nào
+
+    const NHAN_VAI = { tai_xe: "Tài xế", phu_xe: "Phụ xe" };
+
+    // Xe mình đang thuộc biên chế, tuyến của xe và người đi cùng (gọi được ngay)
+    function veXeCuaToi() {
+      const o = document.getElementById("xe-cua-toi");
+      if (xeCuaToi === null) { o.innerHTML = ""; return; }
+      if (!xeCuaToi.length) {
+        o.innerHTML = '<div class="xct xct--trong">Bạn chưa được xếp vào biên chế xe nào. Hãy liên hệ quản lý.</div>';
+        return;
+      }
+      o.innerHTML = xeCuaToi.map((b) => {
+        const nghi = b.trang_thai === "tam_nghi";
+        return `
+          <section class="xct${nghi ? " xct--nghi" : ""}">
+            <div class="xct__dau">
+              <span class="xct__nhan">${nghi ? "Đang tạm nghỉ ở xe" : b.loai === "tam_thoi" ? "Xe chạy tạm thời" : "Xe của bạn"}</span>
+              <span class="chip-bien">${esc(b.bien_so)}</span>
+            </div>
+            <div class="xct__tuyen">${b.tuyen_id ? `Tuyến ${esc(b.ma_tuyen)} · ${esc(b.ten_tuyen)}` : "Xe dự phòng"}</div>
+            ${b.ten_loai_xe ? `<div class="xct__loai">${esc(b.ten_loai_xe)}</div>` : ""}
+            ${b.dong_nghiep.length ? `<ul class="xct__dn">${b.dong_nghiep.map((d) => `
+              <li><span class="xct__vai">${NHAN_VAI[d.chuc_danh] || esc(d.chuc_danh)}</span><span>${esc(d.ho_ten)}</span>
+                <a href="tel:${esc(d.so_dien_thoai)}" aria-label="Gọi ${esc(d.ho_ten)}">${esc(d.so_dien_thoai)}</a></li>`).join("")}</ul>` : ""}
+          </section>`;
+      }).join("");
+    }
+
+    async function taiXeCuaToi() {
+      try {
+        xeCuaToi = (await apiGet("/phu-xe/bien-che-cua-toi")).bien_che;
+      } catch (err) {
+        xeCuaToi = null; // lỗi thì chỉ ẩn khối này, danh sách chuyến vẫn dùng được
+      }
+      veXeCuaToi();
+      if (daTaiChuyen) veDanhSach(); // cập nhật câu báo "không có chuyến" theo xe; chưa tải chuyến thì giữ khung xương
+    }
+
+    function taiLai() {
+      taiXeCuaToi();
+      taiDanhSach();
+    }
 
     function veDanhSach() {
       const el = document.getElementById("danh-sach-chuyen");
       if (danhSachChuyen.length === 0) {
-        el.innerHTML = '<p class="empty-state" style="grid-column:1/-1;">Hiện không có chuyến nào đang/sắp chạy thuộc xe bạn phụ trách.</p>';
+        const xeDangLam = (xeCuaToi || []).find((b) => b.trang_thai === "dang_hoat_dong");
+        el.innerHTML = `<p class="empty-state" style="grid-column:1/-1;">${
+          xeCuaToi && !xeDangLam ? "Chưa có chuyến vì bạn chưa thuộc xe nào đang hoạt động." :
+          xeDangLam ? `Xe ${esc(xeDangLam.bien_so)} hiện không có chuyến nào đang/sắp chạy.` :
+          "Hiện không có chuyến nào đang/sắp chạy thuộc xe bạn phụ trách."}</p>`;
         return;
       }
       const tuKhoa = chuanHoa(document.getElementById("o-tim-kiem").value).trim();
@@ -116,6 +182,7 @@
       try {
         const truoc = new Map(danhSachChuyen.map((c) => [c.id, nhanChuyen(c)[0]]));
         danhSachChuyen = await apiGet("/phu-xe/chuyen-cua-toi");
+        daTaiChuyen = true;
         // Chuyến nào vừa chuyển sang "Bến đã mở" / "Đến giờ chạy" so với lần tải trước → chuông nhắc
         if (danhSachChuyen.some((c) => truoc.has(c.id) && truoc.get(c.id) !== nhanChuyen(c)[0] && ["Bến đã mở", "Đến giờ chạy"].includes(nhanChuyen(c)[0]))) window.phuXe.am("nhacNho");
         veDanhSach();
@@ -125,6 +192,7 @@
     }
 
     document.getElementById("o-tim-kiem").addEventListener("input", veDanhSach);
+    taiXeCuaToi();
     taiDanhSach();
     // Nhãn "Bến đã mở / Đến giờ chạy" đổi theo giờ → tự làm mới mỗi 30 giây và khi quay lại tab
     setInterval(() => { if (document.visibilityState === "visible") taiDanhSach(); }, 30000);

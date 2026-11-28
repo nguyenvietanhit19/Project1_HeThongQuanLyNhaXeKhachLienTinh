@@ -142,7 +142,9 @@ def test_chi_tiet_va_danh_sach_lay_ma_tu_ho_so_hoac_tai_khoan_lien_ket(monkeypat
 
 def test_danh_sach_chi_dang_lam_van_loc_dung_va_khong_loi_alias(monkeypatch):
     sql = _sql_da_chay(monkeypatch, repo.danh_sach_ho_so, True)
-    assert "WHERE n.trang_thai = 'dang_lam'" in sql and "ORDER BY n.chuc_danh, n.ho_ten" in sql
+    assert "WHERE n.trang_thai = 'dang_lam'" in sql
+    # Sắp theo mã nhân viên (PX0003 trước PX0016), chưa có mã xếp cuối
+    assert "ORDER BY n.chuc_danh, (COALESCE(n.ma, nd.ma) IS NULL), length(COALESCE(n.ma, nd.ma)), COALESCE(n.ma, nd.ma)" in sql
 
 
 def test_o_chon_ho_so_phu_xe_chua_co_tai_khoan(monkeypatch):

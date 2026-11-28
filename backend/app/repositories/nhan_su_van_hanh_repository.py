@@ -19,6 +19,12 @@ _LOI_TRUNG = {
 }
 
 
+# Sắp danh sách nhân sự theo mã nhân viên (TX0001, TX0002…; phụ xe lấy mã tài khoản PX…): độ dài trước rồi mới tới mã để
+# PX0003 < PX0016 và vẫn đúng nếu sau này mã dài hơn (PX10000); chưa có mã thì xếp cuối, cùng mã thì theo tên.
+# Hằng cố định, không chứa dữ liệu người dùng; truy vấn dùng phải có bảng nhan_su_van_hanh n và nguoi_dung nd.
+_THU_TU_THEO_MA = "(COALESCE(n.ma, nd.ma) IS NULL), length(COALESCE(n.ma, nd.ma)), COALESCE(n.ma, nd.ma), n.ho_ten"
+
+
 def _doi_loi_trung(loi: psycopg2.errors.UniqueViolation) -> GiaTriLoi:
     ten = getattr(loi.diag, "constraint_name", None)
     return GiaTriLoi(_LOI_TRUNG.get(ten, "Dữ liệu bị trùng với một hồ sơ khác"))
@@ -102,8 +108,7 @@ def danh_sach_dang_lam() -> list[dict]:
                 LEFT JOIN xe_nhan_su xn ON xn.nhan_su_van_hanh_id = n.id AND xn.loai = 'co_dinh'
                 LEFT JOIN xe x ON x.id = xn.xe_id
                 WHERE n.trang_thai = 'dang_lam'
-                ORDER BY n.chuc_danh, n.ho_ten
-                """
+                ORDER BY n.chuc_danh, """ + _THU_TU_THEO_MA
             )
             return _thanh_list(cur, cur.fetchall())
     finally:
@@ -249,7 +254,7 @@ def danh_sach_ho_so(chi_dang_lam: bool = False) -> list[dict]:
                 "SELECT n.id, COALESCE(n.ma, nd.ma) AS ma, n.ho_ten, n.so_dien_thoai, n.chuc_danh, n.nguoi_dung_id,"
                 " n.trang_thai FROM nhan_su_van_hanh n LEFT JOIN nguoi_dung nd ON nd.id = n.nguoi_dung_id"
                 + (" WHERE n.trang_thai = 'dang_lam'" if chi_dang_lam else "")
-                + " ORDER BY n.chuc_danh, n.ho_ten"
+                + " ORDER BY n.chuc_danh, " + _THU_TU_THEO_MA
             )
             return _thanh_list(cur, cur.fetchall())
     finally:
@@ -380,18 +385,71 @@ _TRANG_THAI_CHUYEN_CHUA_XONG = ("dang_chay", "gap_su_co")
 
 
 def bien_che_cua_nhan_su(nhan_su_id: str) -> list[dict]:
-    """Mọi dòng biên chế của 1 nhân sự (cố định + tạm thời, đang hoạt động hay tạm nghỉ), kèm biển số xe."""
+    """Mọi dòng biên chế của 1 nhân sự (cố định + tạm thời, đang hoạt động hay tạm nghỉ), kèm biển số, loại xe và tuyến cố định
+    của xe (NULL = xe dự phòng)."""
     conn = get_connection()
     try:
         with conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT xn.id, xn.xe_id, x.bien_so, xn.loai, xn.trang_thai
-                FROM xe_nhan_su xn JOIN xe x ON x.id = xn.xe_id
+                SELECT xn.id, xn.xe_id, x.bien_so, lx.ten AS ten_loai_xe, x.tuyen_id, t.ma AS ma_tuyen, t.ten AS ten_tuyen,
+                       xn.loai, xn.trang_thai
+                FROM xe_nhan_su xn
+                JOIN xe x ON x.id = xn.xe_id
+                JOIN loai_xe lx ON lx.id = x.loai_xe_id
+                LEFT JOIN tuyen t ON t.id = x.tuyen_id
                 WHERE xn.nhan_su_van_hanh_id = %s
                 ORDER BY x.bien_so, xn.loai
                 """,
                 (nhan_su_id,),
+            )
+            return _thanh_list(cur, cur.fetchall())
+    finally:
+        release_connection(conn)
+
+
+def bien_che_theo_nhan_su(nhan_su_ids: list[str] | None = None) -> dict[str, list[dict]]:
+    """Biên chế kèm thông tin xe để tra cứu "ai thuộc xe nào, tuyến nào": mọi dòng (cố định + tạm thời, đang hoạt động hay
+    tạm nghỉ) kèm biển số, loại xe và tuyến cố định của xe (NULL = xe dự phòng). Gom theo nhân sự; dòng đang hoạt động và
+    cố định đứng trước. nhan_su_ids=None thì lấy cho mọi nhân sự (1 truy vấn cho cả danh sách, không truy vấn từng người)."""
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT xn.nhan_su_van_hanh_id, xn.xe_id, x.bien_so, lx.ten AS ten_loai_xe,
+                       x.tuyen_id, t.ma AS ma_tuyen, t.ten AS ten_tuyen, xn.loai, xn.trang_thai
+                FROM xe_nhan_su xn
+                JOIN xe x ON x.id = xn.xe_id
+                JOIN loai_xe lx ON lx.id = x.loai_xe_id
+                LEFT JOIN tuyen t ON t.id = x.tuyen_id
+                WHERE %(ids)s::uuid[] IS NULL OR xn.nhan_su_van_hanh_id = ANY(%(ids)s::uuid[])
+                ORDER BY (xn.trang_thai = 'dang_hoat_dong') DESC, (xn.loai = 'co_dinh') DESC, x.bien_so
+                """,
+                {"ids": nhan_su_ids},
+            )
+            ket_qua: dict[str, list[dict]] = {}
+            for dong in _thanh_list(cur, cur.fetchall()):
+                ket_qua.setdefault(str(dong.pop("nhan_su_van_hanh_id")), []).append(dong)
+            return ket_qua
+    finally:
+        release_connection(conn)
+
+
+def dong_nghiep_cung_xe(xe_id: str, bo_qua_nhan_su_id: str) -> list[dict]:
+    """Những người khác đang hoạt động trong biên chế của 1 xe (hồ sơ còn đang làm) — để phụ xe biết đi cùng ai và gọi được nhau."""
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT n.ho_ten, n.chuc_danh, n.so_dien_thoai, xn.loai
+                FROM xe_nhan_su xn JOIN nhan_su_van_hanh n ON n.id = xn.nhan_su_van_hanh_id
+                WHERE xn.xe_id = %s AND xn.nhan_su_van_hanh_id <> %s
+                  AND xn.trang_thai = 'dang_hoat_dong' AND n.trang_thai = 'dang_lam'
+                ORDER BY n.chuc_danh DESC, (xn.loai = 'co_dinh') DESC, n.ho_ten
+                """,
+                (xe_id, bo_qua_nhan_su_id),
             )
             return _thanh_list(cur, cur.fetchall())
     finally:
