@@ -31,6 +31,7 @@ Nhánh này ban đầu mở để làm phần **xử lý khi xe gặp sự cố,
 | 27/11 13:57 – 14:01 | Sửa code, tài liệu và test | **Đã làm** (mục 3). 14/14 kiểm tra trên bản sao DB đạt |
 | 27/11 14:13 – 17:35 | Giải thích 3 chỗ phải sửa theo: thu tiền mặt, vé giữ tạm, thống kê quầy vé | Vanh **đồng ý bỏ mốc 5 phút** khi thu tiền mặt. Không sửa thêm |
 | 27/11 17:39 | Viết tài liệu này, commit và push | |
+| 29/11 | Rà lại toàn bộ tài liệu và sơ đồ còn ghi theo cách cũ (hệ thống tự đánh dấu "không đến", giữ vé tới giờ khởi hành) | Đồng bộ thêm 5 tài liệu và 4 sơ đồ (mục 7) |
 
 ---
 
@@ -225,3 +226,25 @@ Vì vậy khách của chuyến trễ hiện chỉ trả được bằng **tiề
 3. Tới một điểm đón dọc đường sớm hơn giờ dự kiến khi còn khách chưa lên. Nút đi phải bị khóa.
 
 **Trước khi merge:** cần báo người phụ trách **quầy vé** và **phụ xe**, vì code của hai phần này bị sửa (mục 3.4 và 3.6).
+
+---
+
+## 7. Đồng bộ tài liệu và sơ đồ (29/11/2026)
+
+Ngày 27/11 mới sửa `NGHIEP_VU.md` (sơ đồ trạng thái vé, mục 8.2 điểm 6, mục 9, nhánh UC-14) và `ARCHITECTURE.md` (mục 5). Rà lại thì còn nhiều chỗ ghi theo cách cũ, nên sửa tiếp:
+
+| Tài liệu | Chỗ sửa |
+|---|---|
+| `NGHIEP_VU.md` | Vé trả tại quầy giữ tới khi **xe rời điểm đón** (không phải tới giờ khởi hành), ở mục 3.4, 5, 6, 8.1. Mốc X phút chỉ dùng cho **tự hủy**, không dùng tính no-show (mục 7). Mục 8.2 điểm 5: khách chưa lên phải tích từng người. Mục 8.4 điểm 3 và UC-11: thu tiền mặt không chặn theo giờ. Mục 8.6 và UC-44: tìm kiếm, bộ lọc trang Gán xe; bỏ ghi chú "cảnh báo 48 tiếng chưa cài đặt" (đã có). UC-15: cảnh báo khi còn khách chưa lên, rời điểm dọc đường không sớm hơn giờ đón, xác nhận tới điểm không đánh dấu ai |
+| `ARCHITECTURE.md` | Bảng công nghệ (tác vụ định kỳ không còn no-show), cây thư mục `jobs/`, giải thích vì sao có `jobs/` |
+| `DATABASE.md` | Danh sách thông báo (không đến do phụ xe, thêm hoàn tác), cột `khoa_thanh_toan_tai_quay` (tự gỡ khi hoàn tác), mốc tự hủy không dùng chung với no-show, danh sách job |
+| `CONTRIBUTING.md` | Chú thích `jobs/quet_ve_het_han.py` (không còn no-show) |
+| `UML_DIAGRAMS.md` và `bao-cao/puml/` | **AD_UC05:** vé trả tại quầy giữ tới khi xe rời điểm, phụ xe xác nhận không đến. **AD_UC12:** vẽ lại luồng rời điểm (chặn đi sớm, tích từng khách, ở lại, hoàn tác). **AD_UC15:** tích khách khi xuất phát, rời điểm theo quy tắc UC-12. **AD_UC44:** bước tìm/lọc, danh sách theo tuyến phụ trách |
+
+**Không sửa:**
+- Tài liệu do thành viên khác viết, các bản tóm tắt hoặc kế hoạch cũ chỉ mang tính lịch sử (`TOM_TAT_*`, `KE_HOACH_*`, `NHAP_*`, `BAO_CAO_*`).
+- `KIEN_THUC_DB_PHUC_TAP.md` vẫn đúng.
+- `ERD.dbml`: không đổi cấu trúc DB.
+- Sơ đồ use case: không thêm hay bớt use case nào.
+
+**Lưu ý:** thư mục `bao-cao/` không nằm trong git. Ảnh PNG trong `bao-cao/hinh/` của 4 sơ đồ trên **chưa được vẽ lại**, cần xuất lại từ file `.puml`.

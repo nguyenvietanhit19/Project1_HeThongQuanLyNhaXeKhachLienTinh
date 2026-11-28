@@ -447,12 +447,12 @@ else (không, được chọn tự do)
         stop
       endif
     endif
-    :Báo đặt vé thành công,\ngiữ vé cho khách tới tận giờ xe chạy;
-    if (Khách có ra quầy trả tiền trước giờ lên xe không?) then (có ra quầy)
+    :Báo đặt vé thành công,\ngiữ vé cho khách tới khi xe rời điểm đón\n(kể cả khi xe trễ hay hoãn);
+    if (Khách có ra quầy trả tiền trước khi xe rời điểm đón không?) then (có ra quầy)
       :Khách trả tiền và lấy vé giấy tại quầy;
       stop
-    else (không ra quầy, đến giờ lên xe vẫn vắng mặt)
-      :Đánh dấu khách không đến và ghi nhận một lần bỏ vé;
+    else (không ra quầy, xe rời điểm đón vẫn vắng mặt)
+      :Phụ xe xác nhận khách không đến,\nhệ thống ghi nhận một lần bỏ vé;
       stop
     endif
   endif
@@ -572,10 +572,28 @@ if (Có tìm thấy đúng khách trong danh sách không?) then (không thấy)
   stop
 endif
 :Bấm xác nhận khách này đã lên xe;
+:Hết khách tới, phụ xe bấm bắt đầu di chuyển rời điểm này;
+if (Còn khách chưa lên xe tại điểm này không?) then (còn)
+  if (Là điểm đón dọc đường và chưa tới giờ đón dự kiến?) then (đúng)
+    :Chưa cho rời điểm, phụ xe tiếp tục đợi khách;
+    stop
+  endif
+  :Hiện danh sách khách chưa lên,\nphụ xe tích xác nhận từng người không đến;
+  if (Phụ xe chọn gì?) then (ở lại xử lý tiếp)
+    :Không ai bị tính, xe tiếp tục đứng đợi;
+    stop
+  else (xác nhận rời đi)
+    :Ghi nhận khách không đến, một lần bỏ vé\ncho khách có tài khoản và báo cho khách;
+  endif
+  if (Tích nhầm hoặc khách đuổi kịp xe trước điểm kế tiếp\nvà vé đã trả tiền?) then (đúng)
+    :Phụ xe bấm hoàn tác: khách được tính đã lên xe,\ngỡ lần bỏ vé và báo lại cho khách;
+  endif
+endif
+:Xe đi tiếp tới điểm kế tiếp;
 note right
-  Tới sát giờ xe chạy tại điểm đón, khách nào chưa lên xe
-  (đã trả tiền hay hẹn trả tại quầy) được hệ thống tự đánh dấu
-  "không đến" và ghi nhận một lần bỏ vé cho khách có tài khoản
+  Hệ thống không tự đánh dấu "không đến" theo giờ:
+  xe trễ hay hoãn thì khách vẫn giữ vé, phụ xe
+  đợi khách bao lâu là tùy tình hình thực tế
 end note
 stop
 @enduml
@@ -601,17 +619,21 @@ stop
 start
 if (Phụ xe đang báo mốc nào?) then (xuất phát)
   :Tới giờ chạy tại bến đầu tuyến;
+  if (Còn khách chưa lên xe không?) then (còn)
+    :Phụ xe tích xác nhận từng khách không đến\n(như ở xác nhận khách lên xe);
+  endif
   :Phụ xe bấm xác nhận xe đã xuất phát;
   stop
 else (xe tới một điểm dừng)
   :Xe vừa tới một điểm dừng trên tuyến;
   :Phụ xe bấm xác nhận xe đã tới điểm này;
   :Hệ thống ghi lại giờ tới thực tế và báo giờ dự kiến mới\ncho khách đang chờ ở các điểm phía sau;
-  :Mở danh sách khách cần lên và cần xuống tại điểm này;
+  :Mở danh sách khách cần lên và cần xuống tại điểm này\n(tới điểm không đánh dấu ai là không đến);
   if (Đây có phải điểm cuối của tuyến không?) then (phải)
     :Chuyến xe kết thúc, coi như đã hoàn thành;
     stop
   else (chưa phải)
+    :Xong việc tại điểm, phụ xe bấm bắt đầu di chuyển\n(quy tắc rời điểm như ở xác nhận khách lên xe);
     :Chờ tới điểm dừng tiếp theo rồi làm lại việc này;
     stop
   endif
@@ -865,7 +887,8 @@ stop
 ```plantuml
 @startuml AD_UC44_GanXe
 start
-:Xem danh sách chuyến của văn phòng mình\n(có đánh dấu chuyến sắp chạy mà chưa gán xe,\nkể cả chuyến đang hoãn vì chưa có xe);
+:Xem danh sách chuyến của các tuyến mình phụ trách\n(có đánh dấu chuyến sắp chạy mà chưa gán xe,\nkể cả chuyến đang hoãn vì chưa có xe);
+:Tìm hoặc lọc chuyến cần xử lý\n(theo mã chuyến, biển số, tuyến, loại xe, ngày, tình trạng);
 :Chọn 1 chuyến cần gán xe;
 note right
   Tới đúng giờ chạy mà chuyến vẫn chưa có xe, hệ thống tự đánh dấu
