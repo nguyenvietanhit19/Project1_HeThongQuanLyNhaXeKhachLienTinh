@@ -145,7 +145,7 @@ frontend/nhan-vien/
 Bản kế hoạch kỹ thuật gốc (`ARCHITECTURE.md`) gộp hết tác vụ định kỳ vào 1 file — nếu giữ vậy, nhiều người cùng phải sửa chung 1 file → đúng kiểu rủi ro "merge sạch nhưng logic dẫm chân nhau" ở mục 1. **Đổi cách chia**: mỗi người viết 1 file job riêng, tự đăng ký lịch chạy độc lập trong `main.py`:
 
 ```
-jobs/quet_ve_het_han.py          # người 2 — UC-12 (no-show, hết hạn giữ chỗ)
+jobs/quet_ve_het_han.py          # người 2 — hết hạn giữ chỗ (no-show KHÔNG có job: phụ xe xác nhận, UC-12)
 jobs/quet_chua_gan_xe.py         # người 4 — UC-44 (dang_hoan khi chưa gán xe)
 jobs/quet_hang_ton.py            # người 5 — UC-25
 jobs/quet_hoan_tien_tu_dong.py   # người 5 — UC-19 (chỉ ĐỌC chuyen_xe của người 4, tự ghi bảng của mình)
