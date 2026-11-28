@@ -8,6 +8,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.schemas.xe_schema import BienCheHienTai
+
 # Chỉ chấp nhận 2 loại giấy tờ này; giá trị khác Pydantic tự báo lỗi 422.
 LoaiGiayTo = Literal["bang_lai", "giay_kham_suc_khoe"]
 
@@ -84,6 +86,8 @@ class HoSoTomTatResponse(BaseModel):
     chuc_danh: str
     trang_thai: str
     co_tai_khoan: bool
+    nguoi_dung_id: UUID | None = None  # tài khoản liên kết (phụ xe) — trang Tài khoản cán bộ dùng để mở đúng hồ sơ
+    bien_che: list[BienCheHienTai] = []  # xe đang/đã thuộc kèm tuyến — tìm "ai thuộc xe nào, tuyến nào"
 
 
 class HoSoNhanSuResponse(BaseModel):
@@ -103,6 +107,14 @@ class HoSoNhanSuResponse(BaseModel):
     ngay_nghi_viec: date | None
     ly_do_nghi_viec: str | None
     giay_to: list[GiayToResponse] = Field(default_factory=list)
+
+
+class HoSoDayDuResponse(HoSoNhanSuResponse):
+    """Hồ sơ cho hộp "Chi tiết": thêm biên chế (xe + tuyến) và tài khoản đăng nhập (phụ xe)."""
+
+    bien_che: list[BienCheHienTai] = []
+    email: str | None = None
+    tai_khoan_hoat_dong: bool | None = None
 
 
 class AnhResponse(BaseModel):

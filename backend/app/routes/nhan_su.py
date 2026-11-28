@@ -15,6 +15,7 @@ from app.schemas.nhan_su_schema import (
     AnhResponse,
     ChoNghiViecRequest,
     ChoNghiViecResponse,
+    HoSoDayDuResponse,
     HoSoNhanSuResponse,
     HoSoTomTatResponse,
     LoaiGiayTo,
@@ -24,6 +25,7 @@ from app.schemas.nhan_su_schema import (
     XemTruocNghiViecResponse,
 )
 from app.services import ho_so_nhan_su_service as service
+from app.services import tong_quan_nhan_su_service
 from app.utils.kiem_tra_anh import KICH_THUOC_TOI_DA_BYTE
 
 router = APIRouter(prefix="/quan-ly-nhan-su", tags=["quan-ly-nhan-su"])
@@ -31,6 +33,12 @@ router = APIRouter(prefix="/quan-ly-nhan-su", tags=["quan-ly-nhan-su"])
 # Dùng làm tham số của route: chỉ cho quan_ly_nhan_su gọi API.
 # Vai trò khác (kể cả quan_ly, khách, tài xế...) bị middleware chặn 403 trước khi vào hàm.
 QuyenQuanLyNhanSu = Annotated[NguoiDungHienTai, Depends(yeu_cau_vai_tro("quan_ly_nhan_su"))]
+
+
+# GET /quan-ly-nhan-su/tong-quan — số liệu trang Tổng quan (quy mô, giấy tờ cần xử lý, biến động 12 tháng, cơ cấu, tài khoản)
+@router.get("/tong-quan")
+def tong_quan(nguoi_dung: QuyenQuanLyNhanSu):
+    return tong_quan_nhan_su_service.tong_quan()
 
 
 # GET /quan-ly-nhan-su/ho-so?chi_dang_lam=true — danh sách hồ sơ (bản tóm tắt)
@@ -43,6 +51,12 @@ def danh_sach_ho_so(nguoi_dung: QuyenQuanLyNhanSu, chi_dang_lam: bool = False):
 @router.get("/ho-so-phu-xe-chua-co-tai-khoan", response_model=list[HoSoPhuXeChuaCoTaiKhoanResponse])
 def ho_so_phu_xe_chua_co_tai_khoan(nguoi_dung: QuyenQuanLyNhanSu):
     return service.danh_sach_ho_so_phu_xe_chua_co_tai_khoan()
+
+
+# GET /quan-ly-nhan-su/ho-so/{id}/day-du — hồ sơ cho hộp "Chi tiết": thêm xe/tuyến và tài khoản đăng nhập
+@router.get("/ho-so/{nhan_su_id}/day-du", response_model=HoSoDayDuResponse)
+def xem_ho_so_day_du(nhan_su_id: UUID, nguoi_dung: QuyenQuanLyNhanSu):
+    return service.xem_chi_tiet_day_du(str(nhan_su_id))
 
 
 # GET /quan-ly-nhan-su/ho-so/{id} — xem chi tiết 1 hồ sơ kèm giấy tờ

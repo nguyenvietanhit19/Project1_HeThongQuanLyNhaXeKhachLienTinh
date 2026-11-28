@@ -9,7 +9,8 @@
 <!-- Dùng chung bộ khung "nv-*" với frontend/nhan-vien/quan-ly/ — xem ghi chú ở nav.js -->
 <link rel="stylesheet" href="/nhan-vien/quan-ly/style.css" />
 <link rel="stylesheet" href="/nhan-vien/quan-ly/thong-bao.css" />
-<style>.nv-btn-phu:empty { display: none; } .nv-btn-phu { white-space: nowrap; }</style>
+<style>.nv-btn-phu:empty { display: none; } .nv-btn-phu { white-space: nowrap; } #bang-tai-khoan tbody tr[data-idx] { cursor: pointer; }</style>
+<link rel="stylesheet" href="/nhan-vien/quan-li-nhan-su/chi-tiet-ho-so.css" />
 </head>
 <body class="nhan-vien-shell">
   <div class="nv-layout">
@@ -207,6 +208,7 @@
     const LA_QUAN_LY = localStorage.getItem("vai_tro") === "quan_ly";
   </script>
   <script src="/nhan-vien/quan-ly/data-table.js"></script>
+  <script src="/nhan-vien/quan-li-nhan-su/chi-tiet-ho-so.js"></script>
   <script>
     const nguoiDung = yeuCauVaiTro("quan_ly_nhan_su", "quan_ly");
     if (nguoiDung) {
@@ -260,6 +262,7 @@
     async function taiDanhSach() {
       try {
         dsTaiKhoan = await apiGet("/quan-ly-nhan-su/tai-khoan");
+        hoSoTheoTaiKhoan = null;
         document.getElementById("stat-so-luong").textContent = dsTaiKhoan.length;
         renderDanhSach();
       } catch (err) {
@@ -295,6 +298,34 @@
           { label: (r) => (r.dang_hoat_dong ? "Khóa" : "Mở khóa"), onClick: moModalKhoa },
         ],
       });
+      // Bấm cả dòng (ngoài các nút) để xem chi tiết tài khoản; phụ xe có hồ sơ thì kèm toàn bộ hồ sơ
+      bang.querySelectorAll("tbody tr[data-idx]").forEach((tr) => {
+        tr.title = "Xem chi tiết";
+        tr.addEventListener("click", () => moChiTiet(loc[Number(tr.dataset.idx)]));
+      });
+    }
+
+    // Tài khoản phụ xe → hồ sơ gắn với nó (chỉ quản lý nhân sự xem được hồ sơ; tải 1 lần khi cần)
+    let hoSoTheoTaiKhoan = null;
+    async function timHoSoCuaTaiKhoan(tk) {
+      if (LA_QUAN_LY || tk.vai_tro !== "phu_xe") return null;
+      if (!hoSoTheoTaiKhoan) {
+        try {
+          const ds = await apiGet("/quan-ly-nhan-su/ho-so");
+          hoSoTheoTaiKhoan = new Map(ds.filter((h) => h.nguoi_dung_id).map((h) => [h.nguoi_dung_id, h.id]));
+        } catch (err) {
+          return null; // không tải được hồ sơ thì vẫn xem được phần tài khoản
+        }
+      }
+      return hoSoTheoTaiKhoan.get(tk.id) || null;
+    }
+
+    async function moChiTiet(tk) {
+      const hanhDong = [
+        ...(coThoDoiVanPhong(tk) ? [{ nhan: tk.ten_van_phong ? "Đổi văn phòng" : "Gán văn phòng", chay: () => moModalDoiVanPhong(tk) }] : []),
+        { nhan: tk.dang_hoat_dong ? "Khóa tài khoản" : "Mở khóa", lop: tk.dang_hoat_dong ? "nv-btn-secondary" : "btn-primary", chay: () => moModalKhoa(tk) },
+      ];
+      ChiTietHoSo.moTaiKhoan(tk, { nhanSuId: await timHoSoCuaTaiKhoan(tk), hanhDong });
     }
 
     oTim.addEventListener("input", renderDanhSach);

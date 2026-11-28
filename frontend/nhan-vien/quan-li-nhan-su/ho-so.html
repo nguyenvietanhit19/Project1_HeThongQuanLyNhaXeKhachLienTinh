@@ -8,7 +8,14 @@
 <link rel="stylesheet" href="/shared/design-tokens.css" />
 <!-- Dùng chung bộ khung "nv-*" với frontend/nhan-vien/quan-ly/ — xem ghi chú ở nav.js -->
 <link rel="stylesheet" href="/nhan-vien/quan-ly/style.css" />
-<style>.nv-btn-phu:empty { display: none; }</style>
+<style>
+  .nv-btn-phu:empty { display: none; }
+  .hs-xe + .hs-xe { margin-top: 5px; }
+  .hs-xe__bien { font-weight: 700; white-space: nowrap; }
+  .hs-trong { color: var(--color-text-secondary, #6b6880); font-style: italic; }
+  #bang-ho-so tbody tr[data-idx] { cursor: pointer; }
+</style>
+<link rel="stylesheet" href="/nhan-vien/quan-li-nhan-su/chi-tiet-ho-so.css" />
 </head>
 <body class="nhan-vien-shell">
   <div class="nv-layout">
@@ -39,8 +46,9 @@
         <div class="kv-thanh-cong">
           <div class="kv-tim">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            <input type="search" id="hs-tim" placeholder="Tìm theo mã, họ tên hoặc số điện thoại..." autocomplete="off" />
+            <input type="search" id="hs-tim" placeholder="Tìm theo mã, họ tên, số điện thoại, biển số hoặc tuyến..." autocomplete="off" />
           </div>
+          <select class="input-field tb-select" id="hs-loc-xe" aria-label="Lọc theo xe / tuyến"></select>
           <div class="dd-chips" id="hs-chips"></div>
           <label style="display:flex; align-items:center; gap:6px; font-size:14px; white-space:nowrap;">
             <input type="checkbox" id="hs-chi-dang-lam" checked />
@@ -55,7 +63,7 @@
 
   <!-- Modal thêm/sửa hồ sơ -->
   <div class="nv-modal-overlay" id="modal-overlay" hidden>
-    <div class="nv-modal" style="max-width:680px;">
+    <div class="nv-modal" style="max-width:740px;">
       <form id="form-ho-so">
         <div class="nv-modal__header">
           <div class="nv-modal__header-icon">
@@ -68,15 +76,19 @@
         <div class="nv-modal__body">
           <input type="hidden" id="nhan_su_id" />
 
-          <!-- Ảnh hồ sơ — chỉ bật khi đã có id (sửa hồ sơ có sẵn), vì endpoint upload cần hồ sơ tồn tại trước -->
-          <div id="khoi-anh-ho-so" hidden style="display:flex; align-items:center; gap:14px; margin-bottom:14px;">
-            <img id="anh-ho-so-xem-truoc" alt="Ảnh hồ sơ" style="width:64px; height:64px; border-radius:50%; object-fit:cover; background:#EEE; border:1px solid #E5E5E8;" />
+          <div class="cths-chon-chan-dung" id="chon-chan-dung">
+            <button type="button" class="cths-chon-chan-dung__anh" id="chan-dung-khung" aria-label="Chọn ảnh chân dung"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c0-4 3.4-6.5 7.5-6.5s7.5 2.5 7.5 6.5"/></svg></button>
             <div>
-              <input type="file" id="anh_ho_so_file" accept="image/jpeg,image/png,image/webp" style="font-size:13px;" />
-              <button type="button" class="nv-btn-secondary" id="btn-tai-anh" style="margin-left:6px;">Tải ảnh lên</button>
-              <div class="nv-text-phu" style="margin-top:4px; font-size:12px;">Ảnh JPEG, PNG hoặc WebP, tối đa 5MB.</div>
-              <div id="anh-trang-thai" class="nv-text-phu" style="margin-top:4px;"></div>
+              <p class="cths-chon__ten">Ảnh chân dung</p>
+              <p class="cths-chon__goi-y">JPEG, PNG hoặc WebP · tối đa 5MB</p>
+              <div class="cths-chon__nut">
+                <button type="button" class="nv-btn-secondary" id="chan-dung-chon">Chọn ảnh</button>
+                <button type="button" class="nv-btn-secondary" id="chan-dung-xem" hidden>Xem lớn</button>
+                <button type="button" class="nv-btn-secondary" id="chan-dung-bo" hidden>Bỏ ảnh vừa chọn</button>
+              </div>
+              <div class="cths-chon__trang-thai" id="chan-dung-trang-thai"></div>
             </div>
+            <input type="file" id="chan-dung-file" accept="image/jpeg,image/png,image/webp" hidden />
           </div>
 
           <div class="nv-form-row">
@@ -118,43 +130,71 @@
           <hr style="border:none; border-top:1px solid #E5E5E8; margin:18px 0;" />
           <p style="font-weight:700; margin:0 0 10px;">Giấy tờ</p>
 
-          <p class="nv-label" style="margin-top:0;">Bằng lái <span id="nhan-bat-buoc-bang-lai" class="nv-text-phu" hidden>(bắt buộc với tài xế)</span></p>
-          <div class="nv-form-row">
+          <div class="cths-gt-form" id="khung-gt-bl">
+            <div class="cths-gt-form__dau"><strong>Bằng lái <span id="nhan-bat-buoc-bang-lai" class="nv-text-phu" hidden>(bắt buộc với tài xế)</span></strong><span id="gt-bl-han"></span></div>
+            <div class="cths-gt-form__luoi">
             <div>
-              <label class="nv-label" for="bl_so_giay_to">Số bằng lái</label>
-              <input class="input-field" type="text" id="bl_so_giay_to" />
+              <div class="nv-form-row">
+                <div>
+                  <label class="nv-label" for="bl_so_giay_to">Số bằng lái</label>
+                  <input class="input-field" type="text" id="bl_so_giay_to" />
+                </div>
+                <div>
+                  <label class="nv-label" for="bl_hang">Hạng</label>
+                  <input class="input-field" type="text" id="bl_hang" placeholder="VD B2, D, E" />
+                </div>
+              </div>
+              <div class="nv-form-row">
+                <div>
+                  <label class="nv-label" for="bl_ngay_cap">Ngày cấp</label>
+                  <input class="input-field" type="date" id="bl_ngay_cap" />
+                </div>
+                <div>
+                  <label class="nv-label" for="bl_ngay_het_han">Ngày hết hạn</label>
+                  <input class="input-field" type="date" id="bl_ngay_het_han" />
+                </div>
+              </div>
             </div>
             <div>
-              <label class="nv-label" for="bl_hang">Hạng</label>
-              <input class="input-field" type="text" id="bl_hang" placeholder="VD B2, D, E" />
+              <button type="button" class="cths-chon-gt" id="gt-bl-khung" aria-label="Chọn ảnh bằng lái"></button>
+              <div class="cths-chon-gt__nut">
+                <button type="button" id="gt-bl-xem" hidden>Phóng to</button>
+                <button type="button" id="gt-bl-bo" hidden>Bỏ ảnh vừa chọn</button>
+              </div>
+              <div class="cths-chon__trang-thai" id="gt-bl-trang-thai"></div>
+              <input type="file" id="gt-bl-file" accept="image/jpeg,image/png,image/webp" hidden />
+            </div>
             </div>
           </div>
-          <div class="nv-form-row">
-            <div>
-              <label class="nv-label" for="bl_ngay_cap">Ngày cấp</label>
-              <input class="input-field" type="date" id="bl_ngay_cap" />
-            </div>
-            <div>
-              <label class="nv-label" for="bl_ngay_het_han">Ngày hết hạn</label>
-              <input class="input-field" type="date" id="bl_ngay_het_han" />
-            </div>
-          </div>
-          <div class="khoi-anh-giay-to" id="anh-bl" hidden></div>
 
-          <p class="nv-label">Giấy khám sức khỏe</p>
-          <div class="nv-form-row">
+          <div class="cths-gt-form" id="khung-gt-kk">
+            <div class="cths-gt-form__dau"><strong>Giấy khám sức khỏe</strong><span id="gt-kk-han"></span></div>
+            <div class="cths-gt-form__luoi">
             <div>
-              <label class="nv-label" for="kk_so_giay_to">Số giấy khám</label>
-              <input class="input-field" type="text" id="kk_so_giay_to" />
+              <div class="nv-form-row">
+                <div>
+                  <label class="nv-label" for="kk_so_giay_to">Số giấy khám</label>
+                  <input class="input-field" type="text" id="kk_so_giay_to" />
+                </div>
+                <div>
+                  <label class="nv-label" for="kk_ngay_cap">Ngày cấp</label>
+                  <input class="input-field" type="date" id="kk_ngay_cap" />
+                </div>
+              </div>
+              <label class="nv-label" for="kk_ngay_het_han">Ngày hết hạn</label>
+              <input class="input-field" type="date" id="kk_ngay_het_han" />
             </div>
             <div>
-              <label class="nv-label" for="kk_ngay_cap">Ngày cấp</label>
-              <input class="input-field" type="date" id="kk_ngay_cap" />
+              <button type="button" class="cths-chon-gt" id="gt-kk-khung" aria-label="Chọn ảnh giấy khám sức khỏe"></button>
+              <div class="cths-chon-gt__nut">
+                <button type="button" id="gt-kk-xem" hidden>Phóng to</button>
+                <button type="button" id="gt-kk-bo" hidden>Bỏ ảnh vừa chọn</button>
+              </div>
+              <div class="cths-chon__trang-thai" id="gt-kk-trang-thai"></div>
+              <input type="file" id="gt-kk-file" accept="image/jpeg,image/png,image/webp" hidden />
+            </div>
             </div>
           </div>
-          <label class="nv-label" for="kk_ngay_het_han">Ngày hết hạn</label>
-          <input class="input-field" type="date" id="kk_ngay_het_han" />
-          <div class="khoi-anh-giay-to" id="anh-kk" hidden></div>
 
           <div id="loi-form" class="text-error" hidden style="margin-top:12px;"></div>
           <div class="nv-modal__actions">
@@ -166,31 +206,6 @@
     </div>
   </div>
 
-  <!-- Hộp thoại xem nhanh thông tin (chỉ đọc): ảnh đại diện + thông tin cơ bản. Không hiện CCCD (cần thì vào Sửa) -->
-  <div class="nv-modal-overlay" id="modal-xem" hidden>
-    <div class="nv-modal" style="max-width:440px;" role="dialog" aria-modal="true" aria-labelledby="xem-ten">
-      <div class="nv-modal__header">
-        <div class="nv-modal__header-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c0-4 3.4-6.5 7.5-6.5s7.5 2.5 7.5 6.5"/>
-          </svg>
-        </div>
-        <h2 id="xem-tieu-de">Thông tin nhân sự</h2>
-      </div>
-      <div class="nv-modal__body">
-        <div style="display:flex; flex-direction:column; align-items:center; gap:6px; margin-bottom:14px; text-align:center;">
-          <img id="xem-anh" alt="Ảnh đại diện" hidden style="width:104px; height:104px; border-radius:50%; object-fit:cover; background:#EEE; border:2px solid #E5E5E8;" />
-          <div id="xem-chu-cai" style="width:104px; height:104px; border-radius:50%; background:var(--color-primary, #4B2E83); color:#fff; font-size:40px; font-weight:800; display:flex; align-items:center; justify-content:center;"></div>
-          <strong id="xem-ten" style="font-size:18px;"></strong>
-          <span id="xem-ma-chuc-danh" class="nv-text-phu"></span>
-        </div>
-        <dl id="xem-thong-tin" style="margin:0; display:grid; grid-template-columns:auto 1fr; gap:10px 16px;"></dl>
-        <div class="nv-modal__actions">
-          <button type="button" class="nv-btn-secondary" id="xem-dong">Đóng</button>
-        </div>
-      </div>
-    </div>
-  </div>
 
   <!-- Hộp thoại cho nghỉ việc (UC-51): mở là tự xem trước hậu quả; chỉ xác nhận được khi xe không có chuyến đang chạy / gặp sự cố -->
   <div class="nv-modal-overlay" id="modal-nghi" hidden>
@@ -240,6 +255,7 @@
   <script src="/nhan-vien/quan-ly/tai-khoan.js"></script>
   <script src="/nhan-vien/quan-li-nhan-su/nav.js"></script>
   <script src="/nhan-vien/quan-ly/data-table.js"></script>
+  <script src="/nhan-vien/quan-li-nhan-su/chi-tiet-ho-so.js"></script>
   <script>
     const nguoiDung = yeuCauVaiTro("quan_ly_nhan_su"); // quan_ly không còn quản lý hồ sơ (6/11/2026)
     if (nguoiDung) {
@@ -267,6 +283,52 @@
     const bangHoSo = document.getElementById("bang-ho-so");
     const oTim = document.getElementById("hs-tim");
     const oChiDangLam = document.getElementById("hs-chi-dang-lam");
+    const oLocXe = document.getElementById("hs-loc-xe");
+
+    // Biên chế: dòng đang hoạt động là xe người đó đang làm thật; dòng tạm nghỉ chỉ để ghi chú
+    const xeDangLam = (h) => (h.bien_che || []).filter((b) => b.trang_thai === "dang_hoat_dong");
+    const chiChuSo = (s) => boDau(s).replace(/[^a-z0-9]/g, "");
+
+    function htmlXeTuyen(h) {
+      const ds = h.bien_che || [];
+      if (!ds.length) return '<span class="hs-trong">Chưa có xe</span>';
+      return ds.map((b) => `
+        <div class="hs-xe">
+          <span class="hs-xe__bien">${esc(b.bien_so)}</span>
+          ${b.tuyen_id ? `<span class="pill pill--nho pill--nhom-tuyen">${esc(b.ma_tuyen)} · ${esc(b.ten_tuyen)}</span>` : '<span class="pill pill--nho pill--xam">Xe dự phòng</span>'}
+          ${b.loai === "tam_thoi" ? '<span class="pill pill--nho pill--gia-thoi-han">Tạm thời</span>' : ""}
+          ${b.trang_thai === "tam_nghi" ? '<span class="pill pill--nho pill--xam">Tạm nghỉ</span>' : ""}
+        </div>`).join("");
+    }
+
+    // Ô lọc xe/tuyến: tuyến lấy từ chính dữ liệu biên chế (trang này không gọi được danh mục tuyến của quản lý)
+    let locXeTuDuongDan = new URLSearchParams(location.search).get("xe"); // VD từ Tổng quan: ?xe=__chua_co_xe (chỉ áp dụng lần nạp đầu)
+    function napOLocXe() {
+      const daChon = locXeTuDuongDan ?? oLocXe.value;
+      locXeTuDuongDan = null;
+      const tuyen = new Map();
+      dsHoSo.forEach((h) => xeDangLam(h).forEach((b) => { if (b.tuyen_id) tuyen.set(b.tuyen_id, `${b.ma_tuyen} · ${b.ten_tuyen}`); }));
+      oLocXe.innerHTML = '<option value="">Tất cả xe / tuyến</option><option value="__chua_co_xe">Chưa có xe</option><option value="__du_phong">Xe dự phòng</option>' +
+        [...tuyen].sort((a, b) => a[1].localeCompare(b[1], "vi")).map(([id, ten]) => `<option value="${esc(id)}">${esc(ten)}</option>`).join("");
+      if ([...oLocXe.options].some((o) => o.value === daChon)) oLocXe.value = daChon;
+    }
+
+    function khopLocXe(h) {
+      const gt = oLocXe.value;
+      if (!gt) return true;
+      if (gt === "__chua_co_xe") return xeDangLam(h).length === 0;
+      if (gt === "__du_phong") return xeDangLam(h).some((b) => !b.tuyen_id);
+      return xeDangLam(h).some((b) => b.tuyen_id === gt);
+    }
+
+    // Gõ không dấu; biển số không cần gạch/khoảng trắng; nhiều từ thì phải khớp tất cả
+    function khopTuKhoa(h, tuKhoa) {
+      const tu = boDau(tuKhoa).split(/\s+/).filter(Boolean);
+      if (!tu.length) return true;
+      const chu = boDau([h.ma, h.ho_ten, h.so_dien_thoai, ...(h.bien_che || []).flatMap((b) => [b.bien_so, b.ma_tuyen, b.ten_tuyen, b.ten_loai_xe])].join(" "));
+      const so = chiChuSo(chu);
+      return tu.every((t) => chu.includes(t) || (chiChuSo(t).length >= 3 && so.includes(chiChuSo(t))));
+    }
 
     function renderChips() {
       const dem = { tat_ca: dsHoSo.length, tai_xe: 0, phu_xe: 0 };
@@ -288,6 +350,7 @@
       try {
         dsHoSo = await apiGet(`/quan-ly-nhan-su/ho-so?chi_dang_lam=${oChiDangLam.checked}`);
         document.getElementById("stat-so-luong").textContent = dsHoSo.length;
+        napOLocXe();
         renderDanhSach();
       } catch (err) {
         bangHoSo.innerHTML = `<div class="text-error">${esc(err.message)}</div>`;
@@ -296,11 +359,9 @@
 
     function renderDanhSach() {
       renderChips();
-      const tk = boDau(oTim.value.trim());
       const loc = dsHoSo.filter((h) => {
         if (boLocChucDanh !== "tat_ca" && h.chuc_danh !== boLocChucDanh) return false;
-        if (!tk) return true;
-        return boDau(`${h.ma || ""} ${h.ho_ten} ${h.so_dien_thoai}`).includes(tk);
+        return khopLocXe(h) && khopTuKhoa(h, oTim.value);
       });
 
       renderDataTable(
@@ -310,6 +371,7 @@
           { key: "ho_ten", label: "Họ tên" },
           { key: "so_dien_thoai", label: "Số điện thoại" },
           { key: "chuc_danh", label: "Chức danh", render: (r) => htmlPill(NHAN_CHUC_DANH[r.chuc_danh].lop, NHAN_CHUC_DANH[r.chuc_danh].nhan) },
+          { key: "bien_che", label: "Xe / Tuyến", render: htmlXeTuyen },
           { key: "trang_thai", label: "Trạng thái", render: (r) => htmlPill(NHAN_TRANG_THAI[r.trang_thai].lop, NHAN_TRANG_THAI[r.trang_thai].nhan) },
           { key: "co_tai_khoan", label: "Tài khoản", render: (r) => (r.co_tai_khoan ? "Có" : "—") },
         ],
@@ -320,47 +382,31 @@
           tenXoa: (r) => r.ho_ten,
           // Nút chỉ có chữ với hồ sơ đang làm (nút rỗng bị CSS ẩn)
           extraActions: [
-            { label: "Xem", onClick: moModalXem },
             { label: (r) => (r.trang_thai === "dang_lam" ? "Cho nghỉ việc" : ""), onClick: moModalNghi },
           ],
         }
       );
+      // Bấm cả dòng (ngoài các nút) để xem chi tiết hồ sơ
+      bangHoSo.querySelectorAll("tbody tr[data-idx]").forEach((tr) => {
+        tr.title = "Xem chi tiết hồ sơ";
+        tr.addEventListener("click", () => moChiTiet(loc[Number(tr.dataset.idx)]));
+      });
+    }
+
+    function moChiTiet(row) {
+      ChiTietHoSo.moHoSo(row.id, {
+        hanhDong: [
+          { nhan: "Sửa hồ sơ", lop: "btn-primary", chay: () => moModalSua(row) },
+          ...(row.trang_thai === "dang_lam" ? [{ nhan: "Cho nghỉ việc", chay: () => moModalNghi(row) }] : []),
+        ],
+      });
     }
 
     oTim.addEventListener("input", renderDanhSach);
+    oLocXe.addEventListener("change", renderDanhSach);
     oChiDangLam.addEventListener("change", taiDanhSach);
     taiDanhSach();
 
-    // ---------- Xem nhanh thông tin (chỉ đọc) ----------
-    const modalXem = document.getElementById("modal-xem");
-    const dinhDangNgayXem = (iso) => (iso ? iso.split("-").reverse().join("/") : "—"); // 2026-11-06 -> 06/11/2026
-    async function moModalXem(row) {
-      try {
-        const hoSo = await apiGet(`/quan-ly-nhan-su/ho-so/${row.id}`);
-        const anh = document.getElementById("xem-anh");
-        const chuCai = document.getElementById("xem-chu-cai");
-        anh.hidden = !hoSo.anh_url;
-        if (hoSo.anh_url) anh.src = hoSo.anh_url;
-        chuCai.hidden = !!hoSo.anh_url; // chưa có ảnh thì hiện chữ cái đầu của tên
-        chuCai.textContent = (hoSo.ho_ten.trim().split(/\s+/).slice(-1)[0] || "?").charAt(0).toUpperCase();
-        document.getElementById("xem-ten").textContent = hoSo.ho_ten;
-        document.getElementById("xem-ma-chuc-danh").textContent =
-          [hoSo.ma, NHAN_CHUC_DANH[hoSo.chuc_danh].nhan, hoSo.trang_thai === "da_nghi_viec" ? "Đã nghỉ việc" : "Đang làm"].filter(Boolean).join(" · ");
-        const bangLai = hoSo.giay_to.find((g) => g.loai === "bang_lai");
-        const dong = [["Số điện thoại", hoSo.so_dien_thoai], ["Ngày sinh", dinhDangNgayXem(hoSo.ngay_sinh)], ["Ngày vào làm", dinhDangNgayXem(hoSo.ngay_vao_lam)]];
-        if (hoSo.trang_thai === "da_nghi_viec") dong.push(["Ngày nghỉ việc", dinhDangNgayXem(hoSo.ngay_nghi_viec)]);
-        dong.push(["Hạng bằng lái", bangLai && bangLai.hang ? bangLai.hang : "—"]);
-        document.getElementById("xem-thong-tin").innerHTML = dong
-          .map(([nhan, giaTri]) => `<dt class="nv-text-phu" style="margin:0;">${nhan}</dt><dd style="margin:0; font-weight:600;">${esc(giaTri)}</dd>`)
-          .join("");
-        modalXem.hidden = false;
-      } catch (err) {
-        alert(err.message);
-      }
-    }
-    document.getElementById("xem-dong").addEventListener("click", () => { modalXem.hidden = true; });
-    modalXem.addEventListener("click", (e) => { if (e.target === modalXem) modalXem.hidden = true; });
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape") modalXem.hidden = true; });
 
     // ---------- Modal thêm/sửa ----------
     const modalOverlay = document.getElementById("modal-overlay");
@@ -398,61 +444,120 @@
       return htmlPill("pill--success", "Còn hạn");
     }
 
-    // Khối dưới mỗi giấy tờ: nhãn hạn + xem ảnh + chọn/tải ảnh. Chỉ hiện khi đang sửa hồ sơ
-    // và giấy tờ đã lưu (endpoint upload ảnh giấy tờ yêu cầu giấy tờ tồn tại trước).
-    // Kiểm tra ảnh ngay ở trình duyệt cho khỏi tốn một lượt gọi API vô ích; backend vẫn kiểm tra lại theo nội dung thật
-    // (kiem_tra_anh.py): tối đa 5MB, chỉ JPEG / PNG / WebP.
-    const ANH_TOI_DA_BYTE = 5 * 1024 * 1024;
+    // ---------- Chọn ảnh (chân dung + ảnh giấy tờ) ----------
+    // Ảnh chọn trong form chỉ là ẢNH CHỜ: tải lên sau khi bấm Lưu và hồ sơ đã lưu xong (thêm mới cũng được, vì lúc đó đã có id).
+    // Ảnh giấy tờ cần giấy tờ đó được lưu (có ngày hết hạn) — kiểm tra trước khi gửi.
+    const ANH_TOI_DA_BYTE = 5 * 1024 * 1024; // khớp backend kiem_tra_anh.py (backend vẫn kiểm tra lại theo nội dung thật)
     const ANH_DINH_DANG = ["image/jpeg", "image/png", "image/webp"];
     function loiFileAnh(file) {
       if (!file.size) return "File ảnh rỗng.";
       if (!ANH_DINH_DANG.includes(file.type)) return "Chỉ nhận ảnh JPEG, PNG hoặc WebP.";
-      if (file.size > ANH_TOI_DA_BYTE) {
-        const mb = (file.size / 1048576).toFixed(1);
-        return mb === "5.0" ? "Ảnh quá lớn, tối đa 5MB." : `Ảnh quá lớn (${mb}MB), tối đa 5MB.`;
-      }
+      if (file.size > ANH_TOI_DA_BYTE) return `Ảnh quá lớn (${(file.size / 1048576).toFixed(1)}MB), tối đa 5MB.`;
       return null;
     }
-    function baoLoiAnh(el, thongBao) {
-      el.textContent = thongBao;
-      el.style.color = "#d93025";
+    const O_ANH = {
+      chan_dung: { ten: "Ảnh chân dung", duongDan: (id) => `/quan-ly-nhan-su/ho-so/${id}/anh` },
+      bl: { ten: "Ảnh bằng lái", duongDan: (id) => `/quan-ly-nhan-su/ho-so/${id}/giay-to/bang_lai/anh` },
+      kk: { ten: "Ảnh giấy khám sức khỏe", duongDan: (id) => `/quan-ly-nhan-su/ho-so/${id}/giay-to/giay_kham_suc_khoe/anh` },
+    };
+    const anhCho = { chan_dung: null, bl: null, kk: null };   // File chờ tải lên
+    const anhHienCo = { chan_dung: null, bl: null, kk: null }; // URL ảnh đang lưu trên hệ thống
+    const urlTam = {};                                        // URL xem trước của ảnh chờ (thu hồi khi đổi)
+    const ICON_THEM_ANH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-9 8"/></svg>';
+    const ICON_NGUOI_LON = document.getElementById("chan-dung-khung").innerHTML;
+
+    function phanTu(khoa) {
+      const laCd = khoa === "chan_dung";
+      return {
+        khung: document.getElementById(laCd ? "chan-dung-khung" : `gt-${khoa}-khung`),
+        file: document.getElementById(laCd ? "chan-dung-file" : `gt-${khoa}-file`),
+        xem: document.getElementById(laCd ? "chan-dung-xem" : `gt-${khoa}-xem`),
+        bo: document.getElementById(laCd ? "chan-dung-bo" : `gt-${khoa}-bo`),
+        trangThai: document.getElementById(laCd ? "chan-dung-trang-thai" : `gt-${khoa}-trang-thai`),
+        chon: laCd ? document.getElementById("chan-dung-chon") : null,
+        vung: laCd ? document.getElementById("chon-chan-dung") : document.getElementById(`gt-${khoa}-khung`),
+      };
     }
 
-    function renderKhoiAnhGiayTo(prefix, nhanSuId, gt) {
-      const el = document.getElementById(`anh-${prefix}`);
-      // design-tokens.css có `[hidden] { display: none !important }` nên phải bỏ thuộc tính hidden, đặt display:flex không đủ
-      // (trước đây khối tải ảnh giấy tờ không bao giờ hiện ra vì thiếu dòng này).
-      if (!gt || !nhanSuId) { el.hidden = true; el.innerHTML = ""; return; }
-      el.hidden = false;
-      el.style.cssText = "display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:-4px 0 12px;";
-      el.innerHTML = `
-        ${nhanHanGiayTo(gt.ngay_het_han)}
-        ${gt.anh_url ? `<a href="${esc(gt.anh_url)}" target="_blank" rel="noopener">Xem ảnh giấy tờ</a>` : '<span class="nv-text-phu">Chưa có ảnh</span>'}
-        <input type="file" accept="image/jpeg,image/png,image/webp" style="font-size:13px;" />
-        <button type="button" class="nv-btn-secondary">Tải ảnh lên</button>
-        <span class="nv-text-phu">JPEG, PNG hoặc WebP, tối đa 5MB</span>`;
-      const [oFile, nut, oTrangThai] = [el.querySelector("input"), el.querySelector("button"), el.querySelector("span:last-child")];
-      nut.addEventListener("click", async () => {
-        if (!oFile.files[0]) { baoLoiAnh(oTrangThai, "Chọn 1 ảnh trước."); return; }
-        const loiFile = loiFileAnh(oFile.files[0]);
-        if (loiFile) { baoLoiAnh(oTrangThai, loiFile); return; }
-        oTrangThai.style.color = "";
-        oTrangThai.textContent = "Đang tải lên...";
-        try {
-          const kq = await apiUploadAnh(`/quan-ly-nhan-su/ho-so/${nhanSuId}/giay-to/${LOAI_GIAY_TO[prefix]}/anh`, oFile.files[0]);
-          renderKhoiAnhGiayTo(prefix, nhanSuId, { ...gt, anh_url: kq.url });
-        } catch (err) {
-          baoLoiAnh(oTrangThai, err.message);
-        }
+    function urlDangHien(khoa) {
+      return anhCho[khoa] ? urlTam[khoa] : anhHienCo[khoa];
+    }
+
+    function veOAnh(khoa, thongBao = null) {
+      const p = phanTu(khoa);
+      const url = urlDangHien(khoa);
+      const laCd = khoa === "chan_dung";
+      p.khung.classList.toggle("co-anh", !!url);
+      p.khung.innerHTML = url
+        ? `<img src="${esc(url)}" alt="${esc(O_ANH[khoa].ten)}" />`
+        : laCd ? ICON_NGUOI_LON : `${ICON_THEM_ANH}<span>Thêm ảnh</span><span class="cths-chon-gt__nho">Bấm hoặc kéo thả ảnh vào đây</span>`;
+      if (p.chon) p.chon.textContent = url ? "Đổi ảnh" : "Chọn ảnh";
+      p.xem.hidden = !url;
+      p.bo.hidden = !anhCho[khoa];
+      p.trangThai.className = "cths-chon__trang-thai";
+      if (thongBao) {
+        p.trangThai.textContent = thongBao;
+        p.trangThai.classList.add("cths-chon__trang-thai--loi");
+      } else if (anhCho[khoa]) {
+        p.trangThai.textContent = `Ảnh mới: ${anhCho[khoa].name} — sẽ tải lên khi bấm Lưu`;
+        p.trangThai.classList.add("cths-chon__trang-thai--cho");
+      } else {
+        p.trangThai.textContent = "";
+      }
+    }
+
+    function datAnhCho(khoa, file) {
+      if (urlTam[khoa]) URL.revokeObjectURL(urlTam[khoa]);
+      urlTam[khoa] = file ? URL.createObjectURL(file) : null;
+      anhCho[khoa] = file;
+    }
+
+    function chonFile(khoa, file) {
+      if (!file) return;
+      const loi = loiFileAnh(file);
+      if (loi) return veOAnh(khoa, loi); // giữ nguyên ảnh cũ, chỉ báo lỗi
+      datAnhCho(khoa, file);
+      veOAnh(khoa);
+    }
+
+    Object.keys(O_ANH).forEach((khoa) => {
+      const p = phanTu(khoa);
+      p.khung.addEventListener("click", () => p.file.click());
+      if (p.chon) p.chon.addEventListener("click", () => p.file.click());
+      p.file.addEventListener("change", () => { chonFile(khoa, p.file.files[0]); p.file.value = ""; });
+      p.xem.addEventListener("click", () => ChiTietHoSo.xemAnh(urlDangHien(khoa), O_ANH[khoa].ten));
+      p.bo.addEventListener("click", () => { datAnhCho(khoa, null); veOAnh(khoa); });
+      // Kéo thả ảnh vào khung
+      p.vung.addEventListener("dragover", (e) => { e.preventDefault(); p.vung.classList.add("is-keo"); });
+      p.vung.addEventListener("dragleave", () => p.vung.classList.remove("is-keo"));
+      p.vung.addEventListener("drop", (e) => {
+        e.preventDefault();
+        p.vung.classList.remove("is-keo");
+        chonFile(khoa, e.dataTransfer.files[0]);
+      });
+    });
+
+    function datLaiOAnh(hienCo) {
+      Object.keys(O_ANH).forEach((khoa) => {
+        datAnhCho(khoa, null);
+        anhHienCo[khoa] = hienCo[khoa] || null;
+        veOAnh(khoa);
       });
     }
 
-    function dienGiayTo(prefix, gt, nhanSuId) {
+    // Nhãn hạn cạnh tiêu đề mỗi giấy tờ, cập nhật theo ngày hết hạn đang nhập
+    function veHanGiayTo(prefix) {
+      const v = document.getElementById(`${prefix}_ngay_het_han`).value;
+      document.getElementById(`gt-${prefix}-han`).innerHTML = v ? nhanHanGiayTo(v) : "";
+    }
+    ["bl", "kk"].forEach((p) => document.getElementById(`${p}_ngay_het_han`).addEventListener("input", () => veHanGiayTo(p)));
+
+    function dienGiayTo(prefix, gt) {
       document.getElementById(`${prefix}_so_giay_to`).value = gt?.so_giay_to || "";
       document.getElementById(`${prefix}_ngay_cap`).value = gt?.ngay_cap || "";
       document.getElementById(`${prefix}_ngay_het_han`).value = gt?.ngay_het_han || "";
       if (prefix === "bl") document.getElementById("bl_hang").value = gt?.hang || "";
-      renderKhoiAnhGiayTo(prefix, nhanSuId, gt);
+      veHanGiayTo(prefix);
     }
 
     function moModalThem() {
@@ -460,9 +565,9 @@
       form.reset();
       document.getElementById("nhan_su_id").value = "";
       oChucDanh.disabled = false;
-      document.getElementById("khoi-anh-ho-so").hidden = true;
-      dienGiayTo("bl", null, "");
-      dienGiayTo("kk", null, "");
+      dienGiayTo("bl", null);
+      dienGiayTo("kk", null);
+      datLaiOAnh({});
       capNhatTheoChucDanh();
       moModal();
     }
@@ -481,12 +586,11 @@
         document.getElementById("ngay_vao_lam").value = hoSo.ngay_vao_lam || "";
         capNhatTheoChucDanh(!!hoSo.nguoi_dung_id);
 
-        dienGiayTo("bl", hoSo.giay_to.find((g) => g.loai === "bang_lai"), hoSo.id);
-        dienGiayTo("kk", hoSo.giay_to.find((g) => g.loai === "giay_kham_suc_khoe"), hoSo.id);
-
-        document.getElementById("khoi-anh-ho-so").hidden = false;
-        document.getElementById("anh-ho-so-xem-truoc").src = hoSo.anh_url || "/shared/assets/favicon.png";
-        document.getElementById("anh-trang-thai").textContent = "";
+        const bangLai = hoSo.giay_to.find((g) => g.loai === "bang_lai");
+        const giayKham = hoSo.giay_to.find((g) => g.loai === "giay_kham_suc_khoe");
+        dienGiayTo("bl", bangLai);
+        dienGiayTo("kk", giayKham);
+        datLaiOAnh({ chan_dung: hoSo.anh_url, bl: bangLai?.anh_url, kk: giayKham?.anh_url });
 
         moModal();
       } catch (err) {
@@ -496,25 +600,6 @@
 
     document.getElementById("btn-them").addEventListener("click", moModalThem);
     document.getElementById("btn-huy").addEventListener("click", () => { modalOverlay.hidden = true; });
-
-    document.getElementById("btn-tai-anh").addEventListener("click", async () => {
-      const id = document.getElementById("nhan_su_id").value;
-      const file = document.getElementById("anh_ho_so_file").files[0];
-      const trangThaiEl = document.getElementById("anh-trang-thai");
-      if (!id) return;
-      if (!file) return baoLoiAnh(trangThaiEl, "Chọn 1 ảnh trước.");
-      const loiFile = loiFileAnh(file);
-      if (loiFile) return baoLoiAnh(trangThaiEl, loiFile);
-      trangThaiEl.style.color = "";
-      trangThaiEl.textContent = "Đang tải lên...";
-      try {
-        const ketQua = await apiUploadAnh(`/quan-ly-nhan-su/ho-so/${id}/anh`, file);
-        document.getElementById("anh-ho-so-xem-truoc").src = ketQua.url;
-        trangThaiEl.textContent = "Đã cập nhật ảnh.";
-      } catch (err) {
-        baoLoiAnh(trangThaiEl, err.message);
-      }
-    });
 
     function layGiayTo(prefix, loai) {
       const ngayHetHan = document.getElementById(`${prefix}_ngay_het_han`).value;
@@ -537,6 +622,13 @@
 
       const giayTo = [layGiayTo("bl", "bang_lai"), layGiayTo("kk", "giay_kham_suc_khoe")].filter(Boolean);
 
+      const thieuNgay = [["bl", "bằng lái"], ["kk", "giấy khám sức khỏe"]].find(([p]) => anhCho[p] && !document.getElementById(`${p}_ngay_het_han`).value);
+      if (thieuNgay) {
+        loiForm.textContent = `Nhập ngày hết hạn của ${thieuNgay[1]} để lưu kèm ảnh.`;
+        loiForm.hidden = false;
+        return;
+      }
+
       if (!id && chucDanh === "tai_xe" && !giayTo.some((g) => g.loai === "bang_lai")) {
         loiForm.textContent = "Tài xế bắt buộc nhập thông tin bằng lái (ít nhất ngày hết hạn).";
         loiForm.hidden = false;
@@ -555,16 +647,34 @@
       const btnSubmit = form.querySelector("button[type=submit]");
       btnSubmit.classList.add("is-loading");
       try {
-        if (id) {
-          await apiPut(`/quan-ly-nhan-su/ho-so/${id}`, duLieuChung);
-        } else {
-          await apiPost("/quan-ly-nhan-su/ho-so", {
-            ...duLieuChung,
-            chuc_danh: chucDanh,
-          });
+        const hoSo = id
+          ? await apiPut(`/quan-ly-nhan-su/ho-so/${id}`, duLieuChung)
+          : await apiPost("/quan-ly-nhan-su/ho-so", { ...duLieuChung, chuc_danh: chucDanh });
+        // Hồ sơ đã lưu: từ đây form là "sửa" để bấm Lưu lần nữa (nếu ảnh lỗi) không tạo trùng hồ sơ
+        document.getElementById("nhan_su_id").value = hoSo.id;
+        oChucDanh.disabled = true;
+        document.getElementById("modal-tieu-de").textContent = hoSo.ma ? `Sửa hồ sơ — ${hoSo.ma}` : "Sửa hồ sơ";
+
+        const loiAnh = [];
+        for (const khoa of Object.keys(O_ANH)) {
+          if (!anhCho[khoa]) continue;
+          try {
+            const kq = await apiUploadAnh(O_ANH[khoa].duongDan(hoSo.id), anhCho[khoa]);
+            datAnhCho(khoa, null);
+            anhHienCo[khoa] = kq.url;
+            veOAnh(khoa);
+          } catch (err) {
+            loiAnh.push(`${O_ANH[khoa].ten}: ${err.message}`);
+            veOAnh(khoa, err.message);
+          }
         }
-        modalOverlay.hidden = true;
         taiDanhSach();
+        if (loiAnh.length) {
+          loiForm.textContent = `Đã lưu hồ sơ, nhưng chưa tải được ${loiAnh.join("; ")}. Bấm Lưu để thử lại.`;
+          loiForm.hidden = false;
+        } else {
+          modalOverlay.hidden = true;
+        }
       } catch (err) {
         loiForm.textContent = err.message;
         loiForm.hidden = false;
