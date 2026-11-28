@@ -1,250 +1,333 @@
-# Thay đổi trên nhánh `feature/vanh-xu-ly-su-co`
+# Lịch sử thay đổi
 
-- **Người thực hiện:** Vanh (cùng Claude Code)
-- **Tạo nhánh từ:** `main` tại commit `6cde8b3` (PR #67), lúc 08:34 ngày 26/11/2026
-- **Cập nhật tài liệu này:** 17:40 ngày 27/11/2026
-- **Giờ ghi trong tài liệu:** giờ Việt Nam (UTC+7)
+Nhật ký các nhánh do **Vanh** làm (cùng Claude Code): vấn đề, lý do, quyết định đã chốt, thay đổi, kiểm tra và việc còn mở.
 
-Nhánh này ban đầu mở để làm phần **xử lý khi xe gặp sự cố, trước giờ chạy và khi đang chạy**. Trong lúc rà soát, chúng tôi phát hiện cách hệ thống tự tính khách **"không đến"** theo giờ trên lịch gây phạt oan khi chuyến trễ. Phần này được ưu tiên sửa trước. Phần sự cố còn lại mới dừng ở mức đề xuất (xem [mục 5](#5-đã-bàn-nhưng-chưa-làm)).
+- **Giờ ghi trong tài liệu:** giờ Việt Nam (UTC+7).
+- **Cách đọc:** nhánh mới nhất ở trên. Mỗi nhánh có bảng lịch sử, rồi tới các mục chi tiết.
+- **Trước đây** file này tên là `THAY_DOI_NHANH_XU_LY_SU_CO.md` và chỉ ghi nhánh xử lý sự cố. Đổi tên ngày 29/11/2026 để gom mọi nhánh.
 
-**Ai cần đọc:**
-- Người phụ trách **quầy vé** và **phụ xe**: mục 3 và mục 6. Code của hai phần này bị sửa.
-- Người phụ trách **điều độ viên**: mục 2.
+| # | Nhánh | PR | Thời gian | Trạng thái | Nội dung chính |
+|---|---|---|---|---|---|
+| 1 | `feature/vanh-phan-quyen-vai-tro` | — | 29/11 02:53 – nay | **Đang làm, chưa merge** | Quản lý chỉ giám sát, không làm thay vai trò khác; nút "Nhắc điều độ viên phụ trách" |
+| 2 | `feature/vanh-tra-cuu-bien-che` | #69 | 29/11 02:03 – 02:52 | Đã merge | Tra cứu ai thuộc xe nào, tuyến nào; Tổng quan quản lý nhân sự; hộp chi tiết hồ sơ, thêm ảnh |
+| 3 | `feature/vanh-xu-ly-su-co` | #68 | 26/11 08:34 – 29/11 02:01 | Đã merge | Tìm kiếm, bộ lọc trang Gán xe; "không đến" do phụ xe xác nhận, bỏ 2 job tự động |
+| 4 | `feature/vanh-cai-thien-quan-ly` | #67 | 25/11 22:17 – 26/11 08:11 | Đã merge | Trang Thống kê của quản lý; nền trắng, bóng thẻ, sidebar nhóm |
+
+Tổng hợp việc còn mở của mọi nhánh ở [mục 5](#5-việc-còn-mở-tổng-hợp).
 
 ---
 
-## 1. Lịch sử thay đổi và trao đổi
+## 1. `feature/vanh-phan-quyen-vai-tro`: quản lý giám sát, không làm thay
+
+- **Tạo nhánh từ:** `main` tại `5f98666` (PR #69), 29/11 02:53.
+- **Trạng thái:** chưa commit (29/11 03:25).
+- **Ai cần đọc:** người phụ trách **điều độ viên** (trang Gán xe không còn cho quản lý vào).
+
+### 1.1. Lịch sử
 
 | Thời gian | Việc | Kết quả |
 |---|---|---|
-| 26/11 08:34 | Tạo nhánh, rà soát nghiệp vụ sự cố (UC-17, 19, 20, 41) so với code | Lập bảng những gì đã có và còn thiếu (mục 5) |
-| 26/11 08:46 – 08:51 | Dữ liệu mẫu trên **DB dev** không theo lịch chạy và chu trình | Sinh lại theo đúng lịch. Chỉ sửa DB dev, **không có trong git** (mục 4) |
-| 26/11 08:57 | Thắc mắc vì sao chuyến ngày 06/11 đã gán xe không hiện ở trang Gán xe | Đúng thiết kế: trang chỉ hiện chu trình sắp chạy hoặc đang hoãn. Không sửa code |
-| 26/11 09:03 – 09:05 | Trang Gán xe chưa có tìm kiếm và bộ lọc | **Đã làm** thanh tìm kiếm và bộ lọc (mục 2) |
-| 26/11 09:07 | Cảnh báo của chuyến đã qua lâu không còn tác dụng | Đề xuất mục "Quá hạn, chờ chốt" và chức năng "Dời giờ" |
-| 26/11 09:47 | Vanh **không muốn có "Dời giờ"**: xe không có khách vẫn phải chạy, nên điều độ viên luôn phải gán xe | Bỏ đề xuất "Dời giờ" và "Quá hạn". Liệt kê ngoại lệ A–D. Phát hiện **2 lỗi** của job tự động |
-| 26/11 09:58 | Chạy lại 2 lỗi trên bản sao DB, với ví dụ An, Bình, Chi | **Cả hai lỗi xảy ra thật** (mục 3.1) |
-| 26/11 10:03 | Vanh đề xuất: **phụ xe thao tác xong mới tính "không đến"**, không dựa vào mốc giờ cứng | Đồng ý. Kế hoạch: bỏ 2 job, đánh dấu khi xe tới điểm kế tiếp |
-| 26/11 10:06 | Vanh chốt: tính "không đến" **ngay khi phụ xe bấm "Bắt đầu di chuyển" và tích từng người**, vì phụ xe có thể linh động đợi (VD 10:00 → 10:10) | Đồng ý. Đề xuất thêm nút **Hoàn tác** và **chặn đi sớm** |
-| 27/11 13:46 | Kiểm tra các job tự động liên quan tới phụ xe | 10 job, trong đó 2 job tự đổi vé khách |
-| 27/11 13:55 | Vanh chốt: chỉ bỏ 2 job, giữ các job khác. **Đồng ý** nút Hoàn tác và chặn đi sớm | Bắt đầu code |
-| 27/11 13:57 – 14:01 | Sửa code, tài liệu và test | **Đã làm** (mục 3). 14/14 kiểm tra trên bản sao DB đạt |
-| 27/11 14:13 – 17:35 | Giải thích 3 chỗ phải sửa theo: thu tiền mặt, vé giữ tạm, thống kê quầy vé | Vanh **đồng ý bỏ mốc 5 phút** khi thu tiền mặt. Không sửa thêm |
-| 27/11 17:39 | Viết tài liệu này, commit và push | |
-| 29/11 | Rà lại toàn bộ tài liệu và sơ đồ còn ghi theo cách cũ (hệ thống tự đánh dấu "không đến", giữ vé tới giờ khởi hành) | Đồng bộ thêm 5 tài liệu và 4 sơ đồ (mục 7) |
+| 29/11 02:53 | Tạo nhánh; rà phân quyền backend của mọi vai trò | Bảng vai trò → API; phát hiện kế toán chưa có API nào, quản lý nhân sự chưa xem được Thống kê |
+| 29/11 02:58 | Vanh hỏi: từ trang quản lý ("Cần xử lý", thông báo) bấm vào lại nhảy sang trang của vai trò khác, có nên không | Phân tích: **xem** để giám sát thì nên giữ, **làm thay** thì không. Đưa 2 hướng A (chỉ giám sát) và B (làm thay nhưng ghi rõ) |
+| 29/11 03:02 | Vanh chốt **hướng A**, thêm nút "Nhắc điều độ viên phụ trách" | Bắt đầu code |
+| 29/11 03:05 – 03:22 | Sửa backend, giao diện, tài liệu, test | **Đã làm** (mục 1.3). 13/13 HTTP trên bản sao DB, 18/18 giao diện giả lập, 7 unit test mới |
+
+### 1.2. Vấn đề và lý do
+
+**Hiện trạng trước khi sửa:**
+- "Cần xử lý" ở trang Thống kê và thông báo "chuyến quá giờ chưa có xe" mở **trang Gán xe của điều độ viên**. Quản lý ở đó **gán và đổi xe được ở mọi tuyến**: API `/dieu-do/*` cho cả `quan_ly`, và `NGHIEP_VU.md` UC-44 ghi "Quản lý thay điều độ viên được ở mọi tuyến".
+- Đơn hàng tồn mở **trang của nhân viên gửi hàng**, ở chế độ chỉ xem.
+
+**Vì sao không nên làm thay:**
+1. **Không rõ ai chịu trách nhiệm.** Tuyến đã phân công cho điều độ viên A, quản lý gán xe thì A không biết, và hệ thống không ghi ai đã gán.
+2. **Đi vòng qua phân công.** Điều độ viên chỉ được gán tuyến mình phụ trách, quản lý thì gán được mọi tuyến.
+3. **Lạc chỗ.** Bấm vào là sang hẳn giao diện của vai trò khác (sidebar khác, menu khác).
+
+**Quyết định (hướng A):** quản lý **xem được** để giám sát, nhưng ở **trang của chính mình**; việc nào của vai trò nào thì vai trò đó làm. Thấy việc tồn đọng thì quản lý **nhắc đúng người phụ trách**.
+
+### 1.3. Đã làm
+
+**a) Mọi liên kết của quản lý mở trang của quản lý**
+
+| Từ đâu | Trước | Sau |
+|---|---|---|
+| Cần xử lý → Chuyến đang hoãn | Trang Gán xe | Trang **Chuyến** của quản lý, lọc sẵn "Đang hoãn" (`?xem=dang_hoan`) |
+| Cần xử lý → Chuyến gặp sự cố | Trang Gán xe | Trang Chuyến, lọc "Gặp sự cố" (`?xem=su_co`) |
+| Cần xử lý → Chưa gán xe trong 48 giờ | Trang Gán xe | Trang Chuyến, chuyến chưa gán xe trong 3 ngày tới (`?xem=chua_gan_xe`) |
+| Cần xử lý → Đơn hàng tồn / chờ lâu | Trang gửi hàng | Tab **Gửi hàng** của trang Thống kê |
+| Thông báo "chuyến quá giờ chưa có xe" | Trang Gán xe | Trang Chuyến, chỉ hiện chu trình đó và tự mở chi tiết (`?chu_trinh=`) |
+
+- **Thông báo cũ đã lưu trong DB** vẫn trỏ tới trang Gán xe. Chuông thông báo đổi sang trang Chuyến **khi người đang đăng nhập là quản lý**; các vai trò khác giữ nguyên.
+- **Trang Chuyến:** thêm lựa chọn lọc "Đang hoãn (chưa có xe)", nhãn **Đang hoãn** trên thẻ chuyến và trong chi tiết. Khi đang xem một chu trình thì có dải thông báo kèm nút "Xem tất cả chuyến".
+
+**b) Quản lý không gán / đổi xe được nữa**
+- API `/dieu-do/*` chỉ cho `dieu_do_vien` (quản lý gọi vào nhận lỗi 403).
+- Trang Gán xe và trang Thống kê của điều độ viên chỉ cho điều độ viên vào. Bỏ mục "Về trang quản lý" trong menu điều độ.
+
+**c) Nút "Nhắc điều độ viên phụ trách"**
+- **Ở đâu:** hộp chi tiết chuyến (trang Chuyến và trang Lịch chạy).
+- **Khi nào hiện:** chuyến chưa gán xe, đang hoãn hoặc gặp sự cố.
+- **Cách dùng:** gõ lời nhắn nếu muốn (tối đa 300 ký tự), bấm "Gửi nhắc".
+- **Kết quả:**
+  - Các điều độ viên **phụ trách tuyến** nhận thông báo; bấm vào mở đúng chu trình ở trang Gán xe.
+  - Hộp chi tiết hiện *"Đã nhắc An, Bình lúc 10:32"*.
+  - Ghi **nhật ký thao tác của quản lý** (nhãn "Nhắc điều độ viên").
+- **Tuyến chưa có ai phụ trách:** báo *"…chưa có điều độ viên phụ trách — hãy phân công ở trang Tuyến"*. Chuyến đã hoàn thành hoặc đã hủy thì không nhắc.
+
+**d) Backend khác**
+- Danh sách chuyến của quản lý trả thêm `dang_hoan`, `chu_trinh_id`, và lọc được theo hai thông tin này.
+- Job `quet_chuyen_chua_co_xe`: quản lý nhận liên kết tới trang Chuyến của mình, điều độ viên vẫn nhận liên kết tới trang Gán xe.
+
+### 1.4. File đã sửa
+
+| Nhóm | File | Thay đổi |
+|---|---|---|
+| Backend | `routes/dieu_do.py` | Chỉ `dieu_do_vien` |
+| | `routes/quan_ly.py` | Lọc `dang_hoan`, `chu_trinh_id`; API mới `POST /quan-ly/chuyen/{id}/nhac-dieu-do-vien` |
+| | `services/chuyen_service.py` | Hàm nhắc điều độ viên, đường dẫn thông báo cho quản lý |
+| | `repositories/chuyen_xe_repository.py`, `schemas/chuyen_quan_ly_schema.py` | Thêm `dang_hoan`, `chu_trinh_id`, bộ lọc |
+| | `repositories/phan_cong_dieu_do_repository.py` | Điều độ viên phụ trách tuyến kèm họ tên |
+| | `services/nhat_ky_service.py` | Nhãn "Nhắc điều độ viên", đối tượng "Chuyến" |
+| | `jobs/quet_chuyen_chua_co_xe.py` | Liên kết riêng cho quản lý |
+| | `services/dieu_do_service.py` | Sửa chú thích (nhánh "quản lý = mọi tuyến" không còn dùng tới) |
+| Giao diện quản lý | `quan-ly/thong-ke.js`, `thong-bao.js`, `chuyen.html`, `chuyen-chi-tiet.js` | Liên kết mới, lọc đang hoãn, mở theo đường dẫn, nút nhắc |
+| Giao diện điều độ | `dieu-do/gan-xe.js`, `thong-ke.js`, `menu.js` | Chỉ điều độ viên |
+| Tài liệu | `NGHIEP_VU.md` | UC-44, mục 8.7 điểm 1e |
+| Test | `test_nhac_dieu_do_vien.py` (**mới**, 7 test), `test_quet_chuyen_chua_co_xe.py` | Nhắc, phân quyền, liên kết thông báo |
+
+### 1.5. Kiểm tra
+- **Unit test:** 1.317 đạt. 19 lỗi có sẵn từ trước (xem [mục 5](#5-việc-còn-mở-tổng-hợp)).
+- **HTTP trên bản sao DB (đã xóa sau khi thử), 13/13 đạt:** lọc đang hoãn và theo chu trình; nhắc thành công, thông báo đúng người, ghi nhật ký; tuyến chưa có ai phụ trách, chuyến đã xong; quản lý gọi API điều độ bị 403; điều độ viên dùng bình thường và không gọi được API nhắc.
+- **Giao diện giả lập (jsdom), 18/18 đạt:** mở từ "Cần xử lý", mở từ thông báo, nút nhắc, đổi đường dẫn thông báo theo vai trò.
+- **Chưa xem trên trình duyệt thật.**
+
+### 1.6. Cần biết
+- **Tuyến chưa có điều độ viên phụ trách thì không ai gán xe được.** Việc của quản lý lúc đó là phân công người cho tuyến; nút nhắc sẽ báo điều này.
+- **Trang chỉ xem của phần gửi hàng giữ nguyên** (của thành viên khác). Không còn liên kết nào từ trang quản lý dẫn tới.
+- **Quản lý nhân sự:** không có liên kết sang trang vai trò khác. Trang Chuyến cho quản lý nhân sự mở giao diện nhưng API chỉ cho quản lý.
 
 ---
 
-## 2. Trang Gán xe: tìm kiếm và bộ lọc (26/11 09:05)
+## 2. `feature/vanh-tra-cuu-bien-che` (PR #69): tra cứu biên chế, quản lý nhân sự
+
+- **Tạo nhánh từ:** `main` tại `021eeaa` (PR #68), 29/11 02:03. **Merge:** 29/11 02:52.
+- **Ai cần đọc:** người phụ trách **phụ xe** (thẻ "Xe của bạn") và các trang **Hồ sơ, Tài khoản cán bộ** của quản lý nhân sự.
+
+### 2.1. Lịch sử
+
+| Thời gian | Việc | Kết quả |
+|---|---|---|
+| 29/11 01:22 | Vanh: quản lý / quản lý nhân sự không tra được phụ xe A thuộc xe nào, tuyến nào; phụ xe cũng không thấy mình thuộc xe nào | Đề xuất 4 phần và 4 câu hỏi |
+| 29/11 02:03 | Merge #68, tạo nhánh, làm theo đề xuất (Vanh chưa trả lời 4 câu: dùng mặc định đã đề xuất) | **Đã làm** mục 2.2 |
+| 29/11 02:16 | Vanh thấy trang phụ xe "không có gì" | Đúng: phụ xe đó (Mai Văn Sáng) chưa có biên chế; trang báo "chưa được xếp vào biên chế xe nào" |
+| 29/11 02:21 | Trang Tổng quan quản lý nhân sự sơ sài | Vanh chọn **làm chung nhánh**. **Đã làm** mục 2.3 |
+| 29/11 02:34 | Bấm thẳng vào hồ sơ để xem chi tiết; xem chi tiết ở Tài khoản cán bộ; thêm ảnh ngay khi tạo hồ sơ | **Đã làm** mục 2.4 |
+| 29/11 02:47 | Danh sách nhân sự sắp theo tên, muốn theo mã (PX0003 trên PX0016) | **Đã làm** mục 2.5 |
+| 29/11 02:51 – 02:52 | Commit (3 commit), push, Vanh merge #69 | |
+
+### 2.2. Tra cứu ai thuộc xe nào, tuyến nào
+
+| Vai trò | Ở đâu | Thấy gì |
+|---|---|---|
+| Quản lý | Trang mới **"Nhân sự vận hành"** (nhóm Đội xe), chỉ xem | Tài xế / phụ xe đang làm, cột **Xe** và **Tuyến**. Tìm theo tên, mã, SĐT, biển số, tuyến (không cần dấu, biển số không cần gạch). Lọc chức danh, tuyến (cả xe dự phòng, chưa có xe), tình trạng (đã có xe / chưa có xe / giấy tờ cần gia hạn). Bấm 1 người mở hộp hồ sơ |
+| Quản lý nhân sự | Trang Hồ sơ | Cột **Xe / Tuyến**; ô tìm thêm biển số, tuyến; ô lọc theo tuyến / xe dự phòng / chưa có xe (mở được từ đường dẫn `?xe=__chua_co_xe`) |
+| Phụ xe | Đầu trang "Chuyến của tôi" | Thẻ **"Xe của bạn"**: biển số, loại xe, tuyến, tên + SĐT tài xế / phụ xe cùng xe (bấm để gọi). Chưa có xe thì ghi rõ; câu báo "không có chuyến" nói rõ lý do |
+
+API mới: `GET /phu-xe/bien-che-cua-toi`. Danh sách nhân sự của quản lý và quản lý nhân sự trả thêm biên chế kèm xe và tuyến. Không cần migration.
+
+### 2.3. Thiết kế lại trang Tổng quan của quản lý nhân sự
+- **6 thẻ số:** đang làm, giấy tờ cần xử lý, chưa thuộc xe nào, biến động 12 tháng, thâm niên và tuổi trung bình, tài khoản vận hành.
+- **Cần xử lý:** giấy tờ hết hạn / hết hạn trong 30 ngày, tài xế thiếu bằng lái hoặc giấy khám, phụ xe chưa có tài khoản, người chưa có xe. Mỗi dòng mở đúng trang.
+- **Bảng giấy tờ** hết hạn / sắp hết hạn ("Quá hạn 9 ngày", "Còn 11 ngày").
+- **Biểu đồ:** vào làm & nghỉ việc theo tháng; cơ cấu tài xế / phụ xe; hạng bằng lái; tài khoản theo vai trò; thâm niên; độ tuổi. Thêm 6 thao tác gần đây.
+- Dùng lại bộ biểu đồ và bảng màu (đã kiểm tra cho người mù màu) của trang Thống kê quản lý. Tài xế luôn xanh dương, phụ xe luôn cam.
+- **Quy ước:** chỉ báo thiếu bằng lái, giấy khám với **tài xế** (phụ xe không bắt buộc).
+- API mới `GET /quan-ly-nhan-su/tong-quan`.
+
+### 2.4. Hộp chi tiết hồ sơ, thêm ảnh khi tạo hồ sơ
+- **Bấm cả dòng** ở trang Hồ sơ (bỏ nút "Xem") hoặc trang Tài khoản cán bộ để mở hộp chi tiết.
+- **Hộp chi tiết:** ảnh chân dung lớn, thông tin cá nhân (tuổi, thâm niên), xe & tuyến, tài khoản đăng nhập, giấy tờ kèm ảnh và nhãn hạn. **Bấm ảnh để phóng to.** Nút "Sửa hồ sơ", "Cho nghỉ việc" (trang Hồ sơ) hoặc "Khóa / Mở khóa", "Đổi văn phòng" (trang Tài khoản). Tài khoản phụ xe có hồ sơ thì hiện kèm toàn bộ hồ sơ.
+- **Form thêm / sửa:** ô chọn ảnh chân dung tròn và ô ảnh cho từng giấy tờ. Bấm hoặc kéo thả ảnh, xem trước ngay, báo lỗi sai định dạng hoặc quá 5MB.
+- **Ảnh tải lên khi bấm Lưu**, sau khi hồ sơ lưu xong, nên thêm mới cũng có ảnh. Ảnh giấy tờ cần ngày hết hạn của giấy tờ đó. Tải ảnh lỗi thì hồ sơ vẫn lưu, form giữ nguyên để bấm Lưu thử lại (không tạo hồ sơ trùng).
+- API mới `GET /quan-ly-nhan-su/ho-so/{id}/day-du`. Danh sách hồ sơ trả thêm `nguoi_dung_id`.
+
+### 2.5. Sắp danh sách nhân sự theo mã
+Sắp theo chức danh, rồi mã nhân viên (độ dài mã trước, nên PX0003 < PX0016 và vẫn đúng nếu sau này có PX10000). Chưa có mã thì xếp cuối. Áp dụng cho trang Hồ sơ của quản lý nhân sự và trang Nhân sự vận hành của quản lý.
+
+### 2.6. Kiểm tra
+- **Unit test:** 1.310 đạt (4 test mới cho Tổng quan, sửa 1 test về thứ tự sắp xếp).
+- **HTTP trên dữ liệu dev (chỉ đọc):** đủ API mới; mỗi vai trò gọi API của vai trò khác bị 403.
+- **Giao diện giả lập:** Tổng quan 29/29, Hồ sơ + Tài khoản 36/36 (bấm dòng, phóng to ảnh, chọn ảnh sai / đúng, lưu kèm ảnh khi thêm và sửa, ảnh lỗi rồi lưu lại).
+- **Chưa thử tải ảnh thật lên** (để không ghi vào hồ sơ đang có).
+
+### 2.7. Cần biết
+- **Môi trường dev (29/11):** container backend chưa nhận `CLOUDINARY_URL` trong `backend/.env` (container tạo trước khi thêm biến). Đã chạy `docker compose up -d backend` để đọc lại; nếu không thì mọi lần tải ảnh trên dev đều lỗi.
+- **Bản sao lưu** trang cũ (trang-chu, ho-so, tai-khoan) nằm trong thư mục tạm của phiên làm việc, có thể mất. Muốn khôi phục thì lấy từ git (commit trước `5f98666`).
+
+---
+
+## 3. `feature/vanh-xu-ly-su-co` (PR #68): trang Gán xe, "không đến" do phụ xe xác nhận
+
+- **Tạo nhánh từ:** `main` tại `6cde8b3` (PR #67), 26/11 08:34. **Merge:** 29/11 02:01.
+- **Ai cần đọc:** người phụ trách **quầy vé** và **phụ xe** (mục 3.3, 3.6), **điều độ viên** (mục 3.2).
+
+Nhánh ban đầu mở để làm **xử lý khi xe gặp sự cố, trước giờ chạy và khi đang chạy**. Trong lúc rà soát, chúng tôi phát hiện cách hệ thống tự tính khách **"không đến"** theo giờ trên lịch gây phạt oan khi chuyến trễ, nên phần này được sửa trước. Phần sự cố còn lại mới dừng ở mức đề xuất ([mục 5](#5-việc-còn-mở-tổng-hợp)).
+
+### 3.1. Lịch sử
+
+| Thời gian | Việc | Kết quả |
+|---|---|---|
+| 26/11 08:34 | Tạo nhánh, rà soát nghiệp vụ sự cố (UC-17, 19, 20, 41) so với code | Lập bảng những gì đã có và còn thiếu |
+| 26/11 08:46 – 08:51 | Dữ liệu mẫu trên **DB dev** không theo lịch chạy và chu trình | Sinh lại theo đúng lịch. Chỉ sửa DB dev, **không có trong git** (mục 3.5) |
+| 26/11 08:57 | Thắc mắc vì sao chuyến ngày 06/11 đã gán xe không hiện ở trang Gán xe | Đúng thiết kế: trang chỉ hiện chu trình sắp chạy hoặc đang hoãn |
+| 26/11 09:03 – 09:05 | Trang Gán xe chưa có tìm kiếm và bộ lọc | **Đã làm** (mục 3.2) |
+| 26/11 09:07 | Cảnh báo của chuyến đã qua lâu không còn tác dụng | Đề xuất mục "Quá hạn, chờ chốt" và "Dời giờ" |
+| 26/11 09:47 | Vanh **không muốn có "Dời giờ"**: xe không có khách vẫn phải chạy, điều độ viên luôn phải gán xe | Bỏ "Dời giờ" và "Quá hạn". Liệt kê ngoại lệ A–D. Phát hiện **2 lỗi** của job tự động |
+| 26/11 09:58 | Chạy lại 2 lỗi trên bản sao DB, ví dụ An, Bình, Chi | **Cả hai lỗi xảy ra thật** |
+| 26/11 10:03 | Vanh đề xuất: **phụ xe thao tác xong mới tính "không đến"**, không dựa vào mốc giờ cứng | Đồng ý |
+| 26/11 10:06 | Vanh chốt: tính **ngay khi phụ xe bấm "Bắt đầu di chuyển" và tích từng người** (phụ xe linh động đợi, VD 10:00 → 10:10) | Đề xuất thêm nút **Hoàn tác** và **chặn đi sớm** |
+| 27/11 13:46 | Kiểm tra các job tự động liên quan tới phụ xe | 10 job, 2 job tự đổi vé khách |
+| 27/11 13:55 | Vanh chốt: chỉ bỏ 2 job; **đồng ý** Hoàn tác và chặn đi sớm | Bắt đầu code |
+| 27/11 13:57 – 14:01 | Sửa code, tài liệu, test | **Đã làm** (mục 3.3). 14/14 kiểm tra trên bản sao DB |
+| 27/11 14:13 – 17:35 | Giải thích 3 chỗ phải sửa theo | Vanh **đồng ý bỏ mốc 5 phút** khi thu tiền mặt |
+| 27/11 17:39 | Viết tài liệu, commit, push | |
+| 29/11 01:01 – 01:06 | Rà lại tài liệu và sơ đồ còn ghi theo cách cũ | Đồng bộ thêm 5 tài liệu và 4 sơ đồ (mục 3.6), push |
+| 29/11 02:01 | Vanh merge #68 | |
+
+### 3.2. Trang Gán xe: tìm kiếm và bộ lọc (26/11 09:05)
 
 **Vấn đề:** điều độ viên phải cuộn qua toàn bộ chu trình mới tìm được chuyến cần xử lý.
 
 **Đã làm:**
-- **Ô tìm kiếm** theo mã chuyến, biển số (kể cả xe chạy thay), tên hoặc mã tuyến, điểm đi/đến, loại xe.
-  - Không cần gõ dấu: "bac ha" tìm ra "Bắc Hà".
-  - Không cần gạch ngang hay khoảng trắng: "29k177777" tìm ra "29K1 - 77777".
-  - Gõ nhiều từ thì kết quả phải khớp tất cả các từ. Bấm Esc để xóa.
-- **Ô chọn:** tuyến (chỉ hiện khi phụ trách từ 2 tuyến), loại xe, khoảng ngày (3/5/7 ngày tới), ngày khởi hành.
-- **Nút lọc theo tình trạng, kèm số lượng:** Tất cả · Cần chú ý · Chưa gán xe · Đang hoãn · Đã gán xe · Xe chạy thay.
-- **Khi đang lọc:** có nút "✕ Xóa lọc" và dòng "Đang hiện X / Y chu trình".
-- **Không tìm thấy** khi đang xem 3 hoặc 5 ngày: có nút "Tìm trong 7 ngày tới".
-- **Nhớ bộ lọc** trong cùng tab trình duyệt.
-- **Bấm vào thông báo** về một chuyến đang bị lọc ẩn thì trang tự bỏ lọc để hiện chuyến đó.
-- Mục "Cần chú ý" lọc theo từ khóa, tuyến, loại xe và ngày, nhưng không lọc theo nút tình trạng.
+- **Ô tìm kiếm** theo mã chuyến, biển số (kể cả xe chạy thay), tên / mã tuyến, điểm đi / đến, loại xe. Không cần dấu ("bac ha" ra "Bắc Hà"), không cần gạch ("29k177777" ra "29K1 - 77777"). Nhiều từ thì phải khớp tất cả. Esc để xóa.
+- **Ô chọn:** tuyến (khi phụ trách từ 2 tuyến), loại xe, khoảng 3/5/7 ngày, ngày khởi hành.
+- **Nút tình trạng kèm số lượng:** Tất cả · Cần chú ý · Chưa gán xe · Đang hoãn · Đã gán xe · Xe chạy thay.
+- **Khi đang lọc:** nút "✕ Xóa lọc" và dòng "Đang hiện X / Y chu trình". Không tìm thấy khi xem 3 hoặc 5 ngày thì có nút "Tìm trong 7 ngày tới". Nhớ bộ lọc trong tab. Bấm thông báo về chuyến đang bị lọc ẩn thì tự bỏ lọc.
 
-**Giới hạn:** chỉ tìm trong dữ liệu trang đang tải, gồm chuyến sắp chạy trong tối đa 7 ngày và chuyến đang hoãn. Chuyến đã chạy qua thì không tìm được ở đây.
+**Giới hạn:** chỉ tìm trong chuyến sắp chạy tối đa 7 ngày và chuyến đang hoãn.
 
-**File:** `frontend/nhan-vien/dieu-do/gan-xe.html`, `gan-xe.js`, `gan-xe.css`. Chỉ sửa giao diện, không sửa backend.
+**File:** `frontend/nhan-vien/dieu-do/gan-xe.html`, `gan-xe.js`, `gan-xe.css`. **Kiểm tra:** 25 kiểm tra giả lập với dữ liệu dev.
 
-**Kiểm tra:** 25 kiểm tra bằng trình duyệt giả lập (jsdom) với dữ liệu dev, đều đạt.
+### 3.3. "Không đến" do phụ xe xác nhận, bỏ 2 job tự động (27/11)
 
----
-
-## 3. "Không đến" do phụ xe xác nhận, bỏ 2 job tự động (27/11 13:57 – 14:01)
-
-### 3.1. Vấn đề
-
-**Ví dụ:** chuyến 11:30 tuyến Hà Nội – Bắc Hà, đón ở Mỹ Đình lúc 11:30 và Nội Bài lúc 12:00. Tới 11:30 chưa có xe nên chuyến chuyển **"đang hoãn"**, tới 13:00 mới có xe.
+**Vấn đề, ví dụ:** chuyến 11:30 Hà Nội – Bắc Hà, đón Mỹ Đình 11:30 và Nội Bài 12:00. Tới 11:30 chưa có xe nên chuyến "đang hoãn", 13:00 mới có xe.
 
 | Khách | Vé | Đón ở |
 |---|---|---|
 | An | Đã trả tiền | Mỹ Đình |
 | Bình | Đã trả tiền | Nội Bài |
-| Chi | Giữ chỗ, trả tiền tại quầy | Nội Bài |
+| Chi | Giữ chỗ, trả tại quầy | Nội Bài |
 
-**Lỗi 1, job `quet_no_show`** (mỗi phút): còn 5 phút tới giờ đón ở một điểm mà khách chưa lên xe thì đánh dấu "không đến". Job chỉ nhìn **giờ trên lịch**, không xét xe đã chạy hay chưa.
-- 11:55, **Bình bị tính "không đến"** dù xe chưa được gán.
-- Bình nhận thông báo, bị cộng 1 lần vi phạm (đủ 3 lần trong 30 ngày thì bị khóa thanh toán tại quầy), và mất quyền hủy để nhận hoàn tiền.
+- **Lỗi 1, job `quet_no_show`:** còn 5 phút tới giờ đón mà khách chưa lên thì đánh dấu "không đến", không xét xe đã chạy chưa. 11:55 **Bình bị tính "không đến"** dù chưa có xe: bị cộng vi phạm (3 lần / 30 ngày thì khóa thanh toán tại quầy), mất quyền hủy nhận hoàn tiền.
+- **Lỗi 2, job `quet_ve_qua_gio_chay`:** qua giờ khởi hành thì hủy mọi vé giữ chỗ chưa trả. 11:30 **vé của Chi bị hủy**, ghế mở bán lại, trái với `NGHIEP_VU.md` (vé giữ tới giờ tại điểm đón).
 
-**Lỗi 2, job `quet_ve_qua_gio_chay`** (mỗi phút): chuyến qua giờ khởi hành thì hủy mọi vé giữ chỗ chưa trả tiền.
-- 11:30, **vé của Chi bị hủy** và ghế được mở bán lại.
-- Kể cả khi chuyến chạy đúng giờ, Chi bị hủy từ 11:30, trong khi 12:00 xe mới tới điểm của Chi. Điều này trái với `NGHIEP_VU.md`, nơi ghi vé được giữ tới giờ tại điểm đón.
-
-Cả hai lỗi đã được **chạy lại trên bản sao DB dev** lúc 26/11 09:58 và đều xảy ra thật.
-
-### 3.2. Quyết định đã chốt
+**Quyết định đã chốt:**
 
 | Quyết định | Lý do |
 |---|---|
-| **Không có job tự đánh dấu "không đến"** | Chỉ người trên xe biết khách có tới hay không. Giờ trên lịch sai khi xe trễ hoặc hoãn |
-| Đánh dấu **ngay lúc phụ xe bấm "Bắt đầu di chuyển" và tích từng khách** | Phụ xe linh động đợi khách (VD xe 10:00 đợi tới 10:10). Khi tích là phụ xe đã quyết định bỏ khách lại |
-| Vé **trả tại quầy chưa trả tiền** cũng chuyển "không đến" | Trước đây job hủy vé xử lý những vé này. Bỏ job thì phải có chỗ xử lý thay, đúng như `NGHIEP_VU.md` |
-| Vé đang **giữ tạm có hạn** (khách đang thanh toán dở) **không** bị tính | Những vé này tự hết hạn |
-| **Có nút Hoàn tác** khi xe chưa tới điểm kế tiếp | Để sửa khi phụ xe tích nhầm hoặc khách đuổi kịp xe |
-| **Chặn đi sớm:** ở điểm đón dọc đường, còn khách chưa lên thì chưa được rời trước giờ đón dự kiến | Để khách đến đúng hẹn không bị phạt. Sau giờ đó phụ xe đợi bao lâu tùy ý. Điểm xuất phát không bị ảnh hưởng vì vốn không được chạy trước giờ |
-| Chỉ bỏ 2 job trên, **giữ các job khác** | Các job khác không tự đổi vé theo giờ khởi hành |
-| **Không có "Dời giờ"** | Chuyến trễ đã có luồng sẵn: đang hoãn → gán xe → phụ xe xác nhận xuất phát muộn |
-| **Bỏ mốc 5 phút khi thu tiền mặt**, kể cả với chuyến đúng giờ (chốt 27/11 17:31) | Phụ xe linh động đợi, nên quầy thu được cho tới khi phụ xe rời điểm |
+| **Không có job tự đánh dấu "không đến"** | Chỉ người trên xe biết khách có tới không; giờ trên lịch sai khi xe trễ / hoãn |
+| Đánh dấu **ngay khi phụ xe bấm "Bắt đầu di chuyển" và tích từng khách** | Phụ xe linh động đợi; khi tích là đã quyết định bỏ khách lại |
+| Vé **trả tại quầy chưa trả** cũng chuyển "không đến"; vé **giữ tạm có hạn** thì không | Bỏ job thì phải có chỗ xử lý thay; vé giữ tạm tự hết hạn |
+| **Nút Hoàn tác** khi xe chưa tới điểm kế tiếp (chỉ vé đã trả tiền) | Sửa khi tích nhầm hoặc khách đuổi kịp xe |
+| **Chặn đi sớm** ở điểm đón dọc đường khi còn khách chưa lên | Khách đến đúng hẹn không bị phạt |
+| **Không có "Dời giờ"** | Đã có luồng: đang hoãn → gán xe → xuất phát muộn |
+| **Bỏ mốc 5 phút khi thu tiền mặt**, kể cả chuyến đúng giờ (27/11 17:31) | Quầy thu được tới khi phụ xe rời điểm |
 
-**Khác so với đề xuất ban đầu:** nút Hoàn tác **chỉ dùng được cho vé đã trả tiền**. Vé chưa trả tiền không được ghi nhận lên xe, và khi xe đang chạy thì khách cũng không ra quầy trả được. Phụ xe cần cẩn thận khi tích khách chưa trả tiền.
+**Ba chỗ phải sửa theo khi bỏ 2 job:**
+- **Thu tiền mặt tại quầy:** không chặn theo giờ; thu được khi vé còn "giữ chỗ" và chuyến chưa hoàn thành / hủy.
+- **Vé giữ tạm có hạn:** job `quet_ve_het_han` dọn mọi vé quá hạn, kể cả chuyến đã qua giờ (trước đây phần này do job hủy vé lo).
+- **Thống kê và in vé ở quầy:** vé "không đến" chỉ tính đã bán và in được khi **đã thu tiền** (`gio_thanh_toan`).
 
-### 3.3. Cách chạy sau khi sửa
+**Chưa thay đổi:** khi chuyến trễ, quầy tạo QR, khách trả online, khách tự hủy giữ chỗ **vẫn tính theo giờ trên lịch**.
+
+**File chính:** `services/khong_den_service.py` (**mới**), `di_chuyen_service.py`, `chuyen_xe_service.py`, `routes/phu_xe.py` (API `POST /phu-xe/chuyen/{id}/ve/{ve_id}/hoan-tac-khong-den`), `ve_repository.py`, `ve_lock_repository.py`, `quay_ve_service.py`, `quay_ve_repository.py` (14 truy vấn), `routes/quay_ve.py`, `main.py`; xóa `jobs/quet_no_show.py`, `jobs/quet_ve_qua_gio_chay.py`; giao diện `phu-xe/chuyen-dang-chay.html`.
+
+**Kiểm tra:** 14/14 trên bản sao DB với ví dụ An / Bình / Chi; unit test 1.306 đạt.
+
+### 3.4. Cách chạy sau khi sửa
 
 | Tình huống | Kết quả |
 |---|---|
-| Chuyến chưa chạy hoặc đang hoãn | Không ai bị tính "không đến". Vé giữ chỗ không bị hủy |
-| Bấm "Bắt đầu di chuyển" khi còn khách chưa lên | Phải tích từng người. Người được tích chuyển "không đến" ngay, bị ghi 1 lần vi phạm (nếu có tài khoản) và được báo |
+| Chuyến chưa chạy hoặc đang hoãn | Không ai bị tính "không đến"; vé giữ chỗ không bị hủy |
+| Bấm "Bắt đầu di chuyển" khi còn khách chưa lên | Phải tích từng người; người được tích chuyển "không đến", ghi vi phạm, được báo |
 | Bấm "Ở lại xử lý tiếp" | Không ai bị tính |
-| Điểm đón dọc đường, chưa tới giờ đón dự kiến, còn khách chưa lên | Nút đi bị khóa, kèm giờ được đi. Backend cũng chặn |
-| Xe đang đi, chưa tới điểm kế tiếp, vé đã trả tiền | "Hoàn tác, khách đã lên xe": vé chuyển "đã lên xe", gỡ vi phạm, gỡ khóa thanh toán tại quầy nếu khóa do chính lần này, báo khách |
-| Bấm "Đã đến" ở điểm kế tiếp | Không đánh dấu ai nữa |
+| Điểm dọc đường, chưa tới giờ đón, còn khách chưa lên | Nút đi bị khóa (backend cũng chặn) |
+| Xe đang đi, chưa tới điểm kế tiếp, vé đã trả tiền | "Hoàn tác, khách đã lên xe": gỡ vi phạm, gỡ khóa nếu do chính lần này, báo khách |
+| Bấm "Đã đến" | Không đánh dấu ai |
 
-### 3.4. Ba chỗ phải sửa theo khi bỏ 2 job
+### 3.5. Dữ liệu mẫu trên DB dev (26/11, không có trong git)
+Xóa dữ liệu mẫu cũ (38 chuyến, 360 vé…); sinh lại theo từng cặp lịch chạy, 16 ngày trước tới 4 ngày sau: 80 chu trình (160 chuyến), 1.494 vé, 14 đơn hàng, 13 khoản hoàn, 3 biên chế, kèm các tình huống hủy giữa đường, sự cố, đang hoãn, chưa gán xe, xe chạy thay. Giữ nguyên 80 chuyến Vanh tự sinh. Dòng mẫu có id bắt đầu `de000000-`.
 
-Nếu chỉ bỏ job mà không sửa ba chỗ này, hệ thống sẽ sai ở nơi khác.
+### 3.6. Đồng bộ tài liệu và sơ đồ (29/11 01:01)
 
-**a) Thu tiền mặt tại quầy (phần quầy vé)**
-- **Trước:** chỉ thu được khi chuyến chưa tới giờ khởi hành **và** còn hơn 5 phút tới giờ đón.
-- **Vấn đề:** Chi giữ được vé (vì không còn job hủy) nhưng quầy lại không thu được tiền. Lúc 13:00 xe tới, Chi không được lên xe.
-- **Sau:** thu được khi vé còn "giữ chỗ" và chuyến chưa hoàn thành, chưa hủy. Các điều kiện khác giữ nguyên: đúng văn phòng tại điểm đón, đã trả cọc nếu lượt đặt yêu cầu cọc.
+| Tài liệu | Chỗ sửa |
+|---|---|
+| `NGHIEP_VU.md` | Vé trả tại quầy giữ tới khi **xe rời điểm đón**; mốc X phút chỉ dùng cho tự hủy; khách chưa lên phải tích từng người; thu tiền mặt không chặn theo giờ; tìm kiếm / bộ lọc Gán xe; quy tắc rời điểm ở UC-15 |
+| `ARCHITECTURE.md`, `DATABASE.md`, `CONTRIBUTING.md` | Bỏ nhắc job no-show, thông báo "không đến" do phụ xe, khóa thanh toán tự gỡ khi hoàn tác |
+| `UML_DIAGRAMS.md`, `bao-cao/puml/` | Vẽ lại AD_UC05, AD_UC12, AD_UC15, AD_UC44 |
 
-**b) Vé giữ tạm có hạn**
-- **Vé này là gì:** khách bấm "Tiếp tục" thì ghế được giữ 10 phút. Khi đang thanh toán VNPay thì giữ theo hạn của cổng thanh toán.
-- **Trước:** hai job chia việc. Job `quet_ve_het_han` lo chuyến **chưa** qua giờ khởi hành, job hủy vé lo chuyến **đã** qua.
-- **Ví dụ:** 11:22 An giữ ghế chuyến 11:30 rồi bỏ đi. 11:32 hết hạn, lúc này chuyến đã qua giờ. Bỏ job hủy vé thì **không job nào dọn**, vé nằm ở "giữ chỗ" mãi.
-- **Sau:** `quet_ve_het_han` dọn mọi vé quá hạn giữ, không xét giờ khởi hành.
+`bao-cao/` không nằm trong git; ảnh PNG của 4 sơ đồ **chưa xuất lại**.
 
-**c) Thống kê và in vé ở quầy**
-- **Trước:** chỉ vé đã trả tiền mới có thể thành "không đến", nên quầy coi mọi vé "không đến" là đã bán.
-- **Vấn đề:** giờ vé chưa trả tiền cũng có thể "không đến". Ví dụ Bình (đã trả 200.000đ) và Chi (chưa trả) cùng "không đến": cách cũ tính 2 vé và 400.000đ, thừa 200.000đ không có thật. Nhân viên cũng in được vé của Chi dù Chi chưa trả đồng nào.
-- **Sau:** vé "không đến" chỉ tính là đã bán và in được khi **có ghi nhận giờ thu tiền** (`gio_thanh_toan`). Trang Thống kê của quản lý vốn đã tính theo cách này.
+---
 
-### 3.5. Chưa thay đổi
+## 4. `feature/vanh-cai-thien-quan-ly` (PR #67): trang Thống kê của quản lý
 
-Khi chuyến trễ, ba thao tác sau **vẫn tính theo giờ trên lịch**:
-- quầy tạo mã QR;
-- khách tự trả online;
-- khách tự hủy vé giữ chỗ.
+- **Tạo nhánh từ:** `main`, 25/11 22:17. **Merge:** 26/11 08:11 (`6cde8b3`).
 
-Vì vậy khách của chuyến trễ hiện chỉ trả được bằng **tiền mặt tại quầy**.
+### 4.1. Lịch sử
 
-### 3.6. File đã sửa
-
-| Nhóm | File | Thay đổi |
+| Thời gian | Việc | Kết quả |
 |---|---|---|
-| Job | `backend/app/main.py` | Bỏ đăng ký 2 job |
-| | `backend/app/jobs/quet_no_show.py`, `quet_ve_qua_gio_chay.py` | **Xóa** |
-| | `backend/app/jobs/quet_nhac_sap_di.py` | Sửa chú thích |
-| Phụ xe | `backend/app/services/khong_den_service.py` | **Mới.** Đánh dấu và hoàn tác "không đến", ghi và gỡ vi phạm, khóa và mở khóa thanh toán tại quầy (3 lần trong 30 ngày) |
-| | `backend/app/services/di_chuyen_service.py` | Đánh dấu khi "Bắt đầu di chuyển", chặn đi sớm, hàm hoàn tác |
-| | `backend/app/services/chuyen_xe_service.py` | Bỏ đánh dấu khi "Đã đến". Thêm hàm giờ đón dự kiến tại điểm |
-| | `backend/app/routes/phu_xe.py` | API mới `POST /phu-xe/chuyen/{chuyen_id}/ve/{ve_id}/hoan-tac-khong-den`. Thông báo xuất phát kèm số khách "không đến" |
-| | `backend/app/schemas/chuyen_xe_schema.py` | Thêm `da_tra_tien` vào danh sách khách |
-| | `frontend/nhan-vien/phu-xe/chuyen-dang-chay.html` | Nút Hoàn tác, khóa nút đi sớm, sửa câu nhắc (không còn "hệ thống sẽ tự đánh dấu") |
-| Vé | `backend/app/repositories/ve_repository.py` | Đánh dấu cả vé trả tại quầy chưa trả, hàm hoàn tác |
-| | `backend/app/repositories/ho_so_khach_hang_repository.py` | Mở khóa thanh toán tại quầy |
-| | `backend/app/services/thong_bao_khach_service.py` | Thông báo hoàn tác, bỏ thông báo hủy vé quá giờ |
-| Quầy vé | `backend/app/repositories/ve_lock_repository.py` | Thu tiền mặt không chặn theo giờ. Job hết hạn dọn mọi chuyến |
-| | `backend/app/services/quay_ve_service.py` | Bỏ chặn theo giờ khi thu tiền mặt |
-| | `backend/app/repositories/quay_ve_repository.py` | 14 câu truy vấn: "không đến" chỉ tính khi đã thu tiền |
-| | `backend/app/routes/quay_ve.py` | Chỉ in vé khi đã thu tiền |
-| Tài liệu | `NGHIEP_VU.md` | Sơ đồ trạng thái vé, mục 8.2 điểm 6, mục 9, nhánh UC-14 |
-| | `ARCHITECTURE.md` | Mục 5: bảng chuyển trạng thái vé và job |
-| Test | `test_quet_no_show.py`, `test_quay_ve_tu_huy_qua_gio.py` | **Xóa** (test của 2 job đã bỏ) |
-| | `test_quay_ve_thanh_toan_ve_tre.py` | **Mới.** Giữ lại phần kiểm tra VNPay vẫn đúng từ file cũ |
-| | `test_di_chuyen_service.py`, `test_chuyen_xe_service.py`, `test_phu_xe_chieu_nguoc.py`, `test_thong_bao_khach.py`, `test_quay_ve_bieu_do_thong_ke.py` | Cập nhật theo quy tắc mới |
+| 25/11 22:12 – 22:14 | Xóa 2 file SQL dữ liệu mẫu Supabase (`backend/scripts/demo_du_lieu_supabase.sql`, `xoa_demo_...`, chưa từng commit) | Dữ liệu đã chạy trên Supabase vẫn giữ |
+| 25/11 22:17 | Pull `main`, tạo nhánh | |
+| 25/11 23:00 – 23:04 | Vanh: quản lý chưa có trang Thống kê, muốn thật chi tiết và khoa học; làm luôn cả 3 đợt | **Đã làm** mục 4.2 |
+| 25/11 23:26 | Dữ liệu dev ít, không thấy được thống kê | Chèn thẳng dữ liệu mẫu vào DB dev (không qua migration, không có trong git) |
+| 25/11 23:30 – 23:39 | Nền tím nhạt → trắng; thẻ bị chìm → viền + bóng; sidebar nhiều tab → gộp nhóm | **Đã làm** mục 4.3 |
+| 26/11 00:01 | Hỏi "mới phát sinh" nghĩa là gì | Kỳ trước bằng 0 nên không tính được %; đề xuất đổi thành "kỳ trước: 0" (chưa làm) |
+| 26/11 08:09 – 08:11 | Push, Vanh merge #67 | |
+| 26/11 08:16 – 08:32 | Production: đăng nhập chậm, Thống kê lỗi "Not Found" | Render ngủ (bản miễn phí); deploy lỗi vì merge lúc Supabase đang tạm dừng → hướng dẫn **Manual Deploy → Deploy latest commit** |
+
+### 4.2. Trang Thống kê
+- **7 tab:** Tổng quan, Doanh thu, Chuyến & lấp đầy, Vé & khách hàng, Gửi hàng, Hoàn tiền, Xe & nhân sự. Đăng nhập bằng quản lý thì vào thẳng trang này.
+- **Thẻ số** có so sánh kỳ trước; **biểu đồ** vẽ tay (một trục, màu đã kiểm tra cho người mù màu, bảng nổi khi di chuột); bảng số liệu; **xuất Excel**; danh sách **Cần xử lý**.
+- **Quy ước tính:**
+  - Tiền theo **ngày thu**: vé theo `gio_thanh_toan`; hoàn tiền theo thời điểm xác định (kể cả đang chờ); hàng như trang gửi hàng.
+  - Chuyến theo **ngày khởi hành**.
+  - Lấp đầy = ghế khác nhau đã bán / tổng ghế của chuyến đã chạy.
+  - Đúng giờ = xuất phát trễ không quá 15 phút.
+  - Kỳ đang dở so với cùng số ngày của kỳ trước.
+- **Không làm được:** lợi nhuận (không có chi phí); hiệu suất theo tài xế (chuyến không lưu tổ lái) → thống kê theo xe.
+- **File:** `repositories/thong_ke_quan_ly_repository.py`, `services/thong_ke_quan_ly_service.py`, `GET /quan-ly/thong-ke/{tab}`, `quan-ly/thong-ke.html|js|css`, `thong-ke-bieu-do.js`, test `test_thong_ke_quan_ly.py`.
+- **Kiểm tra:** 26 kiểm tra service, 20 HTTP, 60 giao diện giả lập.
+
+### 4.3. Giao diện quản lý
+- **Nền trắng** cho các trang quản lý (`nv-nen-trang`, chỉ khi menu là của quản lý).
+- **Thẻ có viền + bóng** để nổi trên nền trắng (thẻ, khung giá vé, lịch chạy, khu vực, xe, loại xe, tuyến, ngày ở trang Chuyến).
+- **Sidebar gộp nhóm:** Thống kê, "Mạng lưới tuyến", "Đội xe", "Vận hành & giá vé", "Tài khoản & nhật ký"; nhớ nhóm đang mở.
 
 ---
 
-## 4. Dữ liệu mẫu trên DB dev (26/11 08:46 – 08:51, không có trong git)
+## 5. Việc còn mở (tổng hợp)
 
-**Vấn đề:** dữ liệu mẫu cũ không theo giờ của lịch chạy và không theo chu trình đi–về.
-
-**Đã làm:** chạy một script tạm (đã xóa sau khi chạy).
-- **Xóa:** dữ liệu mẫu cũ (38 chuyến, 360 vé, các đơn hàng và thông báo đi kèm).
-- **Sinh lại** cho mỗi cặp lịch chạy, từ 16 ngày trước tới 4 ngày sau: 80 chu trình (160 chuyến), 1.494 vé, 14 đơn hàng, 13 khoản hoàn, 3 biên chế.
-- **Có thêm các tình huống:** chuyến hủy giữa đường, chuyến gặp sự cố, chu trình đang hoãn, chu trình chưa gán xe, chu trình có xe chạy thay.
-- **Giữ nguyên:** 80 chuyến Vanh tự sinh. Mọi dòng mẫu có id bắt đầu bằng `de000000-`.
-
----
-
-## 5. Đã bàn nhưng chưa làm
-
-**Sự cố trước giờ chạy** (đề xuất 26/11 09:48):
+**Sự cố trước giờ chạy** (đề xuất 26/11 09:48, nhánh #68):
 
 | Ngoại lệ | Hiện tại | Đề xuất | Trạng thái |
 |---|---|---|---|
 | A. Chưa tìm được xe | Giữ "đang hoãn" | Hoãn quá 6 tiếng thì báo quản lý | Chưa làm |
-| B. Đã gán xe, tới giờ thì xe hỏng | **Bị kẹt:** quá giờ khởi hành thì không đổi xe được | Cho đổi xe khi chuyến chưa xuất phát, kể cả đã quá giờ. Cảnh báo "quá giờ 30 phút chưa xuất phát" | Chưa làm |
-| C. Bất khả kháng (bão lũ, sạt lở) | Chưa có cách hủy | Chỉ quản lý được hủy, bắt buộc ghi lý do, hoàn 100% | Chờ Vanh chốt "chỉ quản lý" |
-| D. Xe đã chạy nhưng không ghi nhận được | Chuyến treo ở "Chưa khởi hành" | Quản lý xác nhận đã chạy | Chờ chốt có làm hay không |
+| B. Đã gán xe, tới giờ thì xe hỏng | **Kẹt:** quá giờ khởi hành không đổi xe được | Cho đổi xe khi chưa xuất phát, kể cả quá giờ; cảnh báo "quá giờ 30 phút chưa xuất phát" | Chưa làm |
+| C. Bất khả kháng | Chưa có cách hủy | Chỉ quản lý hủy, ghi lý do, hoàn 100% | Chờ chốt |
+| D. Xe đã chạy nhưng không ghi nhận được | Treo ở "Chưa khởi hành" | Quản lý xác nhận đã chạy | Chờ chốt |
 
-**Sự cố khi đang chạy** (rà soát 26/11 08:35):
-- Chuyến đã báo sự cố **bị kẹt ở `gap_su_co`**, không có thao tác chạy tiếp.
-- Chưa có điều xe thay giữa đường.
-- Chưa có hủy chuyến vì sự cố khách quan kèm hoàn tiền.
-- Chưa có job tự hoàn tiền khi lỗi nhà xe kéo dài từ 3 tiếng, và chưa có cột lưu giờ báo sự cố.
-- Khách tự hủy vé đã trả tiền (UC-41) đang bị từ chối, dù thông báo gửi khách ghi là được hủy.
-- 4 câu hỏi chờ chốt: ai xác nhận chạy tiếp, chặn cứng hay chỉ cảnh báo mốc 3 tiếng, phạm vi xe thay, làm theo đợt hay làm liền.
+**Sự cố khi đang chạy:** chuyến kẹt ở `gap_su_co` (không có thao tác chạy tiếp); chưa có xe thay giữa đường; chưa có hủy chuyến vì sự cố khách quan kèm hoàn tiền; chưa có job tự hoàn tiền sau 3 tiếng (thiếu cột giờ báo sự cố); khách tự hủy vé đã trả (UC-41) đang bị từ chối. 4 câu hỏi chờ chốt.
+
+**Phân quyền (nhánh 1):** kế toán chưa có API nào (UC-22 xác nhận chuyển khoản hoàn tiền); quản lý nhân sự chưa xem được trang Thống kê dù `NGHIEP_VU.md` mục 8.9 cho phép.
 
 **Khác:**
-- Mở QR và trả online cho chuyến trễ (mục 3.5).
+- Mở QR và trả online cho chuyến trễ.
 - Trang tra cứu chuyến đã chạy cho điều độ viên.
+- Trang Thống kê: "mới phát sinh" → "kỳ trước: 0"; nút Xuất Excel và tên 2 nhóm sidebar bị xuống dòng ở màn hẹp.
+- Trang Chuyến của quản lý: nhãn biển số "51H1 - DỰ PHÒNG" bị vỡ dòng.
+- Xuất lại ảnh PNG của 4 sơ đồ trong `bao-cao/hinh/`.
+- Dọn các chuyến test cũ quá hạn trên DB dev (chỉ khi Vanh đồng ý).
 
----
-
-## 6. Kiểm tra
-
-- **Bản sao DB dev, code thật, ví dụ An/Bình/Chi:** 14/14 đạt.
-  - Vé giữ chỗ còn nguyên khi chuyến hoãn.
-  - Thu được tiền mặt sau giờ khởi hành.
-  - Rời điểm khác không đánh dấu nhầm.
-  - Chặn đi sớm. Bắt buộc tích xác nhận.
-  - Đánh dấu đúng người.
-  - Doanh thu quầy không tính vé chưa trả.
-  - Các câu truy vấn quầy vé chạy được.
-  - Quy tắc hoàn tác đúng.
-  - Vé giữ tạm quá hạn được dọn.
-- **Unit test:** 1.306 đạt, 19 lỗi. 19 lỗi này **có từ trước khi sửa**, cùng số lượng và cùng 4 file: `test_lich_su_ve`, `test_thong_bao_khach` (IPN), `test_ve_le`, `test_vnpay_truy_van`. 30 test của các phần vừa sửa đều đạt (chạy lại 27/11 17:36).
-- **Chưa kiểm tra:**
-  - Trang phụ xe chưa thử trên trình duyệt thật, mới kiểm tra cú pháp.
-  - API in vé chưa có test riêng.
-
-**Cách thử trên trình duyệt** (đăng nhập phụ xe, mở chuyến đã tới giờ chạy và còn khách chưa lên):
-1. Bấm Xuất phát, tích khách chưa lên, xác nhận. Khách đó phải hiện "Không đến".
-2. Khi xe đang chạy, bấm "Hoàn tác, khách đã lên xe" ở khách vừa tích (vé đã trả tiền).
-3. Tới một điểm đón dọc đường sớm hơn giờ dự kiến khi còn khách chưa lên. Nút đi phải bị khóa.
-
-**Trước khi merge:** cần báo người phụ trách **quầy vé** và **phụ xe**, vì code của hai phần này bị sửa (mục 3.4 và 3.6).
-
----
-
-## 7. Đồng bộ tài liệu và sơ đồ (29/11/2026)
-
-Ngày 27/11 mới sửa `NGHIEP_VU.md` (sơ đồ trạng thái vé, mục 8.2 điểm 6, mục 9, nhánh UC-14) và `ARCHITECTURE.md` (mục 5). Rà lại thì còn nhiều chỗ ghi theo cách cũ, nên sửa tiếp:
-
-| Tài liệu | Chỗ sửa |
-|---|---|
-| `NGHIEP_VU.md` | Vé trả tại quầy giữ tới khi **xe rời điểm đón** (không phải tới giờ khởi hành), ở mục 3.4, 5, 6, 8.1. Mốc X phút chỉ dùng cho **tự hủy**, không dùng tính no-show (mục 7). Mục 8.2 điểm 5: khách chưa lên phải tích từng người. Mục 8.4 điểm 3 và UC-11: thu tiền mặt không chặn theo giờ. Mục 8.6 và UC-44: tìm kiếm, bộ lọc trang Gán xe; bỏ ghi chú "cảnh báo 48 tiếng chưa cài đặt" (đã có). UC-15: cảnh báo khi còn khách chưa lên, rời điểm dọc đường không sớm hơn giờ đón, xác nhận tới điểm không đánh dấu ai |
-| `ARCHITECTURE.md` | Bảng công nghệ (tác vụ định kỳ không còn no-show), cây thư mục `jobs/`, giải thích vì sao có `jobs/` |
-| `DATABASE.md` | Danh sách thông báo (không đến do phụ xe, thêm hoàn tác), cột `khoa_thanh_toan_tai_quay` (tự gỡ khi hoàn tác), mốc tự hủy không dùng chung với no-show, danh sách job |
-| `CONTRIBUTING.md` | Chú thích `jobs/quet_ve_het_han.py` (không còn no-show) |
-| `UML_DIAGRAMS.md` và `bao-cao/puml/` | **AD_UC05:** vé trả tại quầy giữ tới khi xe rời điểm, phụ xe xác nhận không đến. **AD_UC12:** vẽ lại luồng rời điểm (chặn đi sớm, tích từng khách, ở lại, hoàn tác). **AD_UC15:** tích khách khi xuất phát, rời điểm theo quy tắc UC-12. **AD_UC44:** bước tìm/lọc, danh sách theo tuyến phụ trách |
-
-**Không sửa:**
-- Tài liệu do thành viên khác viết, các bản tóm tắt hoặc kế hoạch cũ chỉ mang tính lịch sử (`TOM_TAT_*`, `KE_HOACH_*`, `NHAP_*`, `BAO_CAO_*`).
-- `KIEN_THUC_DB_PHUC_TAP.md` vẫn đúng.
-- `ERD.dbml`: không đổi cấu trúc DB.
-- Sơ đồ use case: không thêm hay bớt use case nào.
-
-**Lưu ý:** thư mục `bao-cao/` không nằm trong git. Ảnh PNG trong `bao-cao/hinh/` của 4 sơ đồ trên **chưa được vẽ lại**, cần xuất lại từ file `.puml`.
+**19 unit test lỗi có sẵn từ trước** (không do các nhánh trên): `test_lich_su_ve` (2), `test_thong_bao_khach` phần IPN (6), `test_ve_le` (7), `test_vnpay_truy_van` (4).
