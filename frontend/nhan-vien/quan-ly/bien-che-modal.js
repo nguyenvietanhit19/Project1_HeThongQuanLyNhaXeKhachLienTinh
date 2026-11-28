@@ -120,13 +120,17 @@ const BienCheModal = (() => {
     document.body.appendChild(overlayCt);
     overlayCt.addEventListener("click", (e) => { if (e.target === overlayCt) dongChiTiet(); });
     overlayCt.querySelector("#bcm-ct-x").addEventListener("click", dongChiTiet);
+    // Mở riêng (xemHoSo, không có hộp biên chế bên dưới): Esc đóng luôn hộp chi tiết
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !overlayCt.hidden && (!overlay || overlay.hidden)) dongChiTiet();
+    });
     return overlayCt;
   }
 
   function dongChiTiet() {
     if (overlayCt) overlayCt.hidden = true;
     chonId = null;
-    if (!overlay.hidden) veLai(); // bỏ nổi bật dòng đang xem
+    if (overlay && !overlay.hidden) veLai(); // bỏ nổi bật dòng đang xem
   }
 
   function veChiTiet() {
@@ -264,6 +268,7 @@ const BienCheModal = (() => {
     const dong = dsBienChe.find((d) => d.nhan_su_van_hanh_id === chonId);
     const uv = dsUngVien.find((n) => n.id === chonId);
     const hanhDong = (() => {
+      if (!xe) return ""; // mở từ trang Nhân sự vận hành: chỉ xem
       if (dong) {
         return dong.loai === "co_dinh"
           ? `<span class="bcm-ct__ghi">Đang thuộc biên chế của xe này.</span><button type="button" class="nv-btn-secondary bcm-nut-go" data-go="${esc(dong.id)}">Gỡ khỏi biên chế</button>`
@@ -277,7 +282,7 @@ const BienCheModal = (() => {
     })();
 
     const bienCheHienTai = ct.bien_che.length
-      ? ct.bien_che.map((b) => `${esc(b.bien_so)} (${b.loai === "co_dinh" ? "cố định" : "tạm thời"}${b.trang_thai === "tam_nghi" ? ", tạm nghỉ" : ""})`).join(", ")
+      ? ct.bien_che.map((b) => `${esc(b.bien_so)} · ${b.ma_tuyen ? `tuyến ${esc(b.ma_tuyen)} ${esc(b.ten_tuyen)}` : "xe dự phòng"} (${b.loai === "co_dinh" ? "cố định" : "tạm thời"}${b.trang_thai === "tam_nghi" ? ", tạm nghỉ" : ""})`).join("<br>")
       : "Chưa thuộc xe nào";
     const tuoiNguoi = tuoi(ct.ngay_sinh);
 
@@ -357,7 +362,7 @@ const BienCheModal = (() => {
   async function chonNguoi(id) {
     chonId = id;
     thongBao = null;
-    veLai();
+    if (overlay && !overlay.hidden) veLai();
     dungOverlayCt().hidden = false;
     veChiTiet();
     if (chiTietCache.has(id) && chiTietCache.get(id) !== "dang_tai") return;
@@ -443,5 +448,14 @@ const BienCheModal = (() => {
     veLai();
   }
 
-  return { mo };
+  // Xem hồ sơ 1 nhân sự từ trang khác, không gắn với xe nào: chỉ xem, không có nút thêm/gỡ biên chế
+  function xemHoSo(id) {
+    xe = null;
+    dsBienChe = [];
+    dsUngVien = [];
+    chiTietCache.delete(id); // luôn tải mới
+    return chonNguoi(id);
+  }
+
+  return { mo, xemHoSo };
 })();

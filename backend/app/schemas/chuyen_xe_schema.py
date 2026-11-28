@@ -2,6 +2,8 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
+from app.schemas.xe_schema import BienCheHienTai
+
 
 class HanhTrinhDiemResponse(BaseModel):
     """1 điểm trong toàn bộ lộ trình của chuyến — mục 8.2 điểm 5."""
@@ -206,3 +208,22 @@ class ChiTietDonHangResponse(BaseModel):
     thoi_gian_den_diem_nhan: datetime | None = None
     lich_su_trang_thai: list[LichSuTrangThaiDonResponse]
     bao_cao_su_co: list[BaoCaoSuCoHangResponse]
+
+
+class DongNghiepResponse(BaseModel):
+    """Người khác đang hoạt động trong biên chế cùng xe (tài xế / phụ xe) — để phụ xe biết đi cùng ai."""
+
+    ho_ten: str
+    chuc_danh: str  # tai_xe | phu_xe
+    so_dien_thoai: str
+    loai: str  # co_dinh | tam_thoi
+
+
+class BienCheCuaToiItem(BienCheHienTai):
+    dong_nghiep: list[DongNghiepResponse] = []
+
+
+class BienCheCuaToiResponse(BaseModel):
+    """Xe (kèm tuyến) mà phụ xe đang/đã thuộc biên chế; rỗng = chưa được xếp vào xe nào."""
+
+    bien_che: list[BienCheCuaToiItem]

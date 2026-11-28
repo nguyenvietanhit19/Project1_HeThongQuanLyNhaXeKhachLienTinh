@@ -102,6 +102,19 @@ class BienCheItem(BaseModel):
     trang_thai_nhan_su: str | None = None  # dang_lam | da_nghi_viec — người đã nghỉ việc không được tính vào nhân sự của xe
 
 
+class BienCheHienTai(BaseModel):
+    """1 dòng biên chế của 1 nhân sự, kèm xe và tuyến cố định của xe (tuyen_id None = xe dự phòng)."""
+
+    xe_id: UUID
+    bien_so: str
+    ten_loai_xe: str | None = None
+    tuyen_id: UUID | None = None
+    ma_tuyen: str | None = None
+    ten_tuyen: str | None = None
+    loai: str  # co_dinh | tam_thoi
+    trang_thai: str  # dang_hoat_dong | tam_nghi
+
+
 class NhanSuKhaDung(BaseModel):
     id: UUID
     ma: str | None = None  # mã nhân viên: tài xế TX…, phụ xe PX… (của tài khoản)
@@ -114,6 +127,7 @@ class NhanSuKhaDung(BaseModel):
     xe_id_co_dinh: UUID | None = None
     bien_so_xe_co_dinh: str | None = None
     giay_to_tinh_trang: Literal["het_han", "sap_het_han"] | None = None  # giấy tờ có vấn đề (hết hạn / sắp hết hạn), None = ổn hoặc chưa có
+    bien_che: list[BienCheHienTai] = []  # mọi xe đang/đã thuộc (cố định + tạm thời), kèm tuyến — để tra cứu "ai thuộc xe nào, tuyến nào"
 
 
 class GiayToChiTiet(BaseModel):
@@ -124,13 +138,6 @@ class GiayToChiTiet(BaseModel):
     ngay_het_han: date
     tinh_trang: Literal["con_han", "sap_het_han", "het_han"]
     anh_url: str | None = Field(default=None, description="URL ảnh giấy tờ có chữ ký (Cloudinary), None nếu chưa có ảnh hoặc không sinh được URL")
-
-
-class BienCheHienTai(BaseModel):
-    xe_id: UUID
-    bien_so: str
-    loai: str
-    trang_thai: str
 
 
 class NhanSuChiTietBienChe(BaseModel):

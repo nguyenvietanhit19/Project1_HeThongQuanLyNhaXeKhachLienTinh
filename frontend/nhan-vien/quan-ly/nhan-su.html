@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="icon" type="image/png" href="/shared/assets/favicon.png" />
+<title>Nhân sự vận hành — Quản lý</title>
+<link rel="stylesheet" href="/shared/design-tokens.css" />
+<link rel="stylesheet" href="/nhan-vien/quan-ly/style.css" />
+<link rel="stylesheet" href="/nhan-vien/quan-ly/thong-bao.css" />
+<link rel="stylesheet" href="/nhan-vien/quan-ly/bien-che-modal.css" />
+<style>
+  .ns-bang-cuon { overflow-x: auto; }
+  .ns-bang-cuon .nv-table { min-width: 860px; }
+  .ns-bang-cuon tbody tr { cursor: pointer; }
+  .ns-ten { font-weight: 700; color: var(--color-text-primary, #1d1b26); }
+  .ns-phu { display: block; margin-top: 2px; font-size: 12.5px; color: var(--color-text-secondary, #6b6880); }
+  .ns-xe + .ns-xe { margin-top: 6px; }
+  .ns-xe__bien { font-weight: 700; white-space: nowrap; }
+  .ns-trong { color: var(--color-text-secondary, #6b6880); font-style: italic; }
+  .ns-do { color: #b42318; font-weight: 600; }
+</style>
+</head>
+<body class="nhan-vien-shell">
+  <div class="nv-layout">
+    <aside class="nv-sidebar" id="nv-sidebar"></aside>
+
+    <div class="nv-main">
+      <header class="nv-topbar">
+        <h1>Nhân sự vận hành</h1>
+      </header>
+
+      <main class="nv-content">
+        <div class="nv-page-intro">
+          <div class="nv-page-intro__icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17.5" cy="9" r="2.4"/><path d="M16 14.2c2.9.1 5 2.4 5 5.3"/>
+            </svg>
+          </div>
+          <div class="nv-page-intro__body">
+            <p class="nv-page-intro__title">Tài xế & phụ xe đang làm</p>
+            <p class="nv-page-intro__desc">Tra cứu ai thuộc biên chế xe nào, xe chạy tuyến nào. Bấm vào một người để xem toàn bộ hồ sơ. Thêm hoặc gỡ người khỏi xe ở mục Xe → Biên chế.</p>
+          </div>
+          <div class="nv-page-intro__stat">
+            <span class="nv-page-intro__stat-num" id="stat-so-luong">—</span>
+            <span class="nv-page-intro__stat-label">người</span>
+          </div>
+        </div>
+
+        <div class="kv-thanh-cong">
+          <div class="kv-tim">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input type="search" id="ns-tim" placeholder="Tìm theo tên, mã, số điện thoại, biển số hoặc tuyến..." autocomplete="off" />
+          </div>
+          <select class="input-field tb-select" id="ns-loc-chuc-danh" aria-label="Lọc theo chức danh">
+            <option value="">Tất cả chức danh</option>
+            <option value="tai_xe">Tài xế</option>
+            <option value="phu_xe">Phụ xe</option>
+          </select>
+          <select class="input-field tb-select" id="ns-loc-tuyen" aria-label="Lọc theo tuyến"></select>
+          <div class="dd-chips" id="ns-chips"></div>
+        </div>
+        <div id="bang-nhan-su">Đang tải...</div>
+      </main>
+    </div>
+  </div>
+
+  <script src="/nhan-vien/quan-ly/api-client.js"></script>
+  <script src="/nhan-vien/quan-ly/auth-check.js"></script>
+  <script src="/nhan-vien/quan-ly/nav.js"></script>
+  <script src="/nhan-vien/quan-ly/tai-khoan.js"></script>
+  <script src="/nhan-vien/quan-ly/thong-bao.js"></script>
+  <script src="/nhan-vien/quan-ly/bien-che-modal.js"></script>
+  <script>
+    const nguoiDung = yeuCauVaiTro("quan_ly");
+    if (nguoiDung) {
+      renderSidebar(document.getElementById("nv-sidebar"), "/nhan-vien/quan-ly/nhan-su.html");
+    }
+
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const boDau = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
+    const chiChuSo = (s) => boDau(s).replace(/[^a-z0-9]/g, "");
+    const NHAN_CHUC_DANH = { tai_xe: "Tài xế", phu_xe: "Phụ xe" };
+
+    const CAC_CHIP = [
+      ["tat_ca", "Tất cả"],
+      ["co_xe", "Đã có xe"],
+      ["chua_co_xe", "Chưa có xe"],
+      ["giay_to", "Giấy tờ cần gia hạn"],
+    ];
+
+    let dsNhanSu = [];
+    let chip = TrangThaiTrang.doc().chip || "tat_ca";
+    const bang = document.getElementById("bang-nhan-su");
+
+    // Xe đang làm việc thật sự = dòng biên chế đang hoạt động (dòng tạm nghỉ chỉ để ghi chú)
+    const xeDangLam = (n) => n.bien_che.filter((b) => b.trang_thai === "dang_hoat_dong");
+
+    function khopChip(n, c) {
+      if (c === "co_xe") return xeDangLam(n).length > 0;
+      if (c === "chua_co_xe") return xeDangLam(n).length === 0;
+      if (c === "giay_to") return !!n.giay_to_tinh_trang;
+      return true;
+    }
+
+    function khopTuyen(n, tuyen) {
+      if (!tuyen) return true;
+      if (tuyen === "__chua_co_xe") return xeDangLam(n).length === 0;
+      if (tuyen === "__du_phong") return xeDangLam(n).some((b) => !b.tuyen_id);
+      return xeDangLam(n).some((b) => b.tuyen_id === tuyen);
+    }
+
+    // Gõ không dấu, biển số không cần gạch/khoảng trắng; nhiều từ thì phải khớp tất cả
+    function khopTuKhoa(n, tuKhoa) {
+      const tu = boDau(tuKhoa).split(/\s+/).filter(Boolean);
+      if (!tu.length) return true;
+      const chu = boDau([n.ho_ten, n.ma, n.so_dien_thoai, NHAN_CHUC_DANH[n.chuc_danh],
+        ...n.bien_che.flatMap((b) => [b.bien_so, b.ma_tuyen, b.ten_tuyen, b.ten_loai_xe, b.tuyen_id ? "" : "du phong"])].join(" "));
+      const so = chiChuSo(chu);
+      return tu.every((t) => chu.includes(t) || (chiChuSo(t).length >= 3 && so.includes(chiChuSo(t))));
+    }
+
+    function htmlXe(n) {
+      if (!n.bien_che.length) return '<span class="ns-trong">Chưa thuộc xe nào</span>';
+      return n.bien_che.map((b) => `
+        <div class="ns-xe">
+          <span class="ns-xe__bien">${esc(b.bien_so)}</span>
+          ${b.loai === "tam_thoi" ? '<span class="pill pill--nho pill--gia-thoi-han">Tạm thời</span>' : ""}
+          ${b.trang_thai === "tam_nghi" ? '<span class="pill pill--nho pill--xam">Tạm nghỉ</span>' : ""}
+          <span class="ns-phu">${esc(b.ten_loai_xe || "")}</span>
+        </div>`).join("");
+    }
+
+    function htmlTuyen(n) {
+      if (!n.bien_che.length) return '<span class="ns-trong">—</span>';
+      return n.bien_che.map((b) => `<div class="ns-xe">${
+        b.tuyen_id ? `<span class="pill pill--nho pill--nhom-tuyen">${esc(b.ma_tuyen)} · ${esc(b.ten_tuyen)}</span>` : '<span class="pill pill--nho pill--xam">Xe dự phòng</span>'
+      }</div>`).join("");
+    }
+
+    function renderChips(dsTruocChip) {
+      const o = document.getElementById("ns-chips");
+      o.innerHTML = CAC_CHIP.map(([gt, nhan]) => {
+        const so = dsTruocChip.filter((n) => khopChip(n, gt)).length;
+        return `<button type="button" class="dd-chip${chip === gt ? " is-active" : ""}${gt === "giay_to" && so ? " dd-chip--canh-bao" : ""}" data-chip="${gt}">${nhan} <span>${so}</span></button>`;
+      }).join("");
+      o.querySelectorAll("[data-chip]").forEach((b) => b.addEventListener("click", () => { chip = b.dataset.chip; renderDanhSach(); }));
+    }
+
+    function renderDanhSach() {
+      const tuKhoa = document.getElementById("ns-tim").value;
+      const chucDanh = document.getElementById("ns-loc-chuc-danh").value;
+      const tuyen = document.getElementById("ns-loc-tuyen").value;
+      TrangThaiTrang.luu({ tim: tuKhoa, chucDanh, tuyen, chip });
+
+      // Số trên chip tính theo từ khóa + 2 ô chọn, để biết trước bấm vào sẽ thấy bao nhiêu người
+      const truocChip = dsNhanSu.filter((n) => (!chucDanh || n.chuc_danh === chucDanh) && khopTuyen(n, tuyen) && khopTuKhoa(n, tuKhoa));
+      renderChips(truocChip);
+      const loc = truocChip.filter((n) => khopChip(n, chip));
+
+      if (!dsNhanSu.length) {
+        bang.innerHTML = '<div class="kv-trong">Chưa có tài xế hay phụ xe nào đang làm.</div>';
+        return;
+      }
+      if (!loc.length) {
+        bang.innerHTML = '<div class="kv-trong">Không có ai khớp bộ lọc hiện tại.</div>';
+        return;
+      }
+
+      bang.innerHTML = `
+        <div class="nv-table-wrap ns-bang-cuon">
+          <table class="nv-table">
+            <thead><tr><th>Nhân sự</th><th>Chức danh</th><th>Số điện thoại</th><th>Xe</th><th>Tuyến</th><th>Giấy tờ</th></tr></thead>
+            <tbody>${loc.map((n) => `
+              <tr data-id="${esc(n.id)}" tabindex="0" title="Xem hồ sơ ${esc(n.ho_ten)}">
+                <td><span class="ns-ten">${esc(n.ho_ten)}</span>${n.ma ? `<span class="ns-phu">${esc(n.ma)}</span>` : ""}</td>
+                <td>${NHAN_CHUC_DANH[n.chuc_danh] || esc(n.chuc_danh)}${n.chuc_danh === "phu_xe" && !n.co_tai_khoan ? '<span class="ns-phu ns-do">Chưa có tài khoản</span>' : ""}</td>
+                <td>${esc(n.so_dien_thoai)}</td>
+                <td>${htmlXe(n)}</td>
+                <td>${htmlTuyen(n)}</td>
+                <td>${n.giay_to_tinh_trang === "het_han" ? '<span class="ns-do">Đã hết hạn</span>' : n.giay_to_tinh_trang === "sap_het_han" ? '<span class="pill pill--nho pill--gia-thoi-han">Sắp hết hạn</span>' : '<span class="ns-trong">Ổn</span>'}</td>
+              </tr>`).join("")}
+            </tbody>
+          </table>
+        </div>`;
+      bang.querySelectorAll("tr[data-id]").forEach((tr) => {
+        const mo = () => BienCheModal.xemHoSo(tr.dataset.id);
+        tr.addEventListener("click", mo);
+        tr.addEventListener("keydown", (e) => { if (e.key === "Enter") mo(); });
+      });
+    }
+
+    document.getElementById("ns-tim").value = TrangThaiTrang.doc().tim || "";
+    document.getElementById("ns-tim").addEventListener("input", renderDanhSach);
+    document.getElementById("ns-tim").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.target.value = ""; renderDanhSach(); } });
+    ["ns-loc-chuc-danh", "ns-loc-tuyen"].forEach((id) => document.getElementById(id).addEventListener("change", renderDanhSach));
+
+    (async () => {
+      try {
+        const [nhanSu, tuyen] = await Promise.all([apiGet("/quan-ly/nhan-su-dang-lam"), apiGet("/quan-ly/tuyen")]);
+        dsNhanSu = nhanSu;
+        document.getElementById("stat-so-luong").textContent = dsNhanSu.length;
+        document.getElementById("ns-loc-tuyen").innerHTML =
+          '<option value="">Tất cả tuyến</option><option value="__du_phong">Xe dự phòng</option><option value="__chua_co_xe">Chưa có xe</option>' +
+          tuyen.map((t) => `<option value="${esc(t.id)}">${esc(t.ma)} · ${esc(t.ten)}</option>`).join("");
+        const tt = TrangThaiTrang.doc();
+        TrangThaiTrang.chonLaiSelect(document.getElementById("ns-loc-chuc-danh"), tt.chucDanh);
+        TrangThaiTrang.chonLaiSelect(document.getElementById("ns-loc-tuyen"), tt.tuyen);
+        renderDanhSach();
+      } catch (err) {
+        bang.innerHTML = `<div class="text-error">${esc(err.message)}</div>`;
+      }
+    })();
+  </script>
+</body>
+</html>

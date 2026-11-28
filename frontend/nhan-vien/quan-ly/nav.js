@@ -28,6 +28,7 @@ const MENU_QUAN_LY = [
     con: [
       { label: "Loại xe", href: "/nhan-vien/quan-ly/loai-xe.html", icon: '<rect x="3" y="7" width="18" height="9" rx="3"/><path d="M7 16v2M17 16v2"/><path d="M3 12h18"/>' },
       { label: "Xe", href: "/nhan-vien/quan-ly/xe.html", icon: '<rect x="3" y="5" width="18" height="11" rx="2.5"/><path d="M3 11h18M7 16v3M17 16v3"/><circle cx="7.5" cy="13.5" r="0.8"/><circle cx="16.5" cy="13.5" r="0.8"/>' },
+      { label: "Nhân sự vận hành", href: "/nhan-vien/quan-ly/nhan-su.html", icon: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17.5" cy="9" r="2.4"/><path d="M16 14.2c2.9.1 5 2.4 5 5.3"/>' },
     ],
   },
   {
