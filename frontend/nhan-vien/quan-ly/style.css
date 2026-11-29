@@ -5560,3 +5560,55 @@ body.nv-nen-trang .nv-btn-secondary:hover {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* ===== Điều độ viên: mã nhân viên + tuyến phụ trách trong sidebar (dieu-do/menu.js) ===== */
+.nv-phu-trach {
+  margin: 0 4px 10px; padding: 10px 12px; border-radius: 14px; flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.14); color: #fff; font-size: 13px;
+}
+.nv-phu-trach[hidden] { display: none; }
+.nv-phu-trach__ma { display: flex; justify-content: space-between; gap: 8px; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.16); }
+.nv-phu-trach__ma span, .nv-phu-trach__tieu-de { color: rgba(255, 255, 255, 0.7); }
+.nv-phu-trach__ma b { font-family: monospace; font-size: 14px; letter-spacing: 0.03em; }
+.nv-phu-trach__tieu-de { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 6px; }
+.nv-phu-trach ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 190px; overflow-y: auto; }
+.nv-phu-trach li { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: baseline; gap: 8px; line-height: 1.35; }
+.nv-phu-trach li b { font-family: monospace; font-size: 12px; padding: 1px 6px; border-radius: 6px; background: var(--color-primary); color: #3F2B6B; }
+.nv-phu-trach__trong { margin: 0; font-size: 12.5px; line-height: 1.4; color: #FFD9A0; }
+.nv-sidebar.is-thu-gon .nv-phu-trach { display: none; }
+
+.tk-muc--tuyen { padding-top: 10px; padding-bottom: 10px; }
+.tk-tuyen { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; max-height: 160px; overflow-y: auto; }
+.tk-tuyen li { display: flex; align-items: baseline; gap: 8px; font-size: 14px; font-weight: 600; }
+.tk-tuyen b { font-family: monospace; font-size: 12px; padding: 1px 7px; border-radius: 6px; background: #ECE7F7; color: var(--color-secondary-dark); }
+
+
+/* ===== Trang Chuyến: chuyến đã kết thúc nhìn là biết — cả thẻ đổi màu (xanh lá = hoàn thành, đỏ = đã hủy) và có huy hiệu đặc.
+   Chiều chạy vẫn đọc được ở huy hiệu "Xuôi / Ngược". Phải ghi đè trực tiếp vì --chieu đặt inline trên thẻ. ===== */
+.cyn-the--hoan_thanh,
+.cyn-the--da_huy { --ket: #15803D; --ket-nen: #E9F7EE; --ket-vien: #BBE5C8; }
+.cyn-the--da_huy { --ket: #B42318; --ket-nen: #FDECEC; --ket-vien: #F3C4C4; }
+.cyn-the--hoan_thanh,
+.cyn-the--da_huy {
+  border-color: var(--ket-vien);
+  border-left-color: var(--ket);
+  background: linear-gradient(90deg, var(--ket-nen), color-mix(in srgb, var(--ket-nen) 55%, white));
+}
+.cyn-the--hoan_thanh:hover,
+.cyn-the--da_huy:hover { border-color: var(--ket); }
+.cyn-the--hoan_thanh .cyn-the__gio,
+.cyn-the--da_huy .cyn-the__gio { background: #fff; border: 1px solid var(--ket-vien); }
+.cyn-the--hoan_thanh .cyn-the__gio b,
+.cyn-the--hoan_thanh .cyn-the__den i,
+.cyn-the--da_huy .cyn-the__gio b,
+.cyn-the--da_huy .cyn-the__den i { color: var(--ket); }
+.cyn-the--hoan_thanh .cyn-the__gio small,
+.cyn-the--da_huy .cyn-the__gio small {
+  display: inline-flex; align-items: center; gap: 4px; margin-top: 3px; padding: 3px 9px; border-radius: 999px;
+  background: var(--ket); color: #fff; font-size: 11px;
+}
+.cyn-the__gio small i { font-style: normal; font-weight: 900; }
+.cyn-the--da_huy .cyn-the__gio b,
+.cyn-the--da_huy .cyn-the__den,
+.cyn-the--da_huy .cyn-the__tuyen { text-decoration: line-through; text-decoration-thickness: 1.5px; }

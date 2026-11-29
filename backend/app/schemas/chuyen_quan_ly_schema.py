@@ -47,7 +47,7 @@ class GheTrenChuyen(BaseModel):
 class VeTrenGhe(BaseModel):
     ma_ve: str
     so_ghe: str
-    trang_thai: str  # giu_cho (còn hạn) | da_thanh_toan | da_len_xe | da_xuong_xe
+    trang_thai: str  # giu_cho (còn hạn) | da_thanh_toan | da_len_xe | da_xuong_xe | khong_den (đã thu tiền)
     gia: int  # giá đã chốt lúc giữ ghế
     ten_diem_don: str
     ten_diem_tra: str
@@ -72,7 +72,8 @@ class ChuyenQuanLyResponse(BaseModel):
     lich_chay_dinh_ky_id: UUID | None = None
     dang_hoan: bool = False  # quá giờ khởi hành mà chưa có xe (UC-44)
     chu_trinh_id: UUID | None = None  # chuyến đi + chuyến về cùng 1 chu kỳ
-    so_ve_dang_hoat_dong: int
+    so_ve_dang_hoat_dong: int  # giữ chỗ + đã trả — điều kiện chặn sửa / xóa chuyến
+    so_ve: int = 0  # vé có thật trên chuyến (cả đã đi, "không đến" đã thu tiền) — để hiển thị
     so_tang: int = 1  # chỉ có ở màn chi tiết
     so_do_ghe: list[GheTrenChuyen] = []  # chỉ có ở màn chi tiết 1 chuyến
     cac_ve_tren_ghe: list[VeTrenGhe] = []  # vé đang chiếm ghế (giữ còn hạn/đã thanh toán/đã lên-xuống xe) — chỉ ở màn chi tiết

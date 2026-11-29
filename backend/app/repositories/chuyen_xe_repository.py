@@ -366,12 +366,19 @@ def sinh_nhieu_chuyen_tu_lich(ke_hoach: list[dict]) -> list[dict]:
 # trạng thái/đã-gán-xe cho trang "Chuyến". Chỉ sửa giờ/xóa chuyến CHƯA gán xe;
 # gán xe, đổi xe, xử lý sự cố thuộc điều độ viên, không cài đặt ở đây.
 # ---------------------------------------------------------
+# Vé CÓ THẬT trên chuyến (để hiển thị số vé và sơ đồ ghế): giữ chỗ còn hạn, đã trả, đã lên / xuống xe, và "không đến" đã thu tiền.
+# Khác `so_ve_dang_hoat_dong` (chỉ giữ chỗ + đã trả) là điều kiện chặn sửa / xóa chuyến. Hằng cố định, không có dữ liệu người dùng.
+_DIEU_KIEN_VE_CO_THAT = """(v.trang_thai IN ('da_thanh_toan', 'da_len_xe', 'da_xuong_xe')
+     OR (v.trang_thai = 'khong_den' AND v.gio_thanh_toan IS NOT NULL)
+     OR (v.trang_thai = 'giu_cho' AND (v.han_giu_cho_den IS NULL OR v.han_giu_cho_den > now())))"""
+
 _SELECT_CHUYEN_QL = """
     SELECT c.id, c.ma, c.tuyen_id, t.ma AS ma_tuyen, t.ten AS ten_tuyen, c.chieu, c.gio_khoi_hanh,
            CASE WHEN tp.tong_phut > 0 THEN c.gio_khoi_hanh + tp.tong_phut * interval '1 minute' END AS gio_ket_thuc,
            c.loai_xe_id, lx.ma AS ma_loai_xe, lx.ten AS ten_loai_xe, c.he_so_gia, c.he_so_ghe, c.trang_thai,
            c.xe_id, x.bien_so AS bien_so_xe, c.lich_chay_dinh_ky_id, c.dang_hoan, c.chu_trinh_id,
-           (SELECT count(*) FROM ve v WHERE v.chuyen_id = c.id AND v.trang_thai IN ('giu_cho', 'da_thanh_toan')) AS so_ve_dang_hoat_dong
+           (SELECT count(*) FROM ve v WHERE v.chuyen_id = c.id AND v.trang_thai IN ('giu_cho', 'da_thanh_toan')) AS so_ve_dang_hoat_dong,
+           (SELECT count(*) FROM ve v WHERE v.chuyen_id = c.id AND """ + _DIEU_KIEN_VE_CO_THAT + """) AS so_ve
     FROM chuyen_xe c
     JOIN tuyen t ON t.id = c.tuyen_id
     JOIN loai_xe lx ON lx.id = c.loai_xe_id
@@ -445,7 +452,7 @@ def tim_chuyen_theo_id_ql(chuyen_id: str) -> dict | None:
 
 
 def danh_sach_ve_dang_chiem_ghe(chuyen_id: str) -> list[dict]:
-    """Vé đang chiếm ghế của 1 chuyến: giữ chỗ còn hạn, đã thanh toán, đã lên/xuống xe — để vẽ trạng thái ghế ở chi tiết chuyến."""
+    """Vé đang chiếm ghế của 1 chuyến (_DIEU_KIEN_VE_CO_THAT) — để vẽ trạng thái ghế ở chi tiết chuyến."""
     conn = get_connection()
     try:
         with conn.cursor() as cur:
@@ -455,9 +462,7 @@ def danh_sach_ve_dang_chiem_ghe(chuyen_id: str) -> list[dict]:
                 FROM ve v
                 JOIN diem_don_tra dd ON dd.id = v.diem_don_id
                 JOIN diem_don_tra dt ON dt.id = v.diem_tra_id
-                WHERE v.chuyen_id = %s
-                  AND (v.trang_thai IN ('da_thanh_toan', 'da_len_xe', 'da_xuong_xe')
-                       OR (v.trang_thai = 'giu_cho' AND (v.han_giu_cho_den IS NULL OR v.han_giu_cho_den > now())))
+                WHERE v.chuyen_id = %s AND """ + _DIEU_KIEN_VE_CO_THAT + """
                 ORDER BY v.so_ghe, v.ma_ve
                 """,
                 (chuyen_id,),
