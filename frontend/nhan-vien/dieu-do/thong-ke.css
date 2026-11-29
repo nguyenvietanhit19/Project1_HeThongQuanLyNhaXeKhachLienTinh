@@ -318,3 +318,7 @@
     grid-column: 1 / -1;
   }
 }
+
+/* Khối sự cố là liên kết sang tab Điều hành */
+a.tk-su-co { display: block; text-decoration: none; color: inherit; }
+a.tk-su-co:hover { filter: brightness(0.97); }

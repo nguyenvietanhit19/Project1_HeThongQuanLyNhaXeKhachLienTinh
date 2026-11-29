@@ -1,14 +1,19 @@
 """Điều độ viên gán xe theo chu trình (UC-44) — DIEU_DO_VIEN_THIET_KE_MOI.md. Route chỉ mỏng: nhận request, gọi service,
-trả response (ARCHITECTURE.md mục 2). Điều độ viên bị giới hạn ở các tuyến được phân công; quản lý thay được mọi tuyến."""
+trả response (ARCHITECTURE.md mục 2). Chỉ điều độ viên, giới hạn ở các tuyến được phân công."""
 
-from typing import Annotated
+from datetime import date
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
 
 from app.middleware.auth_middleware import NguoiDungHienTai, yeu_cau_vai_tro
 from app.schemas.dieu_do_schema import (
+    BangDieuHanhResponse,
+    BaoHoanRequest,
     ChuTrinhResponse,
+    HanhTrinhChuyenResponse,
+    TraCuuChuyenResponse,
     GanXeRequest,
     LoaiXeChiTietResponse,
     LoTrinhChuTrinhResponse,
@@ -75,3 +80,50 @@ def tra_xe_goc(chu_trinh_id: UUID, nguoi_dung: NguoiGan):
 @router.put("/chu-trinh/{chu_trinh_id}/xe", response_model=ChuTrinhResponse)
 def gan_xe(chu_trinh_id: UUID, du_lieu: GanXeRequest, nguoi_dung: NguoiGan):
     return dieu_do_service.gan_xe(nguoi_dung, str(chu_trinh_id), str(du_lieu.xe_id))
+
+
+# ---------------------------------------------------------
+# Tab "Điều hành", "Tra cứu chuyến"; gỡ xe; báo / bỏ hoãn (chốt 29/11/2026)
+# ---------------------------------------------------------
+@router.get("/dieu-hanh", response_model=BangDieuHanhResponse)
+def bang_dieu_hanh(nguoi_dung: NguoiGan):
+    return dieu_do_service.bang_dieu_hanh(nguoi_dung)
+
+
+@router.get("/tra-cuu", response_model=TraCuuChuyenResponse)
+def tra_cuu_chuyen(
+    nguoi_dung: NguoiGan,
+    tu_ngay: date,
+    den_ngay: date,
+    tuyen_id: UUID | None = None,
+    trang_thai: Literal["chua_khoi_hanh", "dang_chay", "gap_su_co", "hoan_thanh", "da_huy", "dang_hoan"] | None = None,
+    tu_khoa: str | None = None,
+):
+    return dieu_do_service.tra_cuu(nguoi_dung, tu_ngay, den_ngay, str(tuyen_id) if tuyen_id else None, trang_thai, tu_khoa)
+
+
+@router.get("/chuyen/{chuyen_id}/hanh-trinh", response_model=HanhTrinhChuyenResponse)
+def hanh_trinh_chuyen(chuyen_id: UUID, nguoi_dung: NguoiGan):
+    return dieu_do_service.hanh_trinh_chuyen(nguoi_dung, str(chuyen_id))
+
+
+@router.get("/chu-trinh/{chu_trinh_id}", response_model=ChuTrinhResponse)
+def chu_trinh_theo_id(chu_trinh_id: UUID, nguoi_dung: NguoiGan):
+    return dieu_do_service.chu_trinh_theo_id(nguoi_dung, str(chu_trinh_id))
+
+
+@router.delete("/chu-trinh/{chu_trinh_id}/xe", response_model=ChuTrinhResponse)
+def go_xe(chu_trinh_id: UUID, nguoi_dung: NguoiGan):
+    return dieu_do_service.go_xe(nguoi_dung, str(chu_trinh_id))
+
+
+@router.post("/chuyen/{chuyen_id}/bao-hoan")
+def bao_hoan(chuyen_id: UUID, nguoi_dung: NguoiGan, du_lieu: BaoHoanRequest | None = None):
+    c = dieu_do_service.bao_hoan(nguoi_dung, str(chuyen_id), du_lieu.ly_do if du_lieu else None)
+    return {"thong_bao": f"Đã báo hoãn chuyến {c['ma']}, khách có vé đã được báo"}
+
+
+@router.delete("/chuyen/{chuyen_id}/bao-hoan")
+def bo_hoan(chuyen_id: UUID, nguoi_dung: NguoiGan):
+    c = dieu_do_service.bo_hoan(nguoi_dung, str(chuyen_id))
+    return {"thong_bao": f"Đã bỏ hoãn chuyến {c['ma']}, phụ xe cho xe xuất phát được"}

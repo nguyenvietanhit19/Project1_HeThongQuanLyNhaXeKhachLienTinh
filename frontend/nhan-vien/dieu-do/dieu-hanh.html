@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="icon" type="image/png" href="/shared/assets/favicon.png" />
+<title>Điều hành — Điều độ</title>
+<link rel="stylesheet" href="/shared/design-tokens.css" />
+<link rel="stylesheet" href="/nhan-vien/quan-ly/style.css" />
+<link rel="stylesheet" href="/nhan-vien/dieu-do/gan-xe.css" />
+<link rel="stylesheet" href="/nhan-vien/quan-ly/thong-bao.css" />
+<link rel="stylesheet" href="/nhan-vien/dieu-do/gan-xe-modal.css" />
+<link rel="stylesheet" href="/nhan-vien/dieu-do/dieu-hanh.css" />
+</head>
+<body class="nhan-vien-shell">
+  <div class="nv-layout">
+    <aside class="nv-sidebar" id="nv-sidebar"></aside>
+
+    <div class="nv-main">
+      <header class="nv-topbar">
+        <h1>Điều hành</h1>
+      </header>
+
+      <main class="nv-content">
+        <div class="gx-thong-bao" id="dh-thong-bao" hidden></div>
+
+        <div class="kv-thanh-cong gx-loc">
+          <label class="kv-tim gx-tim">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input type="search" id="dh-tim" placeholder="Tìm mã chuyến, biển số, tuyến, điểm..." aria-label="Tìm chuyến" autocomplete="off" />
+          </label>
+          <select class="input-field tb-select" id="dh-tuyen" aria-label="Lọc theo tuyến" hidden></select>
+          <span class="dd-cap-nhat"><span id="dh-cap-nhat"></span><button type="button" class="nv-btn-secondary" id="dh-tai-lai">↻ Làm mới</button></span>
+        </div>
+
+        <div class="dd-bang" id="dh-bang">
+          <section class="dd-cot dd-cot--can_xu_ly"><header class="dd-cot__dau"><h2><i></i>Cần xử lý ngay</h2><span class="dd-cot__so" id="dh-so-can_xu_ly"></span></header><div class="dd-cot__ds" id="dh-cot-can_xu_ly"><div class="dd-trong">Đang tải...</div></div></section>
+          <section class="dd-cot dd-cot--cho_xuat_phat"><header class="dd-cot__dau"><h2><i></i>Chờ xuất phát (3 giờ tới)</h2><span class="dd-cot__so" id="dh-so-cho_xuat_phat"></span></header><div class="dd-cot__ds" id="dh-cot-cho_xuat_phat"></div></section>
+          <section class="dd-cot dd-cot--dang_chay"><header class="dd-cot__dau"><h2><i></i>Đang chạy</h2><span class="dd-cot__so" id="dh-so-dang_chay"></span></header><div class="dd-cot__ds" id="dh-cot-dang_chay"></div></section>
+          <section class="dd-cot dd-cot--da_xong"><header class="dd-cot__dau"><h2><i></i>Đã xong hôm nay</h2><span class="dd-cot__so" id="dh-so-da_xong"></span></header><div class="dd-cot__ds" id="dh-cot-da_xong"></div></section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="/nhan-vien/quan-ly/api-client.js"></script>
+  <script src="/nhan-vien/quan-ly/auth-check.js"></script>
+  <script src="/nhan-vien/quan-ly/nav.js"></script>
+  <script src="/nhan-vien/quan-ly/tai-khoan.js"></script>
+  <script src="/nhan-vien/quan-ly/thong-bao.js"></script>
+  <script src="/nhan-vien/dieu-do/menu.js"></script>
+  <script src="/nhan-vien/dieu-do/gan-xe-modal.js"></script>
+  <script src="/nhan-vien/dieu-do/dd-chuyen.js"></script>
+  <script src="/nhan-vien/dieu-do/dieu-hanh.js"></script>
+</body>
+</html>

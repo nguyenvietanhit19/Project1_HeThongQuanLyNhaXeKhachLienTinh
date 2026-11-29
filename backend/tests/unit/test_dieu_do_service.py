@@ -342,10 +342,11 @@ def test_gan_xe_khong_ton_tai_hoac_chu_trinh_khong_ton_tai(monkeypatch):
         dd.gan_xe(quan_ly(), "ct-x", "xe-1")
 
 
-def test_gan_xe_chuyen_da_qua_gio_bi_chan(monkeypatch):
-    _gia_lap_gan(monkeypatch, xe_dang_gan=xe(), bay_gio=datetime.datetime(2030, 1, 10, 2, 0, tzinfo=datetime.timezone.utc))  # 09:00 VN, sau 08:00
-    with pytest.raises(GiaTriLoi, match="đã quá giờ khởi hành"):
-        dd.gan_xe(quan_ly(), "ct-1", "xe-1")
+def test_gan_xe_chuyen_qua_gio_nhung_chua_xuat_phat_van_gan_duoc(monkeypatch):
+    # Chốt 29/11/2026: xe hỏng đúng lúc sắp chạy là chuyện thường — quá giờ mà chưa xuất phát vẫn gán / đổi xe được
+    da_goi = _gia_lap_gan(monkeypatch, xe_dang_gan=xe(), bay_gio=datetime.datetime(2030, 1, 10, 2, 0, tzinfo=datetime.timezone.utc))  # 09:00 VN, sau 08:00
+    dd.gan_xe(ddv(), "ct-1", "xe-1")
+    assert da_goi["gan"] == ("ct-1", "xe-1")
 
 
 def test_gan_xe_chuyen_dang_co_xe_chay_thay_khong_doi_xe_goc(monkeypatch):
@@ -541,10 +542,10 @@ def test_thay_xe_ngoai_pham_vi_bi_chan(monkeypatch, phan_cong):
     assert "thay" not in da_goi
 
 
-def test_thay_xe_chuyen_da_qua_gio_bi_chan(monkeypatch):
-    _gia_lap_thay(monkeypatch, xe_thay=xe(id="xe-1"), bay_gio=datetime.datetime(2030, 1, 10, 2, 0, tzinfo=datetime.timezone.utc))
-    with pytest.raises(GiaTriLoi, match="đã quá giờ khởi hành"):
-        dd.thay_xe(quan_ly(), "ct-1", "xe-1")
+def test_thay_xe_chuyen_qua_gio_nhung_chua_xuat_phat_van_thay_duoc(monkeypatch):
+    da_goi = _gia_lap_thay(monkeypatch, xe_thay=xe(id="xe-1"), bay_gio=datetime.datetime(2030, 1, 10, 2, 0, tzinfo=datetime.timezone.utc))
+    dd.thay_xe(ddv(), "ct-1", "xe-1")
+    assert da_goi["thay"] == ("ct-1", "xe-1")
 
 
 def test_thay_xe_chi_xet_chuyen_con_chua_khoi_hanh(monkeypatch):

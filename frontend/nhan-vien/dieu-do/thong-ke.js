@@ -65,11 +65,11 @@ function htmlTheSoLieu(d) {
       ${htmlTheSo("Chu trình", t.so_chu_trinh, `${t.so_chuyen} chuyến trong ${d.so_ngay} ngày tới`)}
       ${htmlTheSo("Đã gán xe", t.da_gan, t.so_chu_trinh ? `${phanTram}% số chu trình` : "—", "tk-the--da_gan")}
       ${htmlTheSo("Chưa gán xe", t.chua_gan, t.chua_gan ? "cần gán xe" : "đã xong", t.chua_gan ? "tk-the--chua_gan" : "")}
-      ${htmlTheSo("Đang hoãn", t.dang_hoan, t.dang_hoan ? "quá giờ mà chưa có xe" : "không có", t.dang_hoan ? "tk-the--dang_hoan" : "")}
+      ${htmlTheSo("Đang hoãn", t.dang_hoan, t.dang_hoan ? "quá giờ mà chưa có xe" : "không có", t.dang_hoan ? "tk-the--dang_hoan" : "", "/nhan-vien/dieu-do/dieu-hanh.html")}
       ${htmlTheSo("Xe chạy thay", t.dang_chay_thay, t.dang_chay_thay ? "chu trình đang đổi xe" : "không có")}
       ${htmlTheSo("Việc cần chú ý", t.viec_can_chu_y, t.viec_khan ? `${t.viec_khan} chu trình khẩn` : "không có việc khẩn", t.viec_khan ? "tk-the--dang_hoan" : "")}
     </div>
-    ${t.su_co_dang_xay_ra ? `<div class="tk-su-co"><strong>${t.su_co_dang_xay_ra} chuyến đang gặp sự cố</strong> dọc đường — xem ở mục Cần chú ý của trang Gán xe.</div>` : ""}`;
+    ${t.su_co_dang_xay_ra ? `<a class="tk-su-co" href="/nhan-vien/dieu-do/dieu-hanh.html"><strong>${t.su_co_dang_xay_ra} chuyến đang gặp sự cố</strong> dọc đường — xem ở tab Điều hành →</a>` : ""}`;
 }
 
 function htmlTheoTuyen(d) {

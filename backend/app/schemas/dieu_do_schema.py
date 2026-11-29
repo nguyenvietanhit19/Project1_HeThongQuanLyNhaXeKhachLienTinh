@@ -221,3 +221,83 @@ class GanXeRequest(BaseModel):
 class ThayXeRequest(BaseModel):
     xe_id: UUID
     ly_do: str | None = Field(default=None, max_length=200)  # kèm vào thông báo cho khách
+
+
+# ---------------------------------------------------------
+# Tab "Điều hành" / "Tra cứu chuyến" (chốt 29/11/2026)
+# ---------------------------------------------------------
+class VanDeChuyen(BaseModel):
+    ma: str  # dang_hoan | chua_co_xe | xe_hong | thieu_nhan_su | qua_gio | canh_bao_vi_tri | su_co
+    muc_do: Literal["khan", "canh_bao", "thong_tin"]
+    noi_dung: str
+
+
+class DiemCuoiDaToi(BaseModel):
+    ten: str
+    gio_thuc_te: datetime
+    so_diem: int  # số điểm phụ xe đã xác nhận tới
+
+
+class PhuXeNgan(BaseModel):
+    ho_ten: str
+    so_dien_thoai: str
+
+
+class TheChuyenDieuHanh(BaseModel):
+    id: UUID
+    ma: str
+    chu_trinh_id: UUID | None = None
+    tuyen_id: UUID
+    ma_tuyen: str
+    ten_tuyen: str
+    chieu: str
+    gio_khoi_hanh: datetime
+    gio_ket_thuc: datetime | None = None
+    ten_diem_di: str
+    ten_diem_den: str
+    trang_thai: str
+    dang_hoan: bool = False
+    xe_id: UUID | None = None
+    bien_so_xe: str | None = None
+    trang_thai_xe: str | None = None
+    xe_thuc_te_id: UUID | None = None
+    bien_so_xe_thuc_te: str | None = None
+    ten_loai_xe: str
+    gio_xac_nhan_xuat_phat: datetime | None = None
+    gio_hoan_thanh: datetime | None = None
+    dang_di_chuyen: bool = False
+    loai_su_co: str | None = None
+    ly_do_su_co: str | None = None
+    cot: Literal["can_xu_ly", "cho_xuat_phat", "dang_chay", "da_xong"]
+    van_de: list[VanDeChuyen] = []
+    so_ve: int = 0
+    so_khach_tren_xe: int = 0
+    diem_cuoi: DiemCuoiDaToi | None = None
+    phu_xe: list[PhuXeNgan] = []
+
+
+class BangDieuHanhResponse(BaseModel):
+    bay_gio: datetime
+    cac_chuyen: list[TheChuyenDieuHanh]
+
+
+class TraCuuChuyenResponse(BaseModel):
+    cac_chuyen: list[TheChuyenDieuHanh]
+    con_nua: bool = False  # còn chuyến ngoài giới hạn hiển thị — thu hẹp khoảng ngày / bộ lọc
+
+
+class DiemHanhTrinh(BaseModel):
+    diem_don_tra_id: UUID
+    ten: str
+    ten_khu_vuc: str | None = None
+    loai: str | None = None
+    gio_du_kien: datetime
+    gio_thuc_te: datetime | None = None
+
+
+class HanhTrinhChuyenResponse(TheChuyenDieuHanh):
+    diem: list[DiemHanhTrinh]
+
+
+class BaoHoanRequest(BaseModel):
+    ly_do: str | None = Field(default=None, max_length=200)
