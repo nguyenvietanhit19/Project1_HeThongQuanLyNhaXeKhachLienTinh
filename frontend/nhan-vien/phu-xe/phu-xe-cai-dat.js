@@ -161,11 +161,21 @@
   const TRUONG = { ho_ten: { nhan: "Họ và tên", loai: "text", ac: "name" }, so_dien_thoai: { nhan: "Số điện thoại", loai: "tel", ac: "tel" } };
   let hoSo = null, dangSua = null, loiSua = "", baoOk = "", moDoiMk = false, henBao = null;
 
+  let phuTrach = null; // { ma, xe, tuyen } — tai-khoan-menu.js
+
+  function hangPhuTrach() {
+    if (!phuTrach || phuTrach.xe === null) return "";
+    const coXe = phuTrach.xe.length > 0;
+    return hangCoDinh("Xe phụ trách", coXe ? phuTrach.xe.join(", ") : "Chưa được xếp vào xe nào", "Biên chế do Quản lý sắp xếp")
+      + hangCoDinh("Tuyến phụ trách", coXe ? phuTrach.tuyen.join(", ") : "—", "Theo tuyến cố định của xe");
+  }
+
   function moHoSo() {
     dangSua = null; loiSua = ""; baoOk = ""; moDoiMk = false;
     mo(`${dauHop('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>', "Tài khoản của tôi")}<p class="cd-ghi-chu">Đang tải…</p>`);
-    apiGet("/auth/toi")
-      .then((d) => { hoSo = d; veHoSo(); })
+    // Lấy lại mỗi lần mở: biên chế có thể vừa đổi
+    window.phuXeTaiThongTin()
+      .then((tt) => { hoSo = tt.toi; phuTrach = tt; veHoSo(); })
       .catch((err) => {
         noiDung.innerHTML = `${dauHop("", "Tài khoản của tôi")}<p class="text-error" role="alert">${esc(err.message)}</p>${nutDong}`;
         ganDong();
@@ -204,11 +214,13 @@
       ${baoOk ? `<div class="hs-bao-ok" role="status">${esc(baoOk)}</div>` : ""}
       <p class="cd-ghi-chu">Họ tên và số điện thoại do Quản lý nhân sự cập nhật. Cần thay đổi, vui lòng liên hệ quản lý nhân sự.</p>
       <ul class="hs-ds">
+        ${hoSo.ma ? hangCoDinh("Mã nhân viên", hoSo.ma, "Mã do hệ thống cấp") : ""}
         ${hangCoDinh("Họ và tên", hoSo.ho_ten, "Do Quản lý nhân sự cập nhật")}
         ${hangCoDinh("Số điện thoại", hoSo.so_dien_thoai, "Do Quản lý nhân sự cập nhật")}
         ${hangCoDinh("Email", hoSo.email, "Email không thể thay đổi")}
         ${hangCoDinh("Vai trò", VAI_TRO[hoSo.vai_tro] || hoSo.vai_tro)}
         ${hangCoDinh("Ngày tham gia", hoSo.ngay_tao ? window.phuXe.ngay(hoSo.ngay_tao) : "")}
+        ${hangPhuTrach()}
       </ul>
       <button type="button" class="hs-doi-mk-nut" id="hs-mo-mk" aria-expanded="${moDoiMk}">Đổi mật khẩu <span aria-hidden="true">${moDoiMk ? "▴" : "▾"}</span></button>
       <form class="hs-doi-mk" id="hs-form-mk" novalidate ${moDoiMk ? "" : "hidden"}>

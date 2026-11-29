@@ -13,6 +13,7 @@ from passlib.context import CryptContext
 
 from app.middleware.auth_middleware import tao_token
 from app.repositories import nguoi_dung_repository as repo
+from app.repositories import phan_cong_dieu_do_repository as phan_cong_repo
 from app.utils.so_dien_thoai import chuan_hoa_so_dien_thoai
 from app.services.email_service import gui_mail
 from app.utils.loi import CamTruyCap, GiaTriLoi, KhongDuQuyen, LoiHeThong
@@ -120,6 +121,11 @@ def lay_thong_tin(nguoi_dung_id: str) -> dict:
     nguoi_dung = repo.tim_theo_id(nguoi_dung_id)
     if not nguoi_dung:
         raise GiaTriLoi("Không tìm thấy tài khoản")
+    if nguoi_dung.get("vai_tro") == "dieu_do_vien":
+        nguoi_dung["tuyen_phu_trach"] = [
+            {"id": str(t["id"]), "ma": t["ma"], "ten": t["ten"]}
+            for t in phan_cong_repo.danh_sach_tuyen_cua_dieu_do_vien(nguoi_dung_id)
+        ]
     return nguoi_dung
 
 

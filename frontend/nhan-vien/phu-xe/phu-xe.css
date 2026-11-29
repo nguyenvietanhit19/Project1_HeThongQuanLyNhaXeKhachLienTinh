@@ -2366,3 +2366,12 @@ body[data-phan="hang"] #khu-tim-kiem { display: none !important; }
   color: var(--color-text-muted);
   font-size: 14px;
 }
+
+
+/* ===== Mã nhân viên + xe / tuyến phụ trách trong menu ☰ (tai-khoan-menu.js) ===== */
+.tk-menu__phu-trach { margin: 0 8px 6px; padding: 8px 10px; border-radius: 10px; background: var(--px-tim-nen, #F2EEFB); display: grid; gap: 4px; font-size: 13px; }
+.tk-menu__phu-trach[hidden] { display: none; }
+.tk-menu__phu-trach div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.tk-menu__phu-trach span { color: var(--color-text-muted); font-size: 12px; }
+.tk-menu__phu-trach b { color: var(--color-text-primary); overflow-wrap: anywhere; }
+

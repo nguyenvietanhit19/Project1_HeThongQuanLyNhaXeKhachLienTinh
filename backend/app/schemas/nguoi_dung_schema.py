@@ -54,8 +54,16 @@ class SuaHoSoRequest(BaseModel):
         return self
 
 
+class TuyenPhuTrach(BaseModel):
+    id: str
+    ma: str
+    ten: str
+
+
 class NguoiDungResponse(BaseModel):
     id: str
+    ma: str | None = None  # mã nhân viên (khách hàng không có)
+    tuyen_phu_trach: list[TuyenPhuTrach] | None = None  # chỉ điều độ viên; [] = chưa được phân công tuyến nào
     email: str
     ho_ten: str
     so_dien_thoai: str

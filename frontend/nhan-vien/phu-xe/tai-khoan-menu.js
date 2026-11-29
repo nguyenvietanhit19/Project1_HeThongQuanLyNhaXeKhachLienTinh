@@ -75,6 +75,7 @@
     </button>
     <div class="tk-menu" id="tk-menu" role="menu" hidden>
       <div class="tk-menu__ten"><span class="tk-menu__chu" id="tk-menu-chu"></span><span id="tk-menu-ten"></span></div>
+      <div class="tk-menu__phu-trach" id="tk-menu-phu-trach" hidden></div>
       ${veMucDieuHuong()}
       <div class="tk-cd" id="tk-cd">
         <button type="button" class="tk-menu__muc tk-cd__nut" id="tk-cd-nut" aria-expanded="false" aria-controls="tk-cd-con">
@@ -176,6 +177,30 @@
   // Mở menu → làm mới giá trị hiện bên phải từng mục
   nutAvatar.addEventListener("click", capNhatGiaTri);
   window.phuXeCapNhatTen = capNhatTen;
+
+  // ---------- Mã nhân viên + xe / tuyến đang phụ trách ----------
+  // window.phuXeThongTin: Promise { ma, xe: [chuỗi], tuyen: [chuỗi] } dùng chung cho menu ☰, đầu trang "Chuyến của tôi" và hộp tài khoản.
+  // Xe / tuyến lấy từ biên chế ĐANG HOẠT ĐỘNG (dòng tạm nghỉ không tính); xe: null = không tải được biên chế.
+  window.phuXeTaiThongTin = async function () {
+    const [toi, bienChe] = await Promise.all([apiGet("/auth/toi"), apiGet("/phu-xe/bien-che-cua-toi").catch(() => null)]);
+    const dangLam = bienChe ? bienChe.bien_che.filter((b) => b.trang_thai === "dang_hoat_dong") : null;
+    return {
+      toi,
+      ma: toi.ma || "",
+      xe: dangLam && dangLam.map((b) => b.bien_so + (b.loai === "tam_thoi" ? " (tạm thời)" : "")),
+      tuyen: dangLam && [...new Set(dangLam.map((b) => (b.tuyen_id ? `${b.ma_tuyen} · ${b.ten_tuyen}` : "Xe dự phòng")))],
+    };
+  };
+  window.phuXeThongTin = window.phuXeTaiThongTin();
+  window.phuXeThongTin
+    .then((tt) => {
+      const o = khungNut.querySelector("#tk-menu-phu-trach");
+      const dong = (nhan, giaTri) => `<div><span>${nhan}</span><b>${esc(giaTri)}</b></div>`;
+      o.innerHTML = (tt.ma ? dong("Mã nhân viên", tt.ma) : "")
+        + (tt.xe === null ? "" : tt.xe.length ? dong("Xe", tt.xe.join(", ")) + dong("Tuyến", tt.tuyen.join(", ")) : dong("Xe", "Chưa được xếp"));
+      o.hidden = !o.innerHTML;
+    })
+    .catch(() => { /* không tải được thì menu chỉ hiện tên */ });
   capNhatGiaTri();
 
   // ---------- Chuông thông báo (bên trái nút ☰) ----------
