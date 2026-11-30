@@ -377,7 +377,9 @@ const ChuyenChiTiet = (() => {
       <div class="ctn-meta">
         <div><span>Mã chuyến</span>${htmlMa(esc(c.ma))}</div>
         <div><span>Loại xe</span><b>${esc(c.ma_loai_xe)} · ${esc(c.ten_loai_xe)}</b><em>${c.so_do_ghe.length} ghế${c.so_tang > 1 ? ` · ${c.so_tang} tầng` : ""}</em></div>
-        <div><span>Xe</span>${c.bien_so_xe ? `<span class="pill pill--nho pill--gia-vinh-vien">${esc(c.bien_so_xe)}</span>` : '<span class="pill pill--nho pill--gia-thoi-han">Chưa gán xe</span>'}</div>
+        <div><span>Xe</span>${c.bien_so_xe_thuc_te
+          ? `<span class="pill pill--nho pill--gia-thoi-han">🔁 ${esc(c.bien_so_xe_thuc_te)}</span> <small>xe thay thế cho ${esc(c.bien_so_xe || "")} (xe gốc hỏng)</small>`
+          : c.bien_so_xe ? `<span class="pill pill--nho pill--gia-vinh-vien">${esc(c.bien_so_xe)}</span>` : '<span class="pill pill--nho pill--gia-thoi-han">Chưa gán xe</span>'}</div>
         <div><span>Vé đang giữ / đã bán</span><b>${c.so_ve}</b></div>
         <div><span>Hệ số giá chuyến</span><b>×${heSoChuyen}</b></div>
       </div>

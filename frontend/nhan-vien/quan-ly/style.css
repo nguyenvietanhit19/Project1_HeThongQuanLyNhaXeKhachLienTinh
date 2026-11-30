@@ -3907,7 +3907,7 @@ body.nv-nen-trang .nv-btn-secondary:hover {
 }
 
 .cyn-thong-ke {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 
 /* ---------- Khối theo ngày ---------- */
@@ -5612,3 +5612,10 @@ body.nv-nen-trang .nv-btn-secondary:hover {
 .cyn-the--da_huy .cyn-the__gio b,
 .cyn-the--da_huy .cyn-the__den,
 .cyn-the--da_huy .cyn-the__tuyen { text-decoration: line-through; text-decoration-thickness: 1.5px; }
+
+/* Trang Chuyến: xe đang chạy thay xe gốc */
+.cyn-chay-thay { display: block; margin-top: 2px; font-size: 11.5px; font-weight: 600; color: #B45309; white-space: nowrap; }
+/* Chuyến đang dùng xe thay thế (xe gốc hỏng): nhãn cam + viền cam nét đứt để nhận ra khi lướt */
+.cyn-xe-thay { display: inline-block; margin-bottom: 3px; padding: 2px 8px; border-radius: 999px; background: #FEF3C7; color: #B45309;
+  font-size: 11.5px; font-weight: 800; white-space: nowrap; }
+.cyn-the--xe-thay { outline: 2px dashed #F59E0B; outline-offset: -2px; }
