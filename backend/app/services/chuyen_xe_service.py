@@ -19,10 +19,11 @@ from app.repositories import dia_diem_repository as dia_diem_repo
 from app.repositories import nguoi_dung_repository as nguoi_dung_repo
 from app.repositories import nhan_su_van_hanh_repository as nhan_su_repo
 from app.repositories import phan_cong_dieu_do_repository as phan_cong_repo
+from app.repositories import su_kien_chuyen_repository as su_kien_repo
 from app.repositories import thong_bao_repository as thong_bao_repo
 from app.repositories import ve_repository as ve_repo
 from app.services.websocket_manager import broadcast_sync
-from app.utils.loi import GiaTriLoi, KhongDuQuyen
+from app.utils.loi import CamTruyCap, GiaTriLoi, KhongDuQuyen
 
 logger = logging.getLogger(__name__)
 
@@ -60,7 +61,8 @@ def lay_chuyen_cua_phu_xe(chuyen_id: str, nguoi_dung_id: str) -> dict:
 
     xe_id_cua_toi = nhan_su_repo.tim_xe_dang_gan(nhan_su["id"])
     if not xe_id_cua_toi or chuyen["xe_id"] != xe_id_cua_toi:
-        raise KhongDuQuyen("Chuyến này không thuộc về bạn")
+        # 403 (không phải 401): phụ xe vẫn đăng nhập hợp lệ — thường do điều độ viên vừa đổi / gỡ xe của chuyến
+        raise CamTruyCap("Chuyến này không thuộc xe bạn đang phụ trách (có thể điều độ viên vừa đổi hoặc gỡ xe)")
 
     return chuyen
 
@@ -143,6 +145,18 @@ def chi_tiet_cho_phu_xe(chuyen_id: str, nguoi_dung_id: str) -> dict:
         "dang_di_chuyen": bool(chuyen.get("dang_di_chuyen")),
         "gio_roi_diem": chuyen.get("gio_roi_diem"),
         "gio_mo_ben": gio_mo_ben(chuyen),
+        "ly_do_hoan": chuyen.get("ly_do_hoan"),
+        "bao_xe_hong_luc": chuyen.get("bao_xe_hong_luc"),
+        "bao_xe_hong_mo_ta": chuyen.get("bao_xe_hong_mo_ta"),
+        "loai_su_co": chuyen.get("loai_su_co"),
+        "ly_do_su_co": chuyen.get("ly_do_su_co"),
+        "dieu_do_vien": su_kien_repo.dieu_do_vien_lien_he(str(chuyen["tuyen_id"])),
+        "dien_bien": su_kien_repo.theo_chuyen(chuyen_id),
+        "xe_dang_ban": xe_dang_ban(chuyen) if chuyen["trang_thai"] == "chua_khoi_hanh" else None,
+        "gio_bat_dau_su_co": chuyen.get("gio_bat_dau_su_co"),
+        "gio_dieu_xe_thay": chuyen.get("gio_dieu_xe_thay"),
+        "xe_chay_thay": bool(chuyen["xe_thuc_te_id"]),
+        "bien_so_xe_goc": chuyen_xe_repo.lay_ten_tuyen_va_bien_so(chuyen["tuyen_id"], chuyen["xe_id"])["bien_so"] if chuyen["xe_thuc_te_id"] else None,
     }
 
 
@@ -155,7 +169,16 @@ def danh_sach_chuyen_cua_toi(nguoi_dung_id: str) -> list[dict]:
     if not xe_id:
         return []  # chưa được biên chế vào xe nào (mục 3.2)
 
-    return [{**c, "gio_mo_ben": gio_mo_ben(c)} for c in chuyen_xe_repo.tim_chuyen_cua_xe(xe_id)]
+    ds = chuyen_xe_repo.tim_chuyen_cua_xe(xe_id)
+    # Chuyến chưa chạy mà xe của nó còn kẹt ở chuyến khác (gặp sự cố / đang chạy) → gắn để giao diện báo, không hiện "Đến giờ chạy"
+    ban = {}
+    for b in chuyen_xe_repo.chuyen_khac_dang_giu_xe(sorted({str(c["xe_chay_id"]) for c in ds if c.get("xe_chay_id")})):
+        ban.setdefault(str(b["xe_chay_id"]), []).append(b)
+    def ban_cua(c):
+        if c["trang_thai"] != "chua_khoi_hanh":
+            return None
+        return next((b for b in ban.get(str(c.get("xe_chay_id")), []) if str(b["id"]) != str(c["id"])), None)
+    return [{**c, "gio_mo_ben": gio_mo_ben(c), "xe_dang_ban": ban_cua(c)} for c in ds]
 
 
 def thong_ke_cua_toi(nguoi_dung_id: str, tu_ngay, den_ngay) -> dict:
@@ -225,12 +248,36 @@ def kiem_tra_ben_da_mo(chuyen: dict) -> None:
         raise GiaTriLoi(f"Bến chưa mở — từ {gio_vn} ({PHUT_MO_BEN_TRUOC_GIO} phút trước giờ chạy) mới cho khách lên xe và chất hàng")
 
 
+def xe_dang_ban(chuyen: dict) -> dict | None:
+    """Chuyến khác đang giữ xe chạy chuyến này (đang chạy / gặp sự cố), None nếu xe rảnh."""
+    xe = chuyen.get("xe_thuc_te_id") or chuyen.get("xe_id")
+    if not xe:
+        return None
+    ds = chuyen_xe_repo.chuyen_khac_dang_giu_xe([str(xe)], str(chuyen["id"]))
+    return ds[0] if ds else None
+
+
+def cau_xe_dang_ban(ban: dict) -> str:
+    gio = ban["gio_khoi_hanh"].astimezone(GIO_VIET_NAM).strftime("%H:%M %d/%m")
+    if ban["trang_thai"] == "gap_su_co":
+        return f"Xe đang gặp sự cố ở chuyến {ban['ma']} ({gio}) — chưa xuất phát được, chờ điều độ viên xử lý"
+    return f"Xe đang chạy chuyến {ban['ma']} ({gio}), chưa hoàn thành — chưa xuất phát được chuyến này"
+
+
 def kiem_tra_co_the_xuat_phat(chuyen: dict) -> None:
     if chuyen["trang_thai"] != "chua_khoi_hanh":
         raise GiaTriLoi("Chuyến không ở trạng thái chưa khởi hành")
     # Mục 3.3 điểm 9: chuyến đang "hoãn" (chưa có xe thay thế) chưa được chạy — chờ điều độ viên tắt cờ hoãn.
     if chuyen.get("dang_hoan"):
         raise GiaTriLoi("Chuyến đang hoãn, chưa thể xuất phát — chờ điều độ viên xử lý")
+    # Xe còn đang ở chuyến khác (gặp sự cố / chưa chạy xong) thì không thể xuất phát chuyến này (chốt 30/11/2026) —
+    # chờ điều độ viên cho xe khác chạy thay, hoặc chuyến kia xong.
+    ban = xe_dang_ban(chuyen)
+    if ban:
+        raise GiaTriLoi(cau_xe_dang_ban(ban))
+    # Phụ xe đã báo xe hỏng mà chưa ai đóng báo → chưa cho chạy (bấm "Xe đã sửa xong" hoặc chờ điều độ viên).
+    if chuyen.get("bao_xe_hong_luc"):
+        raise GiaTriLoi("Xe đang được báo hỏng — bấm \"Xe đã sửa xong\" nếu xe chạy được, hoặc chờ điều độ viên xử lý")
     # UC-15: chỉ được xuất phát đúng giờ hoặc muộn hơn, không xuất phát sớm.
     # (Repository kiểm lại ngay trong UPDATE bằng now() của DB.)
     if _bay_gio() < chuyen["gio_khoi_hanh"]:
@@ -311,8 +358,10 @@ def xac_nhan_toi_diem(chuyen_id: str, diem_don_tra_id: str, nguoi_dung_id: str) 
     return da_hoan_thanh
 
 
-def bao_su_co(chuyen_id: str, loai_su_co: str, ly_do: str, nguoi_dung_id: str) -> None:
-    """UC-17. Phụ xe chọn nguyên nhân theo thông tin tài xế cung cấp bằng lời."""
+def bao_su_co(chuyen_id: str, loai_su_co: str, ly_do: str, nguoi_dung_id: str, gio_bat_dau: datetime | None = None) -> None:
+    """UC-17. Phụ xe chỉ báo khi xe KHÔNG tự đi tiếp được (chốt 30/11/2026 — sự cố nhỏ sửa được tại chỗ thì không báo, có thể "Báo trễ").
+    Chọn nguyên nhân theo thông tin tài xế; `gio_bat_dau` = xe dừng từ lúc (mặc định lúc báo, chỉnh lùi được, không sớm hơn lúc xuất
+    phát) — mốc tính 3 tiếng để điều độ viên được hoàn 100% với lỗi nhà xe."""
     if loai_su_co not in LOAI_SU_CO_HOP_LE:
         raise GiaTriLoi("Nguyên nhân sự cố không hợp lệ")
     if not ly_do.strip():
@@ -321,8 +370,15 @@ def bao_su_co(chuyen_id: str, loai_su_co: str, ly_do: str, nguoi_dung_id: str) -
     chuyen = lay_chuyen_cua_phu_xe(chuyen_id, nguoi_dung_id)
     if chuyen["trang_thai"] != "dang_chay":
         raise GiaTriLoi("Chỉ báo được sự cố khi chuyến đang chạy")
+    if gio_bat_dau is not None:
+        if gio_bat_dau.tzinfo is None:
+            gio_bat_dau = gio_bat_dau.replace(tzinfo=GIO_VIET_NAM)
+        if gio_bat_dau > _bay_gio() + timedelta(minutes=2):
+            raise GiaTriLoi("Giờ xe dừng không được ở tương lai")
+        if chuyen.get("gio_xac_nhan_xuat_phat") and gio_bat_dau < chuyen["gio_xac_nhan_xuat_phat"]:
+            raise GiaTriLoi("Giờ xe dừng không được trước lúc xe xuất phát")
 
-    if not chuyen_xe_repo.cap_nhat_gap_su_co(chuyen_id, loai_su_co, ly_do):
+    if not chuyen_xe_repo.cap_nhat_gap_su_co(chuyen_id, loai_su_co, ly_do, gio_bat_dau):
         raise GiaTriLoi("Chuyến vừa được báo sự cố hoặc đổi trạng thái, vui lòng tải lại")
     chuyen_xe_repo.gan_co_xung_dot_vi_tri_cho_chuyen_tuong_lai(chuyen["xe_id"], chuyen_id)
 
@@ -331,7 +387,77 @@ def bao_su_co(chuyen_id: str, loai_su_co: str, ly_do: str, nguoi_dung_id: str) -
     for khach in ve_repo.tim_khach_hang_dang_hoat_dong_theo_chuyen(chuyen_id):
         _gui_thong_bao(khach["khach_hang_id"], noi_dung)
 
+    _ghi_dien_bien([chuyen_id], "bao_su_co",
+                   f"Báo xe không đi tiếp được ({'lỗi nhà xe' if loai_su_co == 'loi_nha_xe' else 'lỗi khách quan'}): {ly_do.strip()}"
+                   + (f" — xe dừng từ {gio_bat_dau.astimezone(GIO_VIET_NAM):%H:%M}" if gio_bat_dau else ""), nguoi_dung_id)
     _bao_dieu_do_vien_su_co(chuyen, loai_su_co, ly_do)
+
+
+DUONG_DAN_DIEU_HANH = "/nhan-vien/dieu-do/dieu-hanh.html"
+DO_DAI_MO_TA_XE_HONG_TOI_DA = 300
+
+
+def _ghi_dien_bien(chuyen_ids: list[str], loai: str, noi_dung: str, nguoi_id: str | None) -> None:
+    """Ghi diễn biến (su_kien_chuyen). Thao tác chính đã ghi DB nên lỗi ở đây chỉ ghi log."""
+    try:
+        su_kien_repo.ghi([str(c) for c in chuyen_ids], loai, noi_dung, nguoi_id)
+    except Exception:  # noqa: BLE001
+        logger.exception("Không ghi được diễn biến %s cho chuyến %s", loai, chuyen_ids)
+
+
+def _bao_dieu_do_vien(chuyen: dict, noi_dung: str) -> None:
+    """Báo điều độ viên phụ trách tuyến (không có ai thì mọi điều độ viên, rồi quản lý — như báo sự cố); bấm thông báo mở tab Điều hành
+    đúng chuyến. Lỗi gửi chỉ ghi log."""
+    try:
+        nguoi_nhan = phan_cong_repo.danh_sach_id_dieu_do_vien_cua_tuyen(str(chuyen["tuyen_id"]))
+        if not nguoi_nhan:
+            nguoi_nhan = nguoi_dung_repo.danh_sach_id_theo_vai_tro("dieu_do_vien", chi_dang_hoat_dong=True)
+        if not nguoi_nhan:
+            nguoi_nhan = nguoi_dung_repo.danh_sach_id_theo_vai_tro("quan_ly", chi_dang_hoat_dong=True)
+        for nguoi_id in nguoi_nhan:
+            thong_bao_repo.tao(str(nguoi_id), noi_dung, duong_dan=f"{DUONG_DAN_DIEU_HANH}?chuyen={chuyen['id']}")
+            broadcast_sync(str(nguoi_id), noi_dung)
+    except Exception:  # noqa: BLE001
+        logger.exception("Không báo được điều độ viên về chuyến %s", chuyen["id"])
+
+
+def _ten_phu_xe(nguoi_dung_id: str) -> str:
+    nd = nguoi_dung_repo.tim_theo_id(nguoi_dung_id)
+    return nd["ho_ten"] if nd else "Phụ xe"
+
+
+def bao_xe_hong(chuyen_id: str, mo_ta: str, nguoi_dung_id: str) -> None:
+    """Phụ xe báo XE HỎNG TRƯỚC GIỜ CHẠY (chuyến chưa xuất phát, chốt 29/11/2026). Không tự hoãn / đổi trạng thái chuyến — điều độ viên
+    quyết định (cho xe khác chạy thay, báo hoãn, hoặc xác nhận xe vẫn chạy được). Trong lúc còn báo, chuyến chưa xuất phát được."""
+    mo_ta = (mo_ta or "").strip()
+    if not mo_ta:
+        raise GiaTriLoi("Vui lòng mô tả xe hỏng thế nào")
+    if len(mo_ta) > DO_DAI_MO_TA_XE_HONG_TOI_DA:
+        raise GiaTriLoi(f"Mô tả tối đa {DO_DAI_MO_TA_XE_HONG_TOI_DA} ký tự")
+    chuyen = lay_chuyen_cua_phu_xe(chuyen_id, nguoi_dung_id)
+    if chuyen["trang_thai"] != "chua_khoi_hanh":
+        raise GiaTriLoi("Chỉ báo xe hỏng trước khi xuất phát — xe đang chạy thì dùng \"Báo xe gặp sự cố dọc đường\"")
+    if chuyen.get("bao_xe_hong_luc"):
+        raise GiaTriLoi("Chuyến này đã được báo xe hỏng, đang chờ điều độ viên xử lý")
+    if not chuyen_xe_repo.dat_bao_xe_hong(chuyen_id, mo_ta):
+        raise GiaTriLoi("Chuyến vừa thay đổi, vui lòng tải lại")
+    _ghi_dien_bien([chuyen_id], "bao_xe_hong", f"Báo xe hỏng trước giờ chạy: {mo_ta}", nguoi_dung_id)
+    xe = chuyen_xe_repo.lay_ten_tuyen_va_bien_so(chuyen["tuyen_id"], chuyen["xe_thuc_te_id"] or chuyen["xe_id"])
+    gio = chuyen["gio_khoi_hanh"].astimezone(GIO_VIET_NAM).strftime("%H:%M %d/%m")
+    _bao_dieu_do_vien(chuyen, f"Phụ xe {_ten_phu_xe(nguoi_dung_id)} báo xe {xe['bien_so']} hỏng — chuyến {chuyen['ma']} ({gio}): {mo_ta}")
+
+
+def xe_da_sua_xong(chuyen_id: str, nguoi_dung_id: str) -> None:
+    """Phụ xe đóng báo xe hỏng của mình khi xe đã sửa xong, chạy được. Chuyến đang hoãn thì vẫn chờ điều độ viên bỏ hoãn."""
+    chuyen = lay_chuyen_cua_phu_xe(chuyen_id, nguoi_dung_id)
+    if not chuyen.get("bao_xe_hong_luc"):
+        raise GiaTriLoi("Chuyến này không có báo xe hỏng nào đang mở")
+    if not chuyen_xe_repo.xoa_bao_xe_hong(chuyen_id):
+        raise GiaTriLoi("Chuyến vừa thay đổi, vui lòng tải lại")
+    _ghi_dien_bien([chuyen_id], "xe_da_sua_xong", "Xe đã sửa xong, chạy được", nguoi_dung_id)
+    gio = chuyen["gio_khoi_hanh"].astimezone(GIO_VIET_NAM).strftime("%H:%M %d/%m")
+    _bao_dieu_do_vien(chuyen, f"Phụ xe {_ten_phu_xe(nguoi_dung_id)} báo xe đã sửa xong — chuyến {chuyen['ma']} ({gio})"
+                      + (" vẫn đang hoãn, cần bỏ hoãn" if chuyen.get("dang_hoan") else ""))
 
 
 def _bao_dieu_do_vien_su_co(chuyen: dict, loai_su_co: str, ly_do: str) -> None:

@@ -90,7 +90,7 @@ def gia(monkeypatch):
 
     monkeypatch.setattr(dd.repo, "go_xe_cho_chu_trinh", go)
     monkeypatch.setattr(dd.repo, "lay_chuyen", lambda cid: next((x for x in kq["chu_trinh"] if x["id"] == cid), kq["chuyen"]))
-    monkeypatch.setattr(dd.repo, "dat_dang_hoan", lambda cid, v: kq["dat"].append((cid, v)) or True)
+    monkeypatch.setattr(dd.repo, "dat_dang_hoan", lambda cid, v, ly_do=None: kq["dat"].append((cid, v, ly_do)) or True)
     monkeypatch.setattr(dd.ve_repo, "tim_khach_hang_dang_hoat_dong_theo_chuyen", lambda cid: [{"khach_hang_id": f"kh-{cid}"}])
     monkeypatch.setattr(dd.thong_bao, "gui", lambda nguoi, nd, **k: kq["bao"].append((nguoi, nd)))
     return kq
@@ -126,10 +126,10 @@ def test_go_xe_ngoai_tuyen_phu_trach_bi_chan(gia, monkeypatch):
 
 def test_bao_hoan_va_bo_hoan(gia):
     dd.bao_hoan(ddv(), "c1", "xe thủng lốp")
-    assert gia["dat"] == [("c1", True)] and "thủng lốp" in gia["bao"][0][1] and "hoàn 100%" in gia["bao"][0][1]
+    assert gia["dat"] == [("c1", True, "xe thủng lốp")] and "thủng lốp" in gia["bao"][0][1] and "hoàn 100%" in gia["bao"][0][1]
     gia["chu_trinh"][0]["dang_hoan"] = True
     dd.bo_hoan(ddv(), "c1")
-    assert gia["dat"][-1] == ("c1", False) and "29A-1" in gia["bao"][-1][1]
+    assert gia["dat"][-1] == ("c1", False, None) and "29A-1" in gia["bao"][-1][1]
 
 
 def test_bao_hoan_bo_hoan_cac_truong_hop_khong_duoc(gia):

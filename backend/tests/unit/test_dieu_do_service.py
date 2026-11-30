@@ -83,9 +83,11 @@ def test_xe_dung_loai_dung_vi_tri_khong_vuong_lich_gan_duoc():
     assert dd.danh_gia_xe(chu_trinh_mau(), xe(), lich()) == []
 
 
-def test_xe_khac_loai_bi_chan():
-    ly_do = dd.danh_gia_xe(chu_trinh_mau(), xe(loai_xe_id="loai-2"), lich())
-    assert len(ly_do) == 1 and "Khác loại xe" in ly_do[0] and "Giường nằm" in ly_do[0]
+def test_xe_khac_loai_chi_canh_bao_khong_chan():
+    """Chốt 30/11/2026: khác loại xe không chặn gán / đổi / chạy thay — điều độ viên tự quyết, giao diện cảnh báo."""
+    assert dd.danh_gia_xe(chu_trinh_mau(), xe(loai_xe_id="loai-2"), lich()) == []
+    chi_tiet = dd.danh_gia_xe_chi_tiet(chu_trinh_mau(), xe(loai_xe_id="loai-2"), lich())
+    assert [l["ma"] for l in chi_tiet] == ["khac_loai"] and "Giường nằm" in chi_tiet[0]["noi_dung"]
 
 
 def test_xe_bao_tri_bi_chan():
@@ -134,7 +136,7 @@ def test_chuyen_ke_tiep_xuat_phat_dung_cho_thi_khong_loi():
 def test_nhieu_loi_cung_luc_duoc_liet_ke_het():
     truoc = chuyen("truoc", "xuoi", gio(10, 0), tong_phut=240)
     ly_do = dd.danh_gia_xe(chu_trinh_mau(), xe(trang_thai="bao_tri", loai_xe_id="loai-2"), lich(truoc=truoc))
-    assert len(ly_do) == 3
+    assert len(ly_do) == 2  # bảo trì + sai vị trí; khác loại chỉ cảnh báo
 
 
 def test_khung_chu_trinh_tu_chuyen_dau_den_chuyen_cuoi_ca_khoang_nghi():
@@ -307,7 +309,7 @@ def test_gan_xe_thanh_cong_ca_hai_chuyen_cung_xe(monkeypatch):
 
 def test_gan_xe_vi_pham_quy_tac_bao_moi_ly_do_va_khong_ghi(monkeypatch):
     da_goi = _gia_lap_gan(monkeypatch, xe_dang_gan=xe(loai_xe_id="loai-2", trang_thai="bao_tri"))
-    with pytest.raises(GiaTriLoi, match=r"Không gán được xe 29B-1: .*hoạt động.*loại xe"):
+    with pytest.raises(GiaTriLoi, match=r"Không gán được xe 29B-1: .*hoạt động"):
         dd.gan_xe(ddv(), "ct-1", "xe-1")
     assert "gan" not in da_goi
 
@@ -529,7 +531,7 @@ def test_thay_xe_chu_trinh_chua_co_xe_goc_bi_chan(monkeypatch):
 
 def test_thay_xe_vi_pham_quy_tac_khong_ghi_khong_bao_khach(monkeypatch):
     da_goi = _gia_lap_thay(monkeypatch, xe_thay=xe(id="xe-1", loai_xe_id="loai-2", trang_thai="bao_tri"))
-    with pytest.raises(GiaTriLoi, match=r"Không cho xe 29B-1 chạy thay được: .*hoạt động.*loại xe"):
+    with pytest.raises(GiaTriLoi, match=r"Không cho xe 29B-1 chạy thay được: .*hoạt động"):
         dd.thay_xe(ddv(), "ct-1", "xe-1")
     assert "thay" not in da_goi and da_goi["bao"] == []
 
@@ -751,3 +753,16 @@ def test_danh_sach_chu_trinh_nhac_xe_thieu_nhan_su(monkeypatch):
     monkeypatch.setattr(dd.nhan_su_repo, "dem_hieu_luc_theo_xe", lambda xe_ids: {"xe-1": (2, 0)})
     kq = dd.danh_sach_chu_trinh(ddv())
     assert [v["ma"] for v in kq[0]["can_chu_y"]] == ["xe_thieu_nhan_su"]
+
+
+def test_moi_ma_can_chu_y_deu_co_trong_schema():
+    """Chặn lỗi 500 ở trang Gán xe (30/11/2026): service thêm mã "cần chú ý" mới mà quên khai báo trong schema CanChuY."""
+    import inspect
+    import re
+    import typing
+
+    from app.schemas.dieu_do_schema import CanChuY
+
+    hop_le = set(typing.get_args(CanChuY.model_fields["ma"].annotation))
+    da_dung = set(re.findall(r'them\("([a-z_]+)"', inspect.getsource(dd.can_chu_y_chu_trinh)))
+    assert da_dung and da_dung <= hop_le, da_dung - hop_le

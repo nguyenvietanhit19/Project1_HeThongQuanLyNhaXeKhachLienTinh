@@ -9,6 +9,7 @@ chuyen_xe_service / ve_service / gui_hang_service. Phụ xe chỉ xem được c
 from app.repositories import chuyen_xe_repository as chuyen_xe_repo
 from app.repositories import don_hang_repository as don_hang_repo
 from app.repositories import nhan_su_van_hanh_repository as nhan_su_repo
+from app.repositories import su_kien_chuyen_repository as su_kien_repo
 from app.repositories import ve_repository as ve_repo
 from app.repositories import xe_repository as xe_repo
 from app.services import chuyen_xe_service
@@ -101,4 +102,5 @@ def bien_che_cua_toi(nguoi_dung_id: str) -> dict:
     ds = nhan_su_repo.bien_che_theo_nhan_su([nhan_su_id]).get(nhan_su_id, [])
     for b in ds:
         b["dong_nghiep"] = nhan_su_repo.dong_nghiep_cung_xe(str(b["xe_id"]), nhan_su_id) if b["trang_thai"] == "dang_hoat_dong" else []
+        b["dieu_do_vien"] = su_kien_repo.dieu_do_vien_lien_he(str(b["tuyen_id"])) if b.get("tuyen_id") else []
     return {"bien_che": ds}

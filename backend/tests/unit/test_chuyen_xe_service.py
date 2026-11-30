@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from app.services import chuyen_xe_service as svc
-from app.utils.loi import GiaTriLoi, KhongDuQuyen
+from app.utils.loi import CamTruyCap, GiaTriLoi, KhongDuQuyen
 
 
 @pytest.fixture(autouse=True)
@@ -50,7 +50,7 @@ def test_lay_chuyen_cua_phu_xe_khong_thuoc_ve_minh(monkeypatch):
     monkeypatch.setattr(svc.chuyen_xe_repo, "tim_theo_id", lambda cid: _chuyen(xe_id="xe-khac"))
     monkeypatch.setattr(svc.nhan_su_repo, "tim_theo_nguoi_dung_id", lambda nid: _nhan_su_phu_xe())
     monkeypatch.setattr(svc.nhan_su_repo, "tim_xe_dang_gan", lambda nsid: "xe-1")
-    with pytest.raises(KhongDuQuyen):
+    with pytest.raises(CamTruyCap, match="đổi hoặc gỡ xe"):
         svc.lay_chuyen_cua_phu_xe("chuyen-1", "nguoi-dung-1")
 
 
@@ -202,7 +202,7 @@ def test_bao_su_co_sai_trang_thai(monkeypatch):
 
 def test_bao_su_co_thanh_cong_va_gui_thong_bao_khach(monkeypatch):
     monkeypatch.setattr(svc, "lay_chuyen_cua_phu_xe", lambda cid, nid: _chuyen(trang_thai="dang_chay"))
-    monkeypatch.setattr(svc.chuyen_xe_repo, "cap_nhat_gap_su_co", lambda cid, loai, ly_do: True)
+    monkeypatch.setattr(svc.chuyen_xe_repo, "cap_nhat_gap_su_co", lambda cid, loai, ly_do, *a: True)
     goi_co = {}
     monkeypatch.setattr(
         svc.chuyen_xe_repo,
@@ -274,7 +274,7 @@ def test_bao_su_co_thieu_mo_ta(ly_do):
 def test_bao_su_co_khi_chuyen_khong_dang_chay(monkeypatch, trang_thai):
     monkeypatch.setattr(svc, "lay_chuyen_cua_phu_xe", lambda cid, nid: _chuyen(trang_thai=trang_thai))
     goi = []
-    monkeypatch.setattr(svc.chuyen_xe_repo, "cap_nhat_gap_su_co", lambda cid, loai, ly_do: goi.append(cid) or True)
+    monkeypatch.setattr(svc.chuyen_xe_repo, "cap_nhat_gap_su_co", lambda cid, loai, ly_do, *a: goi.append(cid) or True)
     with pytest.raises(GiaTriLoi):
         svc.bao_su_co("chuyen-1", "loi_nha_xe", "hong xe", "nguoi-dung-1")
     assert goi == []
@@ -282,7 +282,7 @@ def test_bao_su_co_khi_chuyen_khong_dang_chay(monkeypatch, trang_thai):
 
 def test_bao_su_co_khong_gui_thong_bao_khi_chuyen_vua_doi_trang_thai(monkeypatch):
     monkeypatch.setattr(svc, "lay_chuyen_cua_phu_xe", lambda cid, nid: _chuyen(trang_thai="dang_chay"))
-    monkeypatch.setattr(svc.chuyen_xe_repo, "cap_nhat_gap_su_co", lambda cid, loai, ly_do: False)
+    monkeypatch.setattr(svc.chuyen_xe_repo, "cap_nhat_gap_su_co", lambda cid, loai, ly_do, *a: False)
     xung_dot, da_gui = [], []
     monkeypatch.setattr(
         svc.chuyen_xe_repo, "gan_co_xung_dot_vi_tri_cho_chuyen_tuong_lai", lambda xid, cid: xung_dot.append(cid)
@@ -306,7 +306,7 @@ def test_bao_su_co_loi_khach_quan_van_gui_thong_bao(monkeypatch):
     monkeypatch.setattr(svc, "lay_chuyen_cua_phu_xe", lambda cid, nid: _chuyen(trang_thai="dang_chay"))
     luu = {}
     monkeypatch.setattr(
-        svc.chuyen_xe_repo, "cap_nhat_gap_su_co", lambda cid, loai, ly_do: luu.update(loai=loai, ly_do=ly_do) or True
+        svc.chuyen_xe_repo, "cap_nhat_gap_su_co", lambda cid, loai, ly_do, *a: luu.update(loai=loai, ly_do=ly_do) or True
     )
     monkeypatch.setattr(svc.chuyen_xe_repo, "gan_co_xung_dot_vi_tri_cho_chuyen_tuong_lai", lambda xid, cid: None)
     monkeypatch.setattr(svc.ve_repo, "tim_khach_hang_dang_hoat_dong_theo_chuyen", lambda cid: [{"khach_hang_id": "kh-1"}])
@@ -348,7 +348,7 @@ def test_xac_nhan_xuat_phat_dung_gio_hoac_muon_hon_duoc_phep(monkeypatch, tre):
 def _chuan_bi_bao_su_co(monkeypatch, chieu="xuoi", ma="T001-LX001-261006-0800-DI"):
     monkeypatch.setattr(svc, "lay_chuyen_cua_phu_xe", lambda cid, nid: _chuyen(trang_thai="dang_chay", chieu=chieu, ma=ma))
     monkeypatch.setattr(svc.dia_diem_repo, "danh_sach_diem_theo_tuyen", lambda tid: [_diem("d1", 1), _diem("d2", 2), _diem("d3", 3)])
-    monkeypatch.setattr(svc.chuyen_xe_repo, "cap_nhat_gap_su_co", lambda cid, loai, ly_do: True)
+    monkeypatch.setattr(svc.chuyen_xe_repo, "cap_nhat_gap_su_co", lambda cid, loai, ly_do, *a: True)
     monkeypatch.setattr(svc.chuyen_xe_repo, "gan_co_xung_dot_vi_tri_cho_chuyen_tuong_lai", lambda xid, cid: None)
     monkeypatch.setattr(svc.ve_repo, "tim_khach_hang_dang_hoat_dong_theo_chuyen", lambda cid: [])
     da_gui = []

@@ -12,8 +12,13 @@ _SELECT_CHUYEN = """
     SELECT c.id, c.ma, c.chu_trinh_id, c.tuyen_id, t.ma AS ma_tuyen, t.ten AS ten_tuyen, c.chieu, c.gio_khoi_hanh,
            c.loai_xe_id, lx.ten AS ten_loai_xe, c.trang_thai, c.dang_hoan, c.xe_id, x.bien_so AS bien_so_xe, x.trang_thai AS trang_thai_xe, c.xe_thuc_te_id,
            xt.bien_so AS bien_so_xe_thuc_te, xt.trang_thai AS trang_thai_xe_thuc_te,
-           c.co_canh_bao_xung_dot_vi_tri, c.loai_su_co, c.ly_do_su_co,
-           c.gio_xac_nhan_xuat_phat, c.gio_hoan_thanh, c.dang_di_chuyen,
+           c.co_canh_bao_xung_dot_vi_tri, c.loai_su_co, c.ly_do_su_co, c.ly_do_hoan, c.bao_xe_hong_luc, c.bao_xe_hong_mo_ta,
+           c.gio_xac_nhan_xuat_phat, c.gio_hoan_thanh, c.dang_di_chuyen, c.gio_bat_dau_su_co, c.gio_dieu_xe_thay,
+           CASE WHEN c.trang_thai = 'chua_khoi_hanh' THEN (
+               SELECT c2.ma FROM chuyen_xe c2
+               WHERE c2.trang_thai = 'gap_su_co' AND c2.id <> c.id
+                 AND COALESCE(c2.xe_thuc_te_id, c2.xe_id) = COALESCE(c.xe_thuc_te_id, c.xe_id)
+               LIMIT 1) END AS ma_chuyen_su_co_cua_xe,
            tp.tong_phut,
            c.gio_khoi_hanh + tp.tong_phut * interval '1 minute' AS gio_ket_thuc,
            CASE WHEN c.chieu = 'xuoi' THEN dau.diem_id ELSE cuoi.diem_id END AS diem_di_id,
@@ -197,8 +202,8 @@ def gan_xe_cho_chu_trinh(chu_trinh_id: str, xe_id: str, kiem_tra) -> list[dict]:
                 lambda tu_khung, den_khung, moc_truoc, loai_tru_ids: _lich_xe(cur, xe_id, tu_khung, den_khung, moc_truoc, loai_tru_ids),
             )
             cur.execute(
-                "UPDATE chuyen_xe SET xe_id = %s, dang_hoan = false, co_canh_bao_xung_dot_vi_tri = false "
-                "WHERE chu_trinh_id = %s AND trang_thai = 'chua_khoi_hanh'",
+                "UPDATE chuyen_xe SET xe_id = %s, dang_hoan = false, ly_do_hoan = NULL, co_canh_bao_xung_dot_vi_tri = false, "
+                "bao_xe_hong_luc = NULL, bao_xe_hong_mo_ta = NULL WHERE chu_trinh_id = %s AND trang_thai = 'chua_khoi_hanh'",
                 (xe_id, chu_trinh_id),
             )
             ket_qua = _chuyen_cua_chu_trinh(cur, chu_trinh_id)
@@ -234,8 +239,8 @@ def thay_xe_cho_chu_trinh(chu_trinh_id: str, xe_thay_id: str, kiem_tra) -> list[
                 lambda tu_khung, den_khung, moc_truoc, loai_tru_ids: _lich_xe(cur, xe_thay_id, tu_khung, den_khung, moc_truoc, loai_tru_ids),
             )
             cur.execute(
-                "UPDATE chuyen_xe SET xe_thuc_te_id = %s, co_canh_bao_xung_dot_vi_tri = false, dang_hoan = false "
-                "WHERE chu_trinh_id = %s AND trang_thai = 'chua_khoi_hanh' AND xe_id IS NOT NULL",
+                "UPDATE chuyen_xe SET xe_thuc_te_id = %s, co_canh_bao_xung_dot_vi_tri = false, dang_hoan = false, ly_do_hoan = NULL, "
+                "bao_xe_hong_luc = NULL, bao_xe_hong_mo_ta = NULL WHERE chu_trinh_id = %s AND trang_thai = 'chua_khoi_hanh' AND xe_id IS NOT NULL",
                 (xe_thay_id, chu_trinh_id),
             )
             ket_qua = _chuyen_cua_chu_trinh(cur, chu_trinh_id)
@@ -267,7 +272,8 @@ def tra_xe_goc_cho_chu_trinh(chu_trinh_id: str, kiem_tra) -> list[dict]:
                 lambda tu_khung, den_khung, moc_truoc, loai_tru_ids: _lich_xe(cur, xe_goc_id, tu_khung, den_khung, moc_truoc, loai_tru_ids),
             )
             cur.execute(
-                "UPDATE chuyen_xe SET xe_thuc_te_id = NULL, dang_hoan = false WHERE chu_trinh_id = %s AND trang_thai = 'chua_khoi_hanh'",
+                "UPDATE chuyen_xe SET xe_thuc_te_id = NULL, dang_hoan = false, ly_do_hoan = NULL, bao_xe_hong_luc = NULL, bao_xe_hong_mo_ta = NULL "
+                "WHERE chu_trinh_id = %s AND trang_thai = 'chua_khoi_hanh'",
                 (chu_trinh_id,),
             )
             ket_qua = _chuyen_cua_chu_trinh(cur, chu_trinh_id)
@@ -379,7 +385,7 @@ def danh_dau_dang_hoan_chuyen_qua_gio(bay_gio, tu_thoi_diem) -> list[dict]:
         with conn.cursor() as cur:
             cur.execute(
                 """
-                UPDATE chuyen_xe SET dang_hoan = true
+                UPDATE chuyen_xe SET dang_hoan = true, ly_do_hoan = 'Chưa có xe'
                 WHERE trang_thai = 'chua_khoi_hanh' AND xe_id IS NULL AND NOT dang_hoan AND gio_khoi_hanh <= %s AND gio_khoi_hanh >= %s
                 RETURNING id
                 """,
@@ -525,7 +531,8 @@ def go_xe_cho_chu_trinh(chu_trinh_id: str, kiem_tra) -> list[dict]:
             chuyen = _chuyen_cua_chu_trinh(cur, chu_trinh_id, khoa=True)
             kiem_tra(chuyen)
             cur.execute(
-                "UPDATE chuyen_xe SET xe_id = NULL, co_canh_bao_xung_dot_vi_tri = false, dang_hoan = (gio_khoi_hanh <= now()) "
+                "UPDATE chuyen_xe SET xe_id = NULL, co_canh_bao_xung_dot_vi_tri = false, dang_hoan = (gio_khoi_hanh <= now()), "
+                "ly_do_hoan = CASE WHEN gio_khoi_hanh <= now() THEN 'Nhà xe đang bố trí lại xe' END, bao_xe_hong_luc = NULL, bao_xe_hong_mo_ta = NULL "
                 "WHERE chu_trinh_id = %s AND trang_thai = 'chua_khoi_hanh'",
                 (chu_trinh_id,),
             )
@@ -549,14 +556,15 @@ def lay_chuyen(chuyen_id: str) -> dict | None:
         release_connection(conn)
 
 
-def dat_dang_hoan(chuyen_id: str, gia_tri: bool) -> bool:
-    """Bật / tắt "đang hoãn" cho 1 chuyến còn `chua_khoi_hanh` và đang ở trạng thái ngược lại. False nếu chuyến vừa đổi trạng thái."""
+def dat_dang_hoan(chuyen_id: str, gia_tri: bool, ly_do: str | None = None) -> bool:
+    """Bật / tắt "đang hoãn" cho 1 chuyến còn `chua_khoi_hanh` và đang ở trạng thái ngược lại (bật thì lưu lý do, tắt thì xóa).
+    False nếu chuyến vừa đổi trạng thái."""
     conn = get_connection()
     try:
         with conn.cursor() as cur:
             cur.execute(
-                "UPDATE chuyen_xe SET dang_hoan = %s WHERE id = %s AND trang_thai = 'chua_khoi_hanh' AND dang_hoan <> %s",
-                (gia_tri, chuyen_id, gia_tri),
+                "UPDATE chuyen_xe SET dang_hoan = %s, ly_do_hoan = %s WHERE id = %s AND trang_thai = 'chua_khoi_hanh' AND dang_hoan <> %s",
+                (gia_tri, (ly_do or None) if gia_tri else None, chuyen_id, gia_tri),
             )
             doi = cur.rowcount == 1
         conn.commit()

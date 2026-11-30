@@ -26,7 +26,7 @@ class ChuyenTrongChuTrinh(BaseModel):
 class CanChuY(BaseModel):
     """Một việc điều độ viên cần xử lý ở chu trình."""
 
-    ma: Literal["dang_hoan", "chua_gan_sap_toi", "xe_hong", "xe_thieu_nhan_su", "xe_goc_san_sang", "canh_bao_vi_tri"]
+    ma: Literal["dang_hoan", "chua_gan_sap_toi", "xe_hong", "xe_thieu_nhan_su", "xe_goc_san_sang", "canh_bao_vi_tri", "xe_dang_su_co"]
     muc_do: Literal["khan", "canh_bao", "thong_tin"]
     noi_dung: str
     ma_chuyen: str | None = None  # chuyến liên quan
@@ -268,6 +268,12 @@ class TheChuyenDieuHanh(BaseModel):
     dang_di_chuyen: bool = False
     loai_su_co: str | None = None
     ly_do_su_co: str | None = None
+    ly_do_hoan: str | None = None
+    gio_bat_dau_su_co: datetime | None = None  # gặp sự cố: xe dừng từ lúc
+    gio_dieu_xe_thay: datetime | None = None  # gặp sự cố: đã điều xe thay lúc (xe thay đang tới) — không điều thêm
+    du_gio_hoan: bool = False  # lỗi nhà xe, xe dừng ≥ 3 tiếng → điều độ viên được bấm hoàn 100%
+    bao_xe_hong_luc: datetime | None = None  # phụ xe đang báo xe hỏng (chưa xuất phát)
+    bao_xe_hong_mo_ta: str | None = None
     cot: Literal["can_xu_ly", "cho_xuat_phat", "dang_chay", "da_xong"]
     van_de: list[VanDeChuyen] = []
     so_ve: int = 0
@@ -295,8 +301,53 @@ class DiemHanhTrinh(BaseModel):
     gio_thuc_te: datetime | None = None
 
 
+class DienBienChuyen(BaseModel):
+    loai: str
+    noi_dung: str
+    thoi_gian: datetime
+    nguoi: str | None = None
+    vai_tro: str | None = None
+
+
 class HanhTrinhChuyenResponse(TheChuyenDieuHanh):
     diem: list[DiemHanhTrinh]
+    dien_bien: list[DienBienChuyen] = []
+
+
+class DoiNguyenNhanRequest(BaseModel):
+    loai_su_co: Literal["loi_nha_xe", "loi_khach_quan"]
+
+
+class TinhHinhRequest(BaseModel):
+    noi_dung: str = Field(default="", max_length=300)
+    du_kien_chay_lai: datetime | None = None
+
+
+class XeThayGiuaDuongRequest(BaseModel):
+    xe_id: UUID
+    ly_do: str | None = Field(default=None, max_length=200)
+
+
+class HuyPhanConLaiRequest(BaseModel):
+    ly_do: str = Field(min_length=1, max_length=300)
+
+
+class XeThayGiuaDuongItem(BaseModel):
+    xe_id: UUID
+    bien_so: str
+    ten_loai_xe: str
+    so_ghe: int
+    dung_loai: bool
+    ten_diem_goc: str | None = None
+    hop_le: bool
+    ly_do: list[str]  # chặn
+    canh_bao: list[str]  # không chặn (khác loại xe, thiếu nhân sự)
+
+
+class DsXeThayGiuaDuongResponse(BaseModel):
+    xe_hong: dict
+    chuyen_se_nhan: list[dict]  # các chuyến chưa chạy của xe hỏng cũng chuyển sang xe thay
+    cac_xe: list[XeThayGiuaDuongItem]
 
 
 class BaoHoanRequest(BaseModel):

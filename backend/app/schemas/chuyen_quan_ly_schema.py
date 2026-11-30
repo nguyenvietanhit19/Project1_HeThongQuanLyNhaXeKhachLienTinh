@@ -69,6 +69,8 @@ class ChuyenQuanLyResponse(BaseModel):
     trang_thai: str
     xe_id: UUID | None = None
     bien_so_xe: str | None = None
+    xe_thuc_te_id: UUID | None = None  # xe khác đang chạy thay xe gốc (UC-20)
+    bien_so_xe_thuc_te: str | None = None
     lich_chay_dinh_ky_id: UUID | None = None
     dang_hoan: bool = False  # quá giờ khởi hành mà chưa có xe (UC-44)
     chu_trinh_id: UUID | None = None  # chuyến đi + chuyến về cùng 1 chu kỳ
