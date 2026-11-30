@@ -5,27 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Chuyến của tôi — Phụ xe</title>
 <link rel="stylesheet" href="/shared/design-tokens.css?v=2" />
-<link rel="stylesheet" href="phu-xe.css?v=31" />
+<link rel="stylesheet" href="phu-xe.css?v=32" />
 <link rel="stylesheet" href="phu-xe-pro.css?v=17" />
+<link rel="stylesheet" href="phu-xe-moi.css?v=5" />
 <link rel="manifest" href="manifest.webmanifest" />
 <script src="phu-xe-theme.js?v=1"></script>
-<style>
-  .xct { margin-bottom: 14px; padding: 14px 16px; border-radius: 16px; background: var(--px-tim-nen, #F2EEFB);
-         border: 1px solid var(--px-vien, rgba(91, 62, 150, 0.14)); }
-  .xct + .xct { margin-top: -6px; }
-  .xct__dau { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .xct__nhan { font-size: 12.5px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: var(--px-tim-chu, #5B3E96); }
-  .xct__tuyen { margin-top: 8px; font-weight: 700; color: var(--color-text-primary); }
-  .xct__loai { margin-top: 2px; font-size: 13.5px; color: var(--color-text-muted); }
-  .xct__dn { list-style: none; margin: 10px 0 0; padding: 10px 0 0; border-top: 1px dashed var(--px-vien, rgba(91, 62, 150, 0.2));
-             display: grid; gap: 6px; }
-  .xct__dn li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 14px; color: var(--color-text-primary); }
-  .xct__vai { min-width: 52px; font-size: 12.5px; color: var(--color-text-muted); }
-  .xct__dn a { margin-left: auto; font-weight: 700; color: var(--px-tim-chu, #5B3E96); text-decoration: none; white-space: nowrap; }
-  .xct--trong { color: var(--color-text-primary); font-size: 14px; }
-  .xct--nghi { background: var(--px-cam-nen, #FFF4E0); }
-  .xct--nghi .xct__nhan { color: var(--px-cam-chu, #8A5000); }
-</style>
 </head>
 <body class="phu-xe-page">
   <div class="app-shell">
@@ -40,15 +24,13 @@
   </div>
 
   <div class="container container--pull-up">
-    <div class="card">
-      <div id="xe-cua-toi" aria-live="polite"></div>
-      <div class="search-box" style="position:static;padding:0 0 12px;">
-        <input class="input-field" type="search" id="o-tim-kiem" inputmode="search" autocomplete="off"
-               placeholder="Tìm tuyến, biển số, giờ, trạng thái..." aria-label="Tìm chuyến xe" />
-      </div>
-      <div id="danh-sach-chuyen" class="trip-list" aria-live="polite">
-        <div class="sk-khoi" aria-hidden="true"><div class="sk-the"></div><div class="sk-the"></div><div class="sk-the"></div></div>
-      </div>
+    <div id="xe-cua-toi" aria-live="polite"></div>
+    <div class="ct-tim">
+      <input class="input-field" type="search" id="o-tim-kiem" inputmode="search" autocomplete="off"
+             placeholder="Tìm tuyến, biển số, giờ, trạng thái..." aria-label="Tìm chuyến xe" />
+    </div>
+    <div id="danh-sach-chuyen" aria-live="polite">
+      <div class="sk-khoi" aria-hidden="true"><div class="sk-the"></div><div class="sk-the"></div><div class="sk-the"></div></div>
     </div>
   </div>
   </div>
@@ -70,26 +52,52 @@
       return String(giaTri ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     }
 
-    const NHAN_TRANG_THAI = {
-      chua_khoi_hanh: "Chưa khởi hành",
-      dang_chay: "Đang chạy",
-      gap_su_co: "Đang gặp sự cố",
-    };
-
-    // Nhãn + màu theo pha thật của chuyến (đang dừng / đang di chuyển / bến mở...) thay cho "Đang chạy" chung chung
-    function nhanChuyen(c) {
-      if (c.trang_thai === "dang_chay") return c.dang_di_chuyen ? ["Đang di chuyển", "pill--success"] : ["Xe đang dừng", "pill--success"];
-      if (c.trang_thai === "gap_su_co") return ["Đang gặp sự cố", "pill--dark"];
-      if (c.trang_thai === "chua_khoi_hanh") {
-        const bay = Date.now();
-        if (bay >= new Date(c.gio_khoi_hanh).getTime()) return ["Đến giờ chạy", "pill--primary"];
-        if (bay >= new Date(c.gio_mo_ben).getTime()) return ["Bến đã mở", "pill--primary"];
-      }
-      return [NHAN_TRANG_THAI[c.trang_thai] || c.trang_thai, "pill--primary"];
+    // ---------- Ngày giờ theo giờ Việt Nam ----------
+    const MUI_GIO = "Asia/Ho_Chi_Minh";
+    const THU_DAY_DU = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
+    function phan(iso) {
+      const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: MUI_GIO, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
+        .formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
+      return { nam: p.year, thang: p.month, ngay: p.day, gio: p.hour, phut: p.minute };
+    }
+    const khoaNgay = (iso) => { const p = phan(iso); return `${p.nam}-${p.thang}-${p.ngay}`; };
+    const gioPhut = (iso) => { const p = phan(iso); return `${p.gio}:${p.phut}`; };
+    const ngayNgan = (iso) => { const p = phan(iso); return `${p.ngay}/${p.thang}`; };
+    // Đầu khối ngày giống trang Chuyến của quản lý / Gán xe của điều độ viên: ô số ngày + thứ + "Hôm nay · dd/mm/yyyy"
+    function dauNgay(khoa, soChuTrinh) {
+      const homNay = khoaNgay(new Date().toISOString());
+      const cach = Math.round((Date.parse(khoa + "T00:00:00Z") - Date.parse(homNay + "T00:00:00Z")) / 86400000);
+      const [nam, th, ng] = khoa.split("-");
+      const nhan = cach === 0 ? "Hôm nay · " : cach === 1 ? "Ngày mai · " : cach === -1 ? "Hôm qua · " : "";
+      return `
+        <h2 class="ct-ngay__dau${cach === 0 ? " ct-ngay__dau--nay" : cach < 0 ? " ct-ngay__dau--qua" : ""}">
+          <span class="ct-ngay__so"><b>${ng}</b><small>Th${Number(th)}</small></span>
+          <span class="ct-ngay__ten"><strong>${THU_DAY_DU[new Date(khoa + "T00:00:00Z").getUTCDay()]}</strong><span>${nhan}${ng}/${th}/${nam}</span></span>
+          <span class="ct-ngay__dem">${soChuTrinh} chu trình</span>
+        </h2>`;
+    }
+    // Thẻ chu trình lấy màu viền theo chặng "nặng" nhất: chặn > chờ > đi được / đang chạy
+    function lopThe(chang) {
+      const lop = chang.map((c) => trangThaiChang(c)[1]);
+      return ["chan", "cho", "dang-chay", "di-duoc"].find((l) => lop.includes(l)) || "";
     }
 
-    function dinhDangGio(iso) {
-      return window.phuXe.ngayGio(iso);
+    // ---------- Trạng thái từng chặng ----------
+    // [nhãn, lớp màu (di-duoc | dang-chay | cho | chan | ""), lý do nếu bị chặn]
+    function trangThaiChang(c) {
+      if (c.trang_thai === "dang_chay") return [c.dang_di_chuyen ? "Đang di chuyển" : "Xe đang dừng", "dang-chay", ""];
+      if (c.trang_thai === "gap_su_co") return ["Gặp sự cố", "chan", ""];
+      if (c.xe_dang_ban) {
+        return c.xe_dang_ban.trang_thai === "gap_su_co"
+          ? ["Chờ xử lý sự cố", "chan", `Xe đang gặp sự cố ở chuyến ${c.xe_dang_ban.ma} — chưa xuất phát được`]
+          : ["Chờ xe về", "cho", `Xe đang chạy chuyến ${c.xe_dang_ban.ma}`];
+      }
+      if (c.bao_xe_hong_luc) return ["Đã báo xe hỏng", "chan", "Chờ điều độ viên xử lý"];
+      if (c.dang_hoan) return ["Đang hoãn", "chan", ""];
+      const bay = Date.now();
+      if (bay >= new Date(c.gio_khoi_hanh).getTime()) return ["Đến giờ chạy", "di-duoc", ""];
+      if (bay >= new Date(c.gio_mo_ben).getTime()) return ["Bến đã mở", "di-duoc", ""];
+      return ["Chưa khởi hành", "", ""];
     }
 
     // Bỏ dấu + hạ chữ thường để gõ "chua khoi hanh" vẫn ra "Chưa khởi hành"
@@ -103,27 +111,28 @@
 
     const NHAN_VAI = { tai_xe: "Tài xế", phu_xe: "Phụ xe" };
 
-    // Xe mình đang thuộc biên chế, tuyến của xe và người đi cùng (gọi được ngay)
+    // ---------- Xe của tôi: biển số, tuyến, người đi cùng + điều độ viên (bấm để gọi) ----------
     function veXeCuaToi() {
       const o = document.getElementById("xe-cua-toi");
       if (xeCuaToi === null) { o.innerHTML = ""; return; }
       if (!xeCuaToi.length) {
-        o.innerHTML = '<div class="xct xct--trong">Bạn chưa được xếp vào biên chế xe nào. Hãy liên hệ quản lý.</div>';
+        o.innerHTML = '<div class="ct-xe"><span class="ct-xe__tuyen">Bạn chưa được xếp vào biên chế xe nào. Hãy liên hệ quản lý.</span></div>';
         return;
       }
       o.innerHTML = xeCuaToi.map((b) => {
         const nghi = b.trang_thai === "tam_nghi";
+        const lienHe = [
+          ...b.dong_nghiep.map((d) => [NHAN_VAI[d.chuc_danh] || d.chuc_danh, d.ho_ten, d.so_dien_thoai]),
+          ...(b.dieu_do_vien || []).map((d) => ["Điều độ", d.ho_ten, d.so_dien_thoai]),
+        ];
         return `
-          <section class="xct${nghi ? " xct--nghi" : ""}">
-            <div class="xct__dau">
-              <span class="xct__nhan">${nghi ? "Đang tạm nghỉ ở xe" : b.loai === "tam_thoi" ? "Xe chạy tạm thời" : "Xe của bạn"}</span>
-              <span class="chip-bien">${esc(b.bien_so)}</span>
-            </div>
-            <div class="xct__tuyen">${b.tuyen_id ? `Tuyến ${esc(b.ma_tuyen)} · ${esc(b.ten_tuyen)}` : "Xe dự phòng"}</div>
-            ${b.ten_loai_xe ? `<div class="xct__loai">${esc(b.ten_loai_xe)}</div>` : ""}
-            ${b.dong_nghiep.length ? `<ul class="xct__dn">${b.dong_nghiep.map((d) => `
-              <li><span class="xct__vai">${NHAN_VAI[d.chuc_danh] || esc(d.chuc_danh)}</span><span>${esc(d.ho_ten)}</span>
-                <a href="tel:${esc(d.so_dien_thoai)}" aria-label="Gọi ${esc(d.ho_ten)}">${esc(d.so_dien_thoai)}</a></li>`).join("")}</ul>` : ""}
+          <section class="ct-xe${nghi ? " ct-xe--nghi" : ""}">
+            <span class="ct-xe__nhan">${nghi ? "Đang tạm nghỉ ở xe" : b.loai === "tam_thoi" ? "Xe chạy tạm thời" : "Xe của bạn"}</span>
+            <span class="ct-xe__bien">${esc(b.bien_so)}</span>
+            <span class="ct-xe__tuyen">${b.tuyen_id ? `${esc(b.ma_tuyen)} · ${esc(b.ten_tuyen)}` : "Xe dự phòng"}</span>
+            ${b.ten_loai_xe ? `<span class="ct-xe__phu">${esc(b.ten_loai_xe)}</span>` : ""}
+            ${lienHe.length ? `<div class="ct-xe__dn">${lienHe.map(([vai, ten, sdt]) => `
+              <a href="tel:${esc(sdt)}" aria-label="Gọi ${esc(vai)} ${esc(ten)}"><small>${esc(vai)}</small><b>${esc(ten)}</b><small>${esc(sdt)}</small></a>`).join("")}</div>` : ""}
           </section>`;
       }).join("");
     }
@@ -143,51 +152,86 @@
       taiDanhSach();
     }
 
+    // ---------- Gom chuyến: chu trình (Đi + Về) → ngày của chặng đầu ----------
+    function gomTheoNgay(ds) {
+      const chuTrinh = new Map();
+      ds.forEach((c) => {
+        const k = c.chu_trinh_id || c.id;
+        if (!chuTrinh.has(k)) chuTrinh.set(k, []);
+        chuTrinh.get(k).push(c);
+      });
+      const ngay = new Map();
+      [...chuTrinh.values()]
+        .map((chang) => chang.sort((a, b) => new Date(a.gio_khoi_hanh) - new Date(b.gio_khoi_hanh)))
+        .sort((a, b) => new Date(a[0].gio_khoi_hanh) - new Date(b[0].gio_khoi_hanh))
+        .forEach((chang) => {
+          const k = khoaNgay(chang[0].gio_khoi_hanh);
+          if (!ngay.has(k)) ngay.set(k, []);
+          ngay.get(k).push(chang);
+        });
+      return ngay;
+    }
+
+    function veChang(c, khoaNgayThe) {
+      const [nhan, lop, lyDo] = trangThaiChang(c);
+      const khacNgay = khoaNgay(c.gio_khoi_hanh) !== khoaNgayThe;
+      const tuyen = c.ten_diem_di && c.ten_diem_den ? `${c.ten_diem_di} → ${c.ten_diem_den}` : c.tuyen_ten;   // esc ở chỗ in
+      return `
+        <a class="ct-chang${lop ? ` ct-chang--${lop}` : ""}" href="chuyen-dang-chay.html?chuyen_id=${encodeURIComponent(c.id)}">
+          <span class="ct-chang__chieu${c.chieu === "nguoc" ? " ct-chang__chieu--ve" : ""}">${c.chieu === "nguoc" ? "Về" : "Đi"}</span>
+          <span class="ct-chang__gio"><b>${gioPhut(c.gio_khoi_hanh)}</b><small>${ngayNgan(c.gio_khoi_hanh)}${khacNgay ? " (hôm sau)" : ""}</small></span>
+          <span class="ct-chang__giua">
+            <div class="ct-chang__tuyen">${esc(tuyen)}</div>
+            ${lyDo ? `<div class="ct-chang__ly-do">${esc(lyDo)}</div>` : ""}
+          </span>
+          <span class="ct-chang__tt">${esc(nhan)}</span>
+        </a>`;
+    }
+
     function veDanhSach() {
       const el = document.getElementById("danh-sach-chuyen");
       if (danhSachChuyen.length === 0) {
         const xeDangLam = (xeCuaToi || []).find((b) => b.trang_thai === "dang_hoat_dong");
-        el.innerHTML = `<p class="empty-state" style="grid-column:1/-1;">${
+        el.innerHTML = `<p class="ct-trong">${
           xeCuaToi && !xeDangLam ? "Chưa có chuyến vì bạn chưa thuộc xe nào đang hoạt động." :
           xeDangLam ? `Xe ${esc(xeDangLam.bien_so)} hiện không có chuyến nào đang/sắp chạy.` :
           "Hiện không có chuyến nào đang/sắp chạy thuộc xe bạn phụ trách."}</p>`;
         return;
       }
       const tuKhoa = chuanHoa(document.getElementById("o-tim-kiem").value).trim();
-      const hienThi = !tuKhoa
-        ? danhSachChuyen
-        : danhSachChuyen.filter((c) =>
-            chuanHoa(`${c.tuyen_ten} ${c.bien_so} ${c.ma ?? ""} ${dinhDangGio(c.gio_khoi_hanh)} ${nhanChuyen(c)[0]}`).includes(tuKhoa)
-          );
-      if (hienThi.length === 0) {
-        el.innerHTML = '<p class="empty-state" style="grid-column:1/-1;">Không tìm thấy chuyến phù hợp.</p>';
-        return;
-      }
-      {
-        el.innerHTML = hienThi
-          .map(
-            (c) => `
-          <a class="trip-card" href="chuyen-dang-chay.html?chuyen_id=${encodeURIComponent(c.id)}">
-            <div class="trip-route">${esc(c.tuyen_ten)}</div>
-            <div class="trip-gio">Khởi hành <b>${dinhDangGio(c.gio_khoi_hanh)}</b></div>
-            <div class="trip-meta">
-              <span class="chip-bien">${esc(c.bien_so)}</span>
-              <span class="pill ${nhanChuyen(c)[1]}">${esc(nhanChuyen(c)[0])}</span>
-              ${c.dang_hoan ? '<span class="pill pill--dark">Đang hoãn</span>' : ""}
-            </div>
-          </a>`
-          )
-          .join("");
-      }
+      const khop = (c) => chuanHoa(`${c.tuyen_ten} ${c.ma_tuyen ?? ""} ${c.bien_so} ${c.ma ?? ""} ${c.ten_diem_di ?? ""} ${c.ten_diem_den ?? ""} ${gioPhut(c.gio_khoi_hanh)} ${ngayNgan(c.gio_khoi_hanh)} ${trangThaiChang(c)[0]}`).includes(tuKhoa);
+      const ngay = gomTheoNgay(danhSachChuyen);
+      const html = [...ngay.entries()].map(([khoa, dsChuTrinh]) => {
+        const hien = tuKhoa ? dsChuTrinh.filter((chang) => chang.some(khop)) : dsChuTrinh;
+        if (!hien.length) return "";
+        return `
+          <section class="ct-ngay">
+            ${dauNgay(khoa, hien.length)}
+            <div class="ct-ngay__ds">${hien.map((chang) => {
+              const d = chang[0];
+              const lop = lopThe(chang);
+              return `
+                <article class="ct-the${lop ? ` ct-the--${lop}` : ""}">
+                  <header class="ct-the__dau">
+                    <span class="ct-the__tuyen">${d.ma_tuyen ? `${esc(d.ma_tuyen)} · ` : ""}${esc(d.tuyen_ten)}</span>
+                    <span class="ct-the__bien">${esc(d.bien_so)}</span>
+                    ${chang.some((c) => c.xe_chay_thay) ? '<span class="ct-the__thay">xe chạy thay</span>' : ""}
+                  </header>
+                  <div class="ct-the__ds">${chang.map((c) => veChang(c, khoa)).join("")}</div>
+                </article>`;
+            }).join("")}</div>
+          </section>`;
+      }).join("");
+      el.innerHTML = html || '<p class="ct-trong">Không tìm thấy chuyến phù hợp.</p>';
     }
 
     async function taiDanhSach() {
       try {
-        const truoc = new Map(danhSachChuyen.map((c) => [c.id, nhanChuyen(c)[0]]));
+        const truoc = new Map(danhSachChuyen.map((c) => [c.id, trangThaiChang(c)[0]]));
         danhSachChuyen = await apiGet("/phu-xe/chuyen-cua-toi");
         daTaiChuyen = true;
         // Chuyến nào vừa chuyển sang "Bến đã mở" / "Đến giờ chạy" so với lần tải trước → chuông nhắc
-        if (danhSachChuyen.some((c) => truoc.has(c.id) && truoc.get(c.id) !== nhanChuyen(c)[0] && ["Bến đã mở", "Đến giờ chạy"].includes(nhanChuyen(c)[0]))) window.phuXe.am("nhacNho");
+        if (danhSachChuyen.some((c) => truoc.has(c.id) && truoc.get(c.id) !== trangThaiChang(c)[0] && ["Bến đã mở", "Đến giờ chạy"].includes(trangThaiChang(c)[0]))) window.phuXe.am("nhacNho");
         veDanhSach();
       } catch (err) {
         document.getElementById("danh-sach-chuyen").innerHTML = `<p class="text-error" role="alert">${esc(err.message)}</p>`;

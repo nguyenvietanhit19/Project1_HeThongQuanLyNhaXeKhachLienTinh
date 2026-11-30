@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Thống kê — Phụ xe</title>
 <link rel="stylesheet" href="/shared/design-tokens.css?v=2" />
-<link rel="stylesheet" href="phu-xe.css?v=31" />
+<link rel="stylesheet" href="phu-xe.css?v=32" />
 <link rel="stylesheet" href="phu-xe-pro.css?v=17" />
+<link rel="stylesheet" href="phu-xe-moi.css?v=5" />
 <link rel="manifest" href="manifest.webmanifest" />
 <script src="phu-xe-theme.js?v=1"></script>
 <style>
@@ -201,35 +202,94 @@
       taiThongKe();
     });
 
-    // Mỗi chuyến 1 dòng gọn (tuyến, giờ, số vé, doanh thu); bấm vào mở trang tổng quan của chuyến đó.
+    // ---------- Chuyến đã chạy: theo ngày → chu trình (Đi / Về), giống trang "Chuyến của tôi" ----------
+    const MUI_GIO = "Asia/Ho_Chi_Minh";
+    const THU_DAY_DU = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
+    function phanGio(iso) {
+      const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: MUI_GIO, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
+        .formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
+      return { nam: p.year, thang: p.month, ngay: p.day, gio: p.hour, phut: p.minute };
+    }
+    const khoaNgay = (iso) => { const p = phanGio(iso); return `${p.nam}-${p.thang}-${p.ngay}`; };
+    const gioPhut = (iso) => { const p = phanGio(iso); return `${p.gio}:${p.phut}`; };
+    const ngayNgan = (iso) => { const p = phanGio(iso); return `${p.ngay}/${p.thang}`; };
+    function dauNgay(khoa, ghiChu) {
+      const homNay = khoaNgay(new Date().toISOString());
+      const cach = Math.round((Date.parse(khoa + "T00:00:00Z") - Date.parse(homNay + "T00:00:00Z")) / 86400000);
+      const [nam, th, ng] = khoa.split("-");
+      const nhan = cach === 0 ? "Hôm nay · " : cach === -1 ? "Hôm qua · " : "";
+      return `
+        <h3 class="ct-ngay__dau${cach === 0 ? " ct-ngay__dau--nay" : ""}">
+          <span class="ct-ngay__so"><b>${ng}</b><small>Th${Number(th)}</small></span>
+          <span class="ct-ngay__ten"><strong>${THU_DAY_DU[new Date(khoa + "T00:00:00Z").getUTCDay()]}</strong><span>${nhan}${ng}/${th}/${nam}</span></span>
+          <span class="ct-ngay__dem">${ghiChu}</span>
+        </h3>`;
+    }
+    const LOP_CHANG = { hoan_thanh: "di-duoc", dang_chay: "dang-chay", gap_su_co: "chan", da_huy: "chan" };
+
+    function veChangDaChay(c, khoaThe) {
+      const [nhan] = NHAN_CHUYEN[c.trang_thai] || [c.trang_thai];
+      const tuyen = c.ten_diem_di && c.ten_diem_den ? `${c.ten_diem_di} → ${c.ten_diem_den}` : c.tuyen_ten;
+      const khacNgay = khoaThe === null || khoaNgay(c.gio_khoi_hanh) !== khoaThe;
+      return `
+        <a class="ct-chang ct-chang--${LOP_CHANG[c.trang_thai] || ""}" href="chi-tiet-chuyen.html?chuyen_id=${encodeURIComponent(c.id)}&ve=thong-ke">
+          <span class="ct-chang__chieu${c.chieu === "nguoc" ? " ct-chang__chieu--ve" : ""}">${c.chieu === "nguoc" ? "Về" : "Đi"}</span>
+          <span class="ct-chang__gio"><b>${gioPhut(c.gio_khoi_hanh)}</b><small>${ngayNgan(c.gio_khoi_hanh)}${khacNgay && khoaThe !== null ? " (hôm sau)" : ""}</small></span>
+          <span class="ct-chang__giua">
+            <div class="ct-chang__tuyen">${esc(tuyen)}</div>
+            <div class="tk-so">
+              <span><b>${c.so_ve_ban}</b>${c.tong_ghe ? `/${c.tong_ghe}` : ""} vé</span>
+              <span><b>${Number(c.doanh_thu).toLocaleString("vi-VN")}</b>đ</span>
+              <span><b>${c.so_don_hang}</b> đơn hàng</span>
+            </div>
+          </span>
+          <span class="ct-chang__tt">${esc(nhan)}</span>
+        </a>`;
+    }
+
     function veChuyenDaChay(ds, tong = ds.length) {
       document.getElementById("khu-chuyen-da-chay").hidden = false;
       document.getElementById("tk-loc").hidden = tong === 0;
       document.getElementById("dem-chuyen").textContent = ds.length === tong ? tong : `${ds.length}/${tong}`;
-      document.getElementById("ds-chuyen-da-chay").innerHTML = ds.length
-        ? ds.map((c) => {
-            const [nhan, lop] = NHAN_CHUYEN[c.trang_thai] || [c.trang_thai, ""];
-            const gio = window.phuXe.ngayGio(c.gio_khoi_hanh);
-            return `
-              <a class="chuyen-the" href="chi-tiet-chuyen.html?chuyen_id=${encodeURIComponent(c.id)}&ve=thong-ke">
-                <span class="chuyen-the__dau">
-                  <span class="chuyen-the__ten">${esc(c.tuyen_ten)}</span>
-                  <span class="badge ${lop}">${esc(nhan)}</span>
-                </span>
-                <span class="chuyen-the__gio">
-                  <span class="chip-chieu chip-chieu--${c.chieu === "nguoc" ? "nguoc" : "xuoi"}">${c.chieu === "nguoc" ? "← Chiều ngược" : "Chiều xuôi →"}</span>
-                  <span class="chuyen-the__ngay">${esc(window.phuXe.ngay(c.gio_khoi_hanh))}</span>
-                  <span class="chuyen-the__luc">${esc(window.phuXe.gio(c.gio_khoi_hanh))}</span>
-                </span>
-                <span class="so-hang">
-                  <span class="so-o so-o--ve"><i>Vé bán</i><b>${c.so_ve_ban}${c.tong_ghe ? `<small>/${c.tong_ghe}</small>` : ""}</b></span>
-                  <span class="so-o so-o--tien"><i>Doanh thu</i><b>${Number(c.doanh_thu).toLocaleString("vi-VN")}<small>đ</small></b></span>
-                  <span class="so-o so-o--hang"><i>Đơn hàng</i><b>${c.so_don_hang}</b></span>
-                </span>
-                ${c.ma ? `<span class="chuyen-the__ma">Mã ${esc(c.ma)}</span>` : ""}
-              </a>`;
-          }).join("")
-        : `<p class="empty-state">${tong ? "Không có chuyến nào khớp bộ lọc." : "Không có chuyến nào trong khoảng ngày này."}</p>`;
+      const el = document.getElementById("ds-chuyen-da-chay");
+      if (!ds.length) {
+        el.innerHTML = `<p class="ct-trong">${tong ? "Không có chuyến nào khớp bộ lọc." : "Không có chuyến nào trong khoảng ngày này."}</p>`;
+        return;
+      }
+      const sapXep = document.getElementById("tk-sap-xep").value;
+      // Sắp theo doanh thu / vé / hàng: 1 danh sách phẳng (mỗi dòng ghi ngày) để giữ đúng thứ hạng
+      if (sapXep !== "moi" && sapXep !== "cu") {
+        el.innerHTML = `<div class="ct-the__ds">${ds.map((c) => veChangDaChay(c, null)).join("")}</div>`;
+        return;
+      }
+      const chuTrinh = new Map();
+      ds.forEach((c) => {
+        const k = c.chu_trinh_id || c.id;
+        if (!chuTrinh.has(k)) chuTrinh.set(k, []);
+        chuTrinh.get(k).push(c);
+      });
+      const tang = (a, b) => new Date(a.gio_khoi_hanh) - new Date(b.gio_khoi_hanh);
+      const nhom = [...chuTrinh.values()].map((chang) => chang.sort(tang));
+      nhom.sort((a, b) => (sapXep === "cu" ? tang(a[0], b[0]) : tang(b[0], a[0])));
+      const ngay = new Map();
+      nhom.forEach((chang) => {
+        const k = khoaNgay(chang[0].gio_khoi_hanh);
+        if (!ngay.has(k)) ngay.set(k, []);
+        ngay.get(k).push(chang);
+      });
+      el.innerHTML = [...ngay.entries()].map(([khoa, dsChuTrinh]) => {
+        const ve = dsChuTrinh.flat().reduce((s, c) => s + c.so_ve_ban, 0);
+        const tien = dsChuTrinh.flat().reduce((s, c) => s + Number(c.doanh_thu), 0);
+        return `
+          <section class="ct-ngay">
+            ${dauNgay(khoa, `${ve} vé · ${tien.toLocaleString("vi-VN")}đ`)}
+            <div class="ct-ngay__ds">${dsChuTrinh.map((chang) => `
+              <article class="ct-the ct-the--${chang.some((c) => c.trang_thai === "gap_su_co" || c.trang_thai === "da_huy") ? "chan" : "di-duoc"}">
+                <header class="ct-the__dau"><span class="ct-the__tuyen">${chang[0].ma_tuyen ? `${esc(chang[0].ma_tuyen)} · ` : ""}${esc(chang[0].tuyen_ten)}</span></header>
+                <div class="ct-the__ds">${chang.map((c) => veChangDaChay(c, khoa)).join("")}</div>
+              </article>`).join("")}</div>
+          </section>`;
+      }).join("");
     }
 
     document.getElementById("form-loc").addEventListener("submit", (e) => {
