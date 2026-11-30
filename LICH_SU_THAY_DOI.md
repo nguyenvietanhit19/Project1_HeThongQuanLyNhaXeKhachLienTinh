@@ -8,7 +8,7 @@ Nhật ký các nhánh do **Vanh** làm (cùng Claude Code): vấn đề, lý do
 
 | # | Nhánh | PR | Thời gian | Trạng thái | Nội dung chính |
 |---|---|---|---|---|---|
-| 1 | `feature/vanh-su-co-va-dieu-do` | — | 29/11 03:39 – nay | **Đang làm, chưa merge** | Điều độ viên 4 tab (Tổng quan, Điều hành, Gán xe, Tra cứu); gỡ xe; đổi xe khi đã quá giờ; báo / bỏ hoãn |
+| 1 | `feature/vanh-su-co-va-dieu-do` | — | 29/11 03:39 – 30/11 | **Đã push, chờ merge** | Điều độ viên 4 tab (Tổng quan, Điều hành, Gán xe, Tra cứu); gỡ xe; đổi xe khi đã quá giờ; báo / bỏ hoãn; phụ xe báo xe hỏng trước giờ chạy, gọi điều độ viên, xem diễn biến xử lý |
 | 2 | `feature/vanh-phan-quyen-vai-tro` | #70 | 29/11 02:53 – 03:38 | Đã merge | Quản lý chỉ giám sát, không làm thay vai trò khác; nút "Nhắc điều độ viên phụ trách" |
 | 3 | `feature/vanh-tra-cuu-bien-che` | #69 | 29/11 02:03 – 02:52 | Đã merge | Tra cứu ai thuộc xe nào, tuyến nào; Tổng quan quản lý nhân sự; hộp chi tiết hồ sơ, thêm ảnh |
 | 4 | `feature/vanh-xu-ly-su-co` | #68 | 26/11 08:34 – 29/11 02:01 | Đã merge | Tìm kiếm, bộ lọc trang Gán xe; "không đến" do phụ xe xác nhận, bỏ 2 job tự động |
@@ -21,8 +21,9 @@ Tổng hợp việc còn mở của mọi nhánh ở [mục 6](#6-việc-còn-m�
 ## 1. `feature/vanh-su-co-va-dieu-do`: giao diện điều độ viên, xe hỏng trước giờ chạy
 
 - **Tạo nhánh từ:** `main` tại `7e6df8a` (PR #70), 29/11.
-- **Trạng thái:** đã commit, push lên nhánh; **chưa merge**, còn làm tiếp trên nhánh này.
-- **Ai cần đọc:** người phụ trách **điều độ viên** (trang mới, đổi trang mặc định khi đăng nhập) và **phụ xe** (menu ☰, "Tài khoản của tôi", trang "Chuyến của tôi").
+- **Trạng thái:** phần a–f push 29/11; phần g–l (nhóm A sự cố phía phụ xe; xe kẹt ở chuyến khác, giao diện phụ xe mới; tìm theo biển số; xử lý sự cố giữa đường; điều xe thay 1 lần + bảng xử lý sự cố; đồng bộ tài liệu) push 30/11. **Chờ Vanh merge** — việc còn lại làm ở nhánh mới (nhánh này đã làm quá nhiều việc).
+- **Ai cần đọc:** người phụ trách **điều độ viên** (trang mới, đổi trang mặc định khi đăng nhập) và **phụ xe** (menu ☰, "Tài khoản của tôi", trang "Chuyến của tôi", **trang Chuyến đang chạy**: nút báo xe hỏng, khối điều độ viên, diễn biến).
+- **Có migration mới:** `20261129_1000_su_kien_chuyen_bao_xe_hong.sql`, `20261130_1000_xu_ly_su_co_giua_duong.sql`, `20261130_1100_dieu_xe_thay_mot_lan.sql` — DB local phải chạy `yoyo apply` (Render tự chạy khi deploy).
 
 ### 1.1. Lịch sử
 
@@ -36,6 +37,15 @@ Tổng hợp việc còn mở của mọi nhánh ở [mục 6](#6-việc-còn-m�
 | 29/11 | Vanh: điều độ viên và phụ xe không xem được **mã nhân viên** và **tuyến phụ trách** | **Đã làm** (mục 1.3, phần e) |
 | 29/11 | Vanh: danh sách ghi "Chưa có vé" nhưng chi tiết có vé; chuyến vẫn có giá dù không còn bộ giá | **Lỗi code:** danh sách chỉ đếm vé giữ chỗ / đã trả nên chuyến đã chạy ra 0 → thêm `so_ve` (cả vé đã đi, "không đến" đã thu tiền), sơ đồ ghế và bảng Điều hành đếm cùng kiểu; điều kiện sửa / xóa chuyến giữ nguyên. **Lỗi dữ liệu mẫu:** bộ giá hết hạn 20/11, 599/1.523 vé đón-trả cùng khu vực → thêm bộ giá 21/11–31/12 (giá gốc như cũ), làm lại điểm đón/trả + giá mọi vé theo đúng quy tắc đặt vé; tiền vé 449 → 903 triệu. Chỉ DB dev (đã sao lưu), không có trong git |
 | 29/11 | Vanh: ở tab Chuyến của quản lý, chuyến **đã hoàn thành** khó nhận ra khi lướt | **Đã làm** (mục 1.3, phần f). Bỏ luôn ô số trống ở cột không có chuyến trên bảng Điều hành |
+| 29/11 | Commit, push phần a–f (4 commit, `bec7558` → `181d7e4`) | Làm tiếp trên nhánh này |
+| 29/11 | Vanh nhờ rà UI / UX phụ xe (tập trung điện thoại, máy tính bảng) | Chia 3 nhóm: **A** sự cố (không báo được xe hỏng trước giờ chạy; không có số điều độ viên; gặp sự cố / đang hoãn không biết diễn biến, lý do), **B** khó dùng trên điện thoại (nút Back Android, chữ nhỏ, cột trái dính trên máy tính bảng ngang, trang báo hư hỏng hàng), **C** nên có |
+| 30/11 | Vanh: xe đang gặp sự cố mà chuyến sau của xe tới giờ vẫn **xuất phát được**; danh sách chuyến phụ xe chưa khoa học, muốn theo **chu trình và từng ngày**, có thể đổi phong cách toàn bộ phụ xe | **Đã làm** (mục 1.3, phần h). Vanh chọn: dòng thời gian, đổi toàn bộ phụ xe; phong cách sáng tối giản rồi đổi sang **tông tím đồng bộ các vai trò khác** (trắng xám khó nhìn) |
+| 30/11 | Bàn xử lý sự cố giữa đường của điều độ viên | Vanh chốt: hàng gửi đi theo khách sang xe thay; **không bắt buộc cùng loại xe** (cả đổi xe trước giờ chạy lẫn giữa đường) — chỉ cảnh báo, điều độ viên tự quyết; sự cố nhỏ sửa được tại chỗ **không cần báo**, chỉ báo khi xe không tự đi tiếp được; mốc 3 tiếng chỉ là điều kiện, **hoàn tiền do điều độ viên bấm**; điều xe thay thì xe hỏng tự chuyển bảo trì, xe thay nhận các chuyến của xe hỏng, quản lý nhận ra chuyến dùng xe thay thế; có nút **Báo trễ**; có ô **"Xe dừng từ lúc"**. **Đã làm** (mục 1.3, phần j) |
+| 30/11 | Vanh: xóa chu trình sự cố / trễ để tự test lại (từ chối migration bù giờ điều xe thay cho dữ liệu cũ) | Xóa 4 chuyến hôm nay (chu trình sự cố 11:16 + 19:00, chu trình trễ 11:30 + 19:30), trả 1 đơn hàng demo về chờ vận chuyển, xe 24B3 về hoạt động. Đã sao lưu. Chỉ DB dev |
+| 30/11 | Vanh: rà lại toàn bộ tài liệu chung cho đồng bộ rồi push để merge | **Đã làm** (mục 1.3, phần l) |
+| 30/11 | Vanh: đã điều xe thay vẫn điều thêm được; chuyến có xe thay chưa hiện khác biệt rõ ở phụ xe / điều độ viên; phụ xe gặp sự cố chỉ còn nút gọi + chạy tiếp; muốn bỏ nút gọi, hiện số điện thoại | **Lỗi thật:** điều lần 2 sẽ coi xe thay (đang khỏe) là xe hỏng và chuyển nó sang bảo trì. **Đã làm** (mục 1.3, phần k) |
+| 30/11 | Vanh: trang Gán xe báo "Đã có lỗi hệ thống" | **Lỗi do phần h:** thêm mã cần chú ý `xe_dang_su_co` (xe đang gặp sự cố ở chuyến khác) nhưng quên khai báo trong schema `CanChuY` → `GET /dieu-do/chu-trinh` trả 500 khi có chu trình như vậy. Đã sửa schema + nút "Chọn xe thay" cho việc này; thêm test kiểm tra mọi mã cần chú ý đều có trong schema |
+| 29/11 | Vanh: làm nhóm A trước, nhóm B để sau | **Đã làm** (mục 1.3, phần g). Phụ xe báo xe hỏng **không tự hoãn** — điều độ viên quyết định (đúng ý Vanh: thao tác rõ ràng, không tự động) |
 
 
 ### 1.2. Vấn đề và lý do
@@ -87,6 +97,55 @@ Bấm 1 chuyến (ở Điều hành hoặc Tra cứu) mở **hộp chi tiết**:
 - Trạng thái khác giữ màu theo chiều chạy; chuyến đã kết thúc vẫn phân biệt chiều qua nhãn "Xuôi / Ngược".
 - File: `quan-ly/chuyen.html`, `quan-ly/style.css`. Mới kiểm tra cú pháp, chưa có kiểm tra tự động cho giao diện này.
 
+**g) Nhóm A: sự cố phía phụ xe** (migration `20261129_1000`)
+- **Phụ xe báo xe hỏng trước giờ chạy** (chuyến chưa xuất phát, kể cả quá giờ): nút "⚠ Báo xe hỏng, chưa chạy được" → mô tả → điều độ viên phụ trách tuyến nhận thông báo (bấm mở đúng chuyến ở tab Điều hành). **Không tự hoãn.** Trong lúc báo còn mở, nút Xuất phát bị khóa (máy chủ cũng chặn). Đóng báo khi: phụ xe bấm **"Xe đã sửa xong"**, điều độ viên bấm **"Xe vẫn chạy được"**, hoặc điều độ viên đổi / cho xe khác chạy thay / trả xe gốc / gỡ xe.
+- **Điều độ viên:** thẻ ở cột *Cần xử lý ngay* ghi "Phụ xe báo xe hỏng lúc … : mô tả", nút chính "Xe hỏng — xe khác chạy thay" + "Xe vẫn chạy được". Báo hoãn **lưu lý do** (trước đây chỉ gửi cho khách rồi mất).
+- **Liên hệ điều độ viên:** trang chuyến có khối "Điều độ viên phụ trách" (bấm để gọi); thông báo hoãn / xe hỏng / sự cố có nút gọi; "Chuyến của tôi" thêm dòng Điều độ cạnh tài xế, phụ xe. Tuyến chưa có ai thì nhắc liên hệ quản lý.
+- **Diễn biến xử lý** (bảng mới `su_kien_chuyen`): ai làm gì lúc nào — phụ xe báo xe hỏng / báo sự cố; điều độ viên báo hoãn, bỏ hoãn, gán / đổi xe, cho xe chạy thay, trả xe gốc, gỡ xe, xác nhận xe chạy được. Hiện ở trang chuyến của phụ xe và hộp chi tiết của điều độ viên. Mỗi quyết định của điều độ viên **gửi thông báo cho phụ xe** của xe liên quan (đổi xe: cả xe cũ và xe mới).
+- **Thông báo rõ hơn:** đang hoãn ghi lý do; gặp sự cố ghi nguyên nhân + mô tả.
+- **Sửa lỗi kèm theo:** chuyến bị đổi / gỡ sang xe khác thì phụ xe xe cũ mở chuyến bị báo **"Phiên đăng nhập đã hết hạn"** (máy chủ trả 401). Đổi thành 403 + câu "Chuyến này không thuộc xe bạn đang phụ trách (có thể điều độ viên vừa đổi hoặc gỡ xe)".
+- **API mới:** `POST` / `DELETE /phu-xe/chuyen/{id}/bao-xe-hong` (phụ xe báo / xe đã sửa xong), `DELETE /dieu-do/chuyen/{id}/bao-xe-hong` (điều độ viên: xe vẫn chạy được). `GET /phu-xe/chuyen/{id}` trả thêm lý do hoãn, báo xe hỏng, sự cố, điều độ viên, diễn biến; `GET /phu-xe/bien-che-cua-toi` thêm điều độ viên; thẻ điều hành và hộp chi tiết điều độ viên thêm các trường tương ứng.
+
+**h) Xe kẹt ở chuyến khác; giao diện phụ xe mới** (30/11)
+- **Lỗi:** chuyến về (hoặc chuyến sau) của xe đang gặp sự cố vẫn hiện "Đến giờ chạy" và bấm Xuất phát được. **Sửa:** xe chạy chuyến (xe chạy thay nếu có, không thì xe gốc) còn ở chuyến khác đang gặp sự cố / đang chạy chưa xong thì **không xuất phát được** (máy chủ chặn trong `kiem_tra_co_the_xuat_phat`). Trang chuyến của phụ xe: thông báo đỏ nêu chuyến đang giữ xe + nút gọi điều độ viên, nút Xuất phát khóa, nhãn "Chờ xử lý sự cố" / "Chờ xe về". Điều độ viên: vấn đề khẩn "Xe đang gặp sự cố ở chuyến … — cần xe chạy thay", nút chính "Xe hỏng — xe khác chạy thay"; cho xe khác chạy thay là đi được.
+- **Sửa kèm:** thông báo xanh "đã tới giờ chạy — bấm Xuất phát" từng hiện cả khi chuyến đang hoãn / đang báo xe hỏng; nay chỉ hiện khi thật sự đi được.
+- **"Chuyến của tôi" dạng dòng thời gian:** nhóm theo ngày (Hôm nay / Ngày mai / thứ + ngày, chu trình còn dở từ hôm trước ghi "Hôm qua"), mỗi chu trình 1 thẻ gồm chặng ĐI và VỀ (giờ to, điểm đi → điểm đến, nhãn trạng thái màu: xanh đi được, cam chờ, đỏ chặn kèm lý do); chu trình đang/sắp chạy được viền đậm; laptop 2 thẻ một hàng, điện thoại 1 cột. Khối xe gọn: biển số, tuyến, nút gọi tài xế / phụ xe / điều độ viên.
+- **Thẻ chu trình dùng lại kiểu của trang khác** (Vanh chê bản đầu: chỉ chu trình "hiện tại" có đầu tím đậm nên các thẻ khác trông mờ): khối ngày giống trang Chuyến của quản lý (ô số ngày tím, hôm nay cam, ngày đã qua xám; thứ đầy đủ; số chu trình), thẻ chu trình giống trang Gán xe của điều độ viên (thẻ trắng, viền trái màu theo tình trạng: đỏ bị chặn, cam chờ, xanh đi được; mỗi chặng 1 dòng nền nhạt với nhãn **Đi** tím / **Về** xanh ngọc). Mọi thẻ sáng như nhau.
+- **Thống kê:** "Chuyến đã chạy" nhóm theo ngày → chu trình (mỗi ngày ghi tổng vé, doanh thu); sắp theo doanh thu / vé / hàng thì là danh sách phẳng.
+- **Phong cách mới cho mọi trang phụ xe, tông tím đồng bộ các vai trò khác:** file mới `phu-xe-moi.css` nạp sau CSS cũ (chỉ ghi đè): đầu trang tím như sidebar quản lý / điều độ viên (gọn hơn bản cũ), tiêu đề có vạch cam, nền tím rất nhạt, thẻ trắng viền tím mảnh, nút chính màu cam; thẻ chu trình đang / sắp chạy có đầu thẻ tím đậm. Màu trạng thái giữ: xanh đi được, cam chờ, đỏ chặn; chế độ tối vẫn dùng được. Lần đầu làm bản "sáng tối giản" (trắng xám) — Vanh thấy khó nhìn nên đổi sang tông tím ngay trong ngày. **Muốn quay lại phong cách cũ hẳn:** bỏ dòng `<link ... phu-xe-moi.css>` ở 5 trang.
+- **API:** `GET /phu-xe/chuyen-cua-toi` thêm mã chuyến, chu trình, chiều, mã tuyến, điểm đi / đến, xe chạy thay, báo xe hỏng, `xe_dang_ban`; `GET /phu-xe/chuyen/{id}` thêm `xe_dang_ban`; `GET /phu-xe/chuyen-da-chay` thêm chu trình, mã tuyến, điểm đi / đến.
+- **Kiểm tra:** unit test 1.347 đạt (thêm 3); gọi thử API thật (chỉ đọc) trên dữ liệu dev đúng tình huống Vanh gặp — chuyến về 07:00 và 2 chuyến sau của xe 24B3-13333 đều bị chặn bởi chuyến gặp sự cố; giao diện giả lập 17/17 với dữ liệu đó. Chưa xem trên trình duyệt thật.
+
+**i) Quản lý tìm chuyến theo biển số** (30/11)
+- Vanh: quản lý chưa lọc được các chuyến của 1 xe. **Đã làm:** ô tìm kiếm ở tab Chuyến tìm được cả **mã chuyến lẫn biển số** (xe gốc và xe chạy thay), bỏ qua dấu cách / gạch / chấm (gõ "51h1-68688" hay "68688" đều ra xe 51H1 - 68688); kết hợp được với lọc tuyến, chiều, trạng thái, khoảng ngày và thanh số liệu. Thẻ chuyến hiện xe chạy thay ("chạy thay …") nếu có.
+- `GET /quan-ly/chuyen` trả thêm `xe_thuc_te_id`, `bien_so_xe_thuc_te`. File: `repositories/chuyen_xe_repository.py`, `schemas/chuyen_quan_ly_schema.py`, `quan-ly/chuyen.html`, `quan-ly/style.css`.
+- **Dọn DB dev (30/11, Vanh yêu cầu):** xóa 26 chuyến chưa khởi hành / gặp sự cố (23 chuyến sắp chạy 30/11–05/12, chu trình gặp sự cố 29/11, chuyến hoãn 08:00 30/11); giữ 142 chuyến hoàn thành + 1 chuyến demo đã hủy; 2 đơn hàng demo đã chất lên chuyến sự cố trả về "chờ vận chuyển". Đã sao lưu trước khi xóa. Chỉ DB dev.
+
+**j) Xử lý sự cố giữa đường — UC-19** (30/11, migration `20261130_1000`)
+- **Phụ xe:** nút đổi tên **"⚠ Xe không đi tiếp được — báo điều độ viên"** (chỉ báo khi không tự sửa được), hộp báo có ô **"Xe dừng từ lúc"** (mặc định bây giờ, chỉnh lùi được; máy chủ chặn giờ tương lai / trước lúc xuất phát). Nút **"⏱ Báo trễ"** (chọn trễ 10 phút–2 tiếng + lý do) báo khách và điều độ viên, không đổi trạng thái chuyến. Khi gặp sự cố: thông báo đỏ ghi giờ dừng + nút **"Xe chạy tiếp được"**.
+- **Điều độ viên** (hộp chi tiết chuyến gặp sự cố, tab Điều hành / Tra cứu): **Điều xe thay thế** (hộp chọn xe: xe điều được, xe bị khóa kèm lý do — đang ở chuyến khác / trùng lịch / không hoạt động; khác loại xe và thiếu nhân sự chỉ cảnh báo; hỏi lại trước khi chọn xe khác loại), **Cho chạy tiếp**, **Cập nhật tình hình** (nội dung + giờ dự kiến chạy lại), **Đổi nguyên nhân** (khóa sau khi đã hoàn vì chờ lâu), **Hoàn 100% (chờ quá 3 tiếng)** — chỉ lỗi nhà xe, nút mờ tới khi xe dừng đủ 3 tiếng, **Hủy phần còn lại** — chỉ khách quan, bắt buộc lý do. Thẻ chuyến ghi "Xe dừng từ … — đã …" và nhắc khi đủ 3 tiếng.
+- **Điều xe thay:** xe hỏng tự chuyển **bảo trì**; xe thay thành xe chạy thực tế của chuyến đang sự cố **và các chuyến chưa chạy của xe hỏng** (gỡ hoãn / báo hỏng / cờ vị trí của các chuyến đó); phụ xe của xe gốc vẫn phụ trách (đi theo khách); khách, phụ xe cả 2 xe được báo. Chuyến sau vẫn chờ tới khi xe thay xong chuyến đang sự cố (luật "xe kẹt ở chuyến khác" phần h).
+- **Hoàn tiền:** vé chưa xuống xe (đã trả: chưa lên / đang trên xe); mỗi vé hoàn tối đa 1 lần. Chờ lâu: vé vẫn còn hiệu lực. Hủy phần còn lại: vé chuyển đã hủy (vé đã hoàn vì chờ lâu không hoàn thêm), vé đã xuống xe giữ nguyên. Vé trả qua VNPay (sandbox) thử hoàn ngay, còn lại vào hàng chờ kế toán. Hàng gửi trên chuyến bị hủy giữ nguyên (chờ nhóm gửi hàng chốt).
+- **Khác loại xe không bị chặn** ở mọi chỗ chọn xe (gán / đổi / chạy thay trước giờ chạy — trang Gán xe hỏi lại trước khi chọn; giữa đường — cảnh báo).
+- **Quản lý:** chuyến đang dùng xe thay thế có nhãn **"🔁 Xe thay thế"** + viền cam nét đứt + "thay xe …"; ô số liệu **"Xe thay thế"** lọc nhanh; hộp chi tiết ghi xe thay cho xe nào.
+- **API mới:** phụ xe `POST /phu-xe/chuyen/{id}/chay-tiep`, `POST /phu-xe/chuyen/{id}/bao-tre`, `bao-su-co` nhận `gio_bat_dau`; điều độ viên `POST /dieu-do/chuyen/{id}/cho-chay-tiep`, `PUT …/nguyen-nhan`, `POST …/tinh-hinh`, `GET`/`POST …/xe-thay-giua-duong`, `POST …/huy-phan-con-lai`, `POST …/hoan-tien-cho-lau`. File mới: `repositories/su_co_giua_duong_repository.py`, `services/su_co_giua_duong_service.py`.
+- **Tài liệu:** `NGHIEP_VU.md` mục 3.3 (bỏ bắt buộc cùng loại xe), 4, 5, 7, 8.2 điểm 7, 8.6 điểm 3–4, 8.7, UC-17, **UC-19 viết lại** (2 nhánh hoàn tiền), UC-20, UC-41; `DATABASE.md`; sơ đồ AD_UC17, AD_UC19, AD_UC20 (cả bản `.puml` trong `bao-cao/`, chưa xuất lại ảnh).
+- **Kiểm tra:** unit test 1.355 đạt (thêm `test_su_co_giua_duong.py` 8 test; sửa 4 test cũ coi khác loại xe là bị chặn); HTTP trên bản sao DB 17/17 (báo trễ, chặn giờ dừng tương lai, thẻ đủ 3 tiếng, đổi nguyên nhân, hoàn đúng 2 vé trên xe và chặn hoàn lần 2, điều xe thay chuyển cả chuyến về + xe hỏng bảo trì, quản lý thấy xe thay, phụ xe chạy tiếp, diễn biến đủ thứ tự, hủy phần còn lại, quản lý bị 403); giao diện giả lập 18/18. Chưa xem trên trình duyệt thật.
+
+**k) Điều xe thay 1 lần; hiển thị xe thay; bảng xử lý sự cố của phụ xe** (30/11, migration `20261130_1100`)
+- **Mỗi sự cố chỉ điều xe thay 1 lần:** cột mới `chuyen_xe.gio_dieu_xe_thay` (lúc điều). Có giá trị thì máy chủ chặn điều thêm (cả danh sách xe lẫn lệnh điều) — trước đây điều lần 2 coi nhầm xe thay là xe hỏng và chuyển nó sang bảo trì. Xóa khi chuyến chạy tiếp hoặc có sự cố mới.
+- **Điều độ viên:** thẻ chuyến đang chờ xe thay ghi trạng thái **"Chờ xe thay"**, nhãn **"🔁 Xe thay đang tới"** + "thay xe … · điều lúc …", viền cam nét đứt (mọi chuyến dùng xe thay thế đều có nhãn "🔁 Xe thay thế" + viền cam, giống trang Chuyến của quản lý); chỉ còn nút chính **"Xe thay đã tới — cho chạy tiếp"** (cùng Cập nhật tình hình, Đổi nguyên nhân, Hoàn / Hủy). Vấn đề trên thẻ: "Xe thay … đang tới (điều lúc …) — tới nơi thì cho chạy tiếp".
+- **Phụ xe — bảng xử lý sự cố** thay cho thông báo đỏ chỉ có 2 nút: nguyên nhân, xe dừng từ lúc nào / đã bao lâu; 4 bước (Đã báo → Điều độ viên xử lý → Chuyển khách và hàng → Chạy tiếp); khi có xe thay: "Xe thay X đang tới thay xe Y" + **danh sách khách đang trên xe (ghế, tên, số điện thoại) và hàng đang trên xe để tích đã chuyển** (lưu trên máy) — tích đủ nút mới đổi thành "Đã chuyển xong — chạy tiếp bằng xe X"; ô **gửi tình hình cho điều độ viên** (`POST /phu-xe/chuyen/{id}/tinh-hinh`, ghi diễn biến, báo điều độ viên). Đầu trang có nhãn **"🔁 Xe thay thế · thay xe …"**.
+- **Bỏ nút "Gọi điều độ viên"** ở mọi thông báo của phụ xe (xe đang bận, đã báo xe hỏng, đang hoãn, sự cố): hiện **"Điều độ viên: tên + số điện thoại"** dạng chữ (chạm số để gọi).
+- `GET /phu-xe/chuyen/{id}` thêm `gio_dieu_xe_thay`, `xe_chay_thay`, `bien_so_xe_goc`; thẻ điều hành thêm `gio_dieu_xe_thay`.
+- **Kiểm tra:** unit test 1.358 đạt (+2); HTTP trên bản sao DB 22/22 (thêm: điều lần 2 bị chặn và xe thay vẫn "hoạt động", phụ xe thấy xe thay đang tới, phụ xe gửi tình hình, thẻ điều hành "xe thay đang tới", chạy tiếp thì hết "đang tới"); giao diện giả lập đạt (thêm: thẻ chờ xe thay, số điện thoại dạng chữ, gửi tình hình, danh sách chuyển khách + hàng khóa / mở nút chạy tiếp).
+
+**l) Đồng bộ tài liệu chung** (30/11, trước khi merge)
+- **Bỏ "dời giờ khi hoãn"** còn sót ở nhiều nơi (đã chốt từ 26/11: hoãn không đổi giờ chạy, giờ trên vé giữ nguyên, lý do lưu ở `ly_do_hoan`): `NGHIEP_VU.md` mục 3.3 (điểm 9, đoạn chuyến chưa từng gán xe, gỡ cờ cảnh báo vị trí), mục 4, UC-20, UC-41, UC-44 (job tự hoãn), UC-48; `DATABASE.md` (`dang_hoan`, mục 9); `ARCHITECTURE.md` (bảng job); sơ đồ AD_UC20, ghi chú AD_UC48.
+- **"Khác loại xe chỉ cảnh báo"** đồng bộ ở `DATABASE.md` (`xe_thuc_te_id`, ràng buộc Service), `database_dieuDoVien.md`, `DIEU_DO_VIEN_THEO_TUYEN_DE_XUAT.md` (quy tắc 1).
+- **"Hoàn sau 3 tiếng do điều độ viên bấm, không có job"** đồng bộ ở `ARCHITECTURE.md` (bảng job), `DATABASE.md` (`lich_su_hoan_tien` UNIQUE, mục 9 sự cố giữa đường).
+- File `.puml` trong `bao-cao/` (không có trong git) chép lại theo `UML_DIAGRAMS.md`: AD_UC17, AD_UC19, AD_UC20. **Ảnh PNG chưa xuất lại.**
+
 ### 1.4. File đã sửa
 
 | Nhóm | File |
@@ -95,20 +154,24 @@ Bấm 1 chuyến (ở Điều hành hoặc Tra cứu) mở **hộp chi tiết**:
 | Giao diện | **Mới:** `dieu-do/dieu-hanh.html` / `.js` / `.css`, `dieu-do/tra-cuu.html` / `.js`, `dieu-do/dd-chuyen.js` (thẻ chuyến, hộp chi tiết, thao tác dùng chung). **Sửa:** `dieu-do/menu.js` (4 tab), `gan-xe.js` (Gỡ xe), `thong-ke.js` / `.css` (liên kết sang Điều hành), `dang-nhap.html` (vào Tổng quan) |
 | Mã nhân viên, tuyến phụ trách | `schemas/nguoi_dung_schema.py`, `repositories/nguoi_dung_repository.py`, `services/mat_khau_service.py`, `quan-ly/nav.js`, `quan-ly/tai-khoan.js`, `quan-ly/style.css`, `dieu-do/menu.js`, thư mục `phu-xe/` (menu ☰, "Tài khoản của tôi", "Chuyến của tôi") |
 | Đếm vé, thẻ chuyến của quản lý | `repositories/chuyen_xe_repository.py`, `schemas/chuyen_quan_ly_schema.py`, `quan-ly/chuyen.html`, `quan-ly/chuyen-chi-tiet.js`, `quan-ly/style.css` |
-| Tài liệu | `NGHIEP_VU.md` mục 8.6 (đoạn mở đầu, điểm 3, điểm 7 và 8 mới), UC-44 |
-| Test | **Mới** `test_dieu_hanh.py` (11 test); sửa 2 test cũ trong `test_dieu_do_service.py` (quá giờ chưa xuất phát vẫn gán / đổi xe được) |
+| Nhóm A sự cố phía phụ xe | **Mới:** `migrations/20261129_1000_su_kien_chuyen_bao_xe_hong.sql`, `repositories/su_kien_chuyen_repository.py`. **Sửa:** `repositories/chuyen_xe_repository.py`, `repositories/dieu_do_repository.py` (lý do hoãn, đóng báo khi đổi / gỡ xe), `services/chuyen_xe_service.py`, `services/dieu_do_service.py`, `services/phu_xe_chi_tiet_service.py`, `routes/phu_xe.py`, `routes/dieu_do.py`, `schemas/chuyen_xe_schema.py`, `schemas/dieu_do_schema.py`; `phu-xe/chuyen-dang-chay.html`, `phu-xe/chuyen-cua-toi.html`, `phu-xe/phu-xe.css` (tăng `?v=32` ở 5 trang), `dieu-do/dd-chuyen.js`, `dieu-do/dieu-hanh.js` / `.css` (tăng `?v=2`) |
+| Tài liệu | `NGHIEP_VU.md` mục 8.2 (điểm 1b, 7b, 7c mới), 8.6 (đoạn mở đầu, điểm 3, điểm 7, 8, 9 mới), UC-17 (nhánh xe hỏng trước giờ chạy), UC-44; `DATABASE.md` (3 cột mới của `chuyen_xe`, bảng `su_kien_chuyen`); `UML_DIAGRAMS.md` sơ đồ AD_UC17 |
+| Test | **Mới** `test_dieu_hanh.py` (11 test), `test_xe_hong_truoc_gio.py` (16 test); fixture chung `dien_bien` trong `conftest.py` (không ghi DB thật); sửa 2 test cũ trong `test_dieu_do_service.py` (quá giờ chưa xuất phát vẫn gán / đổi xe được), 1 test trong `test_dieu_hanh.py` (báo hoãn có lý do), 1 test trong `test_chuyen_xe_service.py` (403 thay 401) |
 
 ### 1.5. Kiểm tra
-- **Unit test:** 1.328 đạt; 19 lỗi có sẵn từ trước.
+- **Unit test:** 1.344 đạt; 19 lỗi có sẵn từ trước.
+- **Nhóm A, HTTP trên bản sao DB (đã xóa), 21/21:** phụ xe thấy điều độ viên; biên chế có điều độ viên; mô tả rỗng 422; báo xe hỏng; báo trùng bị chặn; điều độ viên nhận thông báo kèm đường dẫn đúng chuyến; thẻ vào cột Cần xử lý; đang báo hỏng thì không xuất phát được; báo hoãn có lý do → phụ xe thấy lý do + diễn biến và nhận thông báo; điều độ viên xác nhận xe chạy được (lần 2 báo lỗi); bỏ hoãn thì xóa lý do; phụ xe "xe đã sửa xong" → điều độ viên được báo; gỡ xe thì đóng báo, chuyến quá giờ thành hoãn có lý do; phụ xe xe cũ nhận 403 câu dễ hiểu; gán lại xe ghi diễn biến; hộp chi tiết điều độ viên có diễn biến. DB dev không bị ghi gì.
+- **Nhóm A, giao diện giả lập, 24/24:** nút báo đúng theo trạng thái; khối điều độ viên gọi được; hộp báo xe hỏng gửi đúng API; thông báo xe hỏng / hoãn / sự cố đủ nội dung + nút gọi; nút Xuất phát bị khóa kèm lý do; diễn biến mới nhất trên cùng; "Xe đã sửa xong" và "Xe vẫn chạy được" gọi đúng API; tuyến chưa có điều độ viên.
 - **HTTP trên bản sao DB (đã xóa), 15/15:** gỡ xe chu trình; gỡ lần 2 báo lỗi; chuyến quá giờ đã gán xe hiện ở bảng Điều hành; **đổi xe khi đã quá giờ**; báo hoãn / bỏ hoãn và các trường hợp lỗi; gỡ xe chuyến quá giờ → đang hoãn, vẫn ở cột Cần xử lý; quản lý gọi vào bị 403; chuyến tuyến khác bị 403; tra cứu và giới hạn 92 ngày.
 - **Giao diện giả lập, dữ liệu dev thật, 19/19:** đúng số thẻ từng cột, nút theo tình trạng, mở hộp chọn xe đúng chu trình, gỡ xe gọi đúng API, thẻ đổi cột nháy sáng, tìm kiếm; tra cứu: bảng, chip ngày, tìm gửi lên máy chủ, mở chi tiết.
 - **Chưa xem trên trình duyệt thật.**
 
-### 1.6. Chưa làm ở nhánh này
-- Phụ xe tự **báo xe hỏng tại bến** (đề xuất, chờ chốt — sửa vào trang phụ xe của thành viên khác).
+### 1.6. Chưa làm ở nhánh này (làm ở nhánh sau)
+- **Xe thay cũng hỏng trên đường tới:** chưa có "đổi xe thay khác" (phải chờ xe thay tới, chạy tiếp rồi báo sự cố mới).
 - **Hoãn quá 6 tiếng thì báo quản lý** (ngoại lệ A).
 - Khách **tự hủy vé đã trả** khi chuyến đang hoãn (UC-41) — hiện chỉ quầy vé hủy được.
-- **Sự cố trên đường** (cho chạy tiếp, xe thay giữa đường, hủy phần còn lại, tự hoàn tiền sau 3 tiếng): làm ở đợt sau, đã chừa chỗ trong tab Điều hành.
+- **Nhóm B giao diện phụ xe** (Vanh để sau): nút Back Android đóng nhầm cả trang khi đang mở hộp thoại; chữ 9–12px ở sơ đồ ghế / thông tin hàng; cột hành trình dính trên máy tính bảng ngang có thể che nút Báo sự cố (cần thử máy thật); trang báo hư hỏng hàng gửi xong không quay về chuyến.
+- **Phụ xe của xe chạy thay không thấy chuyến:** quyền xem chuyến của phụ xe tính theo **xe gốc** (`xe_id`), nên khi cho xe khác chạy thay, phụ xe xe gốc vẫn thao tác chuyến, phụ xe xe chạy thay thì không. Có sẵn từ trước, cần chốt ai đi theo chuyến.
 
 ---
 
@@ -409,20 +472,19 @@ Xóa dữ liệu mẫu cũ (38 chuyến, 360 vé…); sinh lại theo từng c�
 | Ngoại lệ | Hiện tại | Đề xuất | Trạng thái |
 |---|---|---|---|
 | A. Chưa tìm được xe | Giữ "đang hoãn" | Hoãn quá 6 tiếng thì báo quản lý | Chưa làm |
-| B. Đã gán xe, tới giờ thì xe hỏng | **Kẹt:** quá giờ khởi hành không đổi xe được | Cho đổi xe khi chưa xuất phát, kể cả quá giờ; cảnh báo "quá giờ 30 phút chưa xuất phát" | Chưa làm |
+| B. Đã gán xe, tới giờ thì xe hỏng | **Kẹt:** quá giờ khởi hành không đổi xe được | Cho đổi xe khi chưa xuất phát, kể cả quá giờ; cảnh báo "quá giờ 30 phút chưa xuất phát"; phụ xe báo xe hỏng tại bến | **Đã làm** (nhánh 1) |
 | C. Bất khả kháng | Chưa có cách hủy | Chỉ quản lý hủy, ghi lý do, hoàn 100% | Chờ chốt |
 | D. Xe đã chạy nhưng không ghi nhận được | Treo ở "Chưa khởi hành" | Quản lý xác nhận đã chạy | Chờ chốt |
 
-**Sự cố khi đang chạy:** chuyến kẹt ở `gap_su_co` (không có thao tác chạy tiếp); chưa có xe thay giữa đường; chưa có hủy chuyến vì sự cố khách quan kèm hoàn tiền; chưa có job tự hoàn tiền sau 3 tiếng (thiếu cột giờ báo sự cố); khách tự hủy vé đã trả (UC-41) đang bị từ chối. 4 câu hỏi chờ chốt.
+**Sự cố khi đang chạy:** đã làm ở nhánh 1 (chạy tiếp, điều xe thay 1 lần, hủy phần còn lại, hoàn sau 3 tiếng do điều độ viên bấm, báo trễ). Còn: đổi xe thay khác khi xe thay cũng hỏng; khách **tự hủy online** vé đã trả khi chuyến hoãn / sự cố lỗi nhà xe (UC-41 — hiện chỉ quầy vé hủy được); hàng gửi trên chuyến bị hủy giữa đường (`HANG_KHI_CHUYEN_HUY_GIUA_DUONG.md`, nhóm gửi hàng chốt).
 
 **Phân quyền (nhánh 1):** kế toán chưa có API nào (UC-22 xác nhận chuyển khoản hoàn tiền); quản lý nhân sự chưa xem được trang Thống kê dù `NGHIEP_VU.md` mục 8.9 cho phép.
 
 **Khác:**
 - Mở QR và trả online cho chuyến trễ.
-- Trang tra cứu chuyến đã chạy cho điều độ viên.
 - Trang Thống kê: "mới phát sinh" → "kỳ trước: 0"; nút Xuất Excel và tên 2 nhóm sidebar bị xuống dòng ở màn hẹp.
 - Trang Chuyến của quản lý: nhãn biển số "51H1 - DỰ PHÒNG" bị vỡ dòng.
-- Xuất lại ảnh PNG của 4 sơ đồ trong `bao-cao/hinh/`.
-- Dọn các chuyến test cũ quá hạn trên DB dev (chỉ khi Vanh đồng ý).
+- Xuất lại ảnh PNG các sơ đồ đã sửa `.puml` trong `bao-cao/hinh/`: 4 sơ đồ cũ + AD_UC17, AD_UC19, AD_UC20.
+- Nhóm B giao diện phụ xe (nút Back Android, chữ nhỏ, cột dính trên máy tính bảng ngang, trang báo hư hỏng hàng); quyền xem chuyến của phụ xe tính theo xe gốc.
 
 **19 unit test lỗi có sẵn từ trước** (không do các nhánh trên): `test_lich_su_ve` (2), `test_thong_bao_khach` phần IPN (6), `test_ve_le` (7), `test_vnpay_truy_van` (4).

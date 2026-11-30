@@ -646,12 +646,31 @@ endif
 ```plantuml
 @startuml AD_UC17_BaoSuCo
 start
-:Xe gặp sự cố dọc đường (hỏng xe, tai nạn, tắc đường nặng,\nthiên tai/sạt lở...);
-:Tài xế nói cho phụ xe biết tình hình;
-:Phụ xe nhập nội dung sự cố lên hệ thống;
-:Chọn nguyên nhân: do nhà xe (hỏng xe, thủng lốp, tai nạn\ndo nhà xe gây ra) hay khách quan (thiên tai, sạt lở,\nsự cố ngoại cảnh không do nhà xe);
-:Điều độ viên nhận được cảnh báo ngay lập tức;
-stop
+:Tài xế nói cho phụ xe biết xe gặp vấn đề;
+if (Chuyến đã xuất phát chưa?) then (chưa — xe hỏng ở bến)
+  :Phụ xe bấm "Báo xe hỏng, chưa chạy được"\nvà mô tả tình trạng;
+  :Hệ thống ghi nhận, báo điều độ viên phụ trách tuyến —\nkhông tự hoãn; chưa cho xuất phát;
+  if (Xe sửa xong ngay?) then (có)
+    :Phụ xe bấm "Xe đã sửa xong" —\nđiều độ viên được báo;
+  else (không)
+    :Điều độ viên chọn: cho xe khác chạy thay,\nbáo hoãn (kèm lý do) hoặc xác nhận xe vẫn chạy được;
+  endif
+  :Phụ xe nhận thông báo, xem quyết định\nở "Diễn biến xử lý";
+  stop
+else (rồi — đang chạy trên đường)
+  if (Phụ xe, tài xế tự sửa được ngay tại chỗ?) then (được — hỏng nhẹ)
+    :Sửa xong đi tiếp, KHÔNG báo sự cố;
+    if (Trễ đáng kể?) then (có)
+      :Bấm "Báo trễ", chọn trễ khoảng bao lâu —\nkhách ở các điểm sau và điều độ viên được báo,\nchuyến vẫn chạy bình thường;
+    endif
+    stop
+  else (không — xe không đi tiếp được)
+    :Bấm "Xe không đi tiếp được", mô tả sự cố\nvà ghi xe dừng từ lúc mấy giờ;
+    :Chọn nguyên nhân: do nhà xe (hỏng xe, tai nạn do nhà xe)\nhay khách quan (thiên tai, sạt lở, sự cố ngoại cảnh);
+    :Chuyến chuyển sang gặp sự cố, tạm khóa lên / xuống xe;\nđiều độ viên nhận cảnh báo ngay\n(xem use case xử lý sự cố giữa đường);
+    stop
+  endif
+endif
 @enduml
 ```
 
@@ -760,8 +779,8 @@ if (Muốn làm gì?) then (sửa giờ)
   note right
     Muốn chuyến sang ngày khác:
     xóa chuyến rồi sinh lại từ lịch chạy.
-    (Khi chuyến bị hoãn và điều độ viên dời giờ,
-    mã chuyến giữ nguyên, không đổi.)
+    (Hoãn chuyến không đổi giờ chạy
+    nên mã chuyến giữ nguyên.)
   end note
 else (xóa chuyến)
   :Xác nhận xóa;
@@ -911,56 +930,48 @@ stop
 
 ### UC-19. Xử lý khi xe gặp sự cố dọc đường (ngoại lệ) *(gồm cơ chế UC-21 + UC-43 cũ)*
 
-*Nguyên tắc: chuyến không bao giờ bị bỏ dở giữa đường vì lỗi nhà xe — luôn tìm cách hoàn thành dù mất bao lâu. Chỉ sự cố khách quan (thiên tai, sạt lở...) mới có khả năng thực sự không thể hoàn thành. Các mốc thời gian chỉ mang tính hướng dẫn cho điều độ viên đánh giá — không có mốc nào tự động hủy chuyến; riêng mốc "3 tiếng" cho lỗi nhà xe là mốc hệ thống tự động hoàn tiền thật (không phải hủy gì cả), xem phần hoàn tiền trong sơ đồ này. Ngay khi chuyến chuyển sang gặp sự cố, mọi chuyến khác đã lên lịch sẵn cho cùng chiếc xe này đều bị đánh dấu cảnh báo lệch vị trí — điều độ viên xem lại từng chuyến đó sau khi sự cố kết thúc, xem use case "Cho xe khác chạy thay tạm thời" nếu xe không kịp về đúng chỗ.*
+*Nguyên tắc: chuyến không bao giờ bị bỏ dở giữa đường vì lỗi nhà xe — luôn tìm xe thay. Chỉ sự cố khách quan (thiên tai, sạt lở...) mới có thể phải hủy phần còn lại. Phụ xe chỉ báo sự cố khi xe không tự đi tiếp được. Mốc "3 tiếng" (tính từ lúc xe dừng) chỉ là điều kiện để được hoàn tiền với lỗi nhà xe — điều độ viên quyết định có bấm hoàn hay không, hệ thống không tự hoàn.*
 
 ```plantuml
 @startuml AD_UC19_XuLySuCo
 start
-:Nhận cảnh báo sự cố;
-:Trao đổi với phụ xe/tài xế qua điện thoại để đánh giá\nmức độ và thời gian dự kiến khắc phục;
+:Nhận cảnh báo "xe không đi tiếp được"\nkèm nguyên nhân và giờ xe dừng;
+:Gọi điện cho phụ xe, tài xế để nắm tình hình;
+if (Phụ xe chọn nhầm nguyên nhân?) then (có)
+  :Đổi nguyên nhân\n(chỉ khi chưa hoàn tiền cho khách vì chờ lâu);
+endif
+:Gửi tình hình và giờ dự kiến chạy lại cho khách, phụ xe\n(gửi lại được mỗi khi có tin mới);
 if (Sự cố do nguyên nhân gì?) then (do nhà xe)
-  if (Ước tính khắc phục trong khoảng bao lâu?) then (khoảng 1 tiếng trở lại)
-    :Chờ tại chỗ tự khắc phục, không cần điều gì thêm;
-    :Cập nhật giờ dự kiến cho khách đang chờ ở các điểm sau;
-    :Xong việc, phụ xe xác nhận tiếp tục hành trình;
-    :Chuyến chạy tiếp bình thường, không hoàn tiền;
-    stop
-  else (hơn 1 tiếng hoặc chưa rõ)
-    :Tìm xe (hoặc thuê ngoài) tới đúng vị trí xe hỏng\nđể chở tiếp hành khách — luôn tìm được xe,\nkhông có chuyện "hết cách" với lỗi do nhà xe;
-    if (Trong lúc chờ, khách đã trả tiền có muốn\nhủy lấy lại tiền không?) then (có, muốn hủy)
-      :Khách hủy vé, nhận lại toàn bộ tiền, hết nghĩa vụ chở khách này\n(xem use case hủy vé nhận hoàn tiền);
-      stop
-    else (không, đợi tiếp)
-      if (Đã chờ tới mức nào rồi?) then (đạt mốc 3 tiếng mà vẫn chưa xong)
-        :Hệ thống tự động hoàn 100% tiền vé cho khách\n(dù khách không yêu cầu) — vé KHÔNG bị hủy,\nvẫn tiếp tục được chở miễn phí khi có xe;
-        if (Khách trả tiền bằng chuyển khoản qua cổng\nhay tiền mặt lúc đặt vé?) then (chuyển khoản qua cổng)
-          :Hoàn tự động qua cổng thanh toán;
-        else (tiền mặt)
-          :Đưa vào danh sách chờ kế toán xử lý\n(xem use case kế toán chuyển khoản hoàn tiền);
-        endif
-      else (chưa tới 3 tiếng)
-      endif
-    endif
-    :Điều được xe thay thế, cập nhật lại vị trí thực tế;
-    :Chuyến chạy tiếp bình thường;
-    :Đánh dấu cảnh báo cho các chuyến sau của xe hỏng\nđể xem lại thủ công;
-    stop
+  :Chọn 1 xe đang rảnh tới thay — ưu tiên cùng loại xe;\nkhác loại thì chỉ được cảnh báo, điều độ viên tự quyết;
+  :Xe hỏng chuyển sang bảo trì; xe thay nhận luôn\ncác chuyến sắp chạy của xe hỏng;
+  :Khách, hàng gửi và phụ xe chuyển sang xe mới;\nkhách được báo biển số mới;
+  if (Trong lúc chờ, khách đã trả tiền muốn hủy lấy lại tiền?) then (có)
+    :Khách hủy vé, nhận lại toàn bộ tiền\n(xem use case hủy vé nhận hoàn tiền);
   endif
-else (khách quan — thiên tai, sạt lở...)
-  if (Ước tính giải quyết trong khoảng bao lâu?) then (khoảng 3 tiếng trở lại, hoặc vẫn còn hi vọng)
-    :Chờ tại chỗ — khách KHÔNG có lựa chọn hủy lấy tiền\ndù muốn, vì đây là bất khả kháng;
-    :Cập nhật giờ dự kiến cho khách đang chờ ở các điểm sau;
-    :Xong việc, phụ xe xác nhận tiếp tục hành trình;
-    :Chuyến chạy tiếp bình thường, không hoàn tiền;
-    stop
-  else (hơn 3 tiếng, và xác nhận thực sự không thể\ntiếp tục được nữa)
-    :Hủy phần đường còn lại của chuyến;
-    :Chuyến bị hủy giữa đường;
-    :Hệ thống ghi nhận hoàn lại toàn bộ 100% tiền vé cho mọi khách\nđã trả tiền (không trừ theo phần đường đã đi) và báo cho khách biết;
-    if (Khách trả tiền bằng chuyển khoản qua cổng\nhay tiền mặt lúc đặt vé?) then (chuyển khoản qua cổng)
+  if (Xe đã dừng từ 3 tiếng trở lên mà chưa xong?) then (đúng)
+    :Điều độ viên quyết định bấm hoàn toàn bộ tiền vé —\nvé KHÔNG bị hủy, khách vẫn được chở tiếp miễn phí;
+    if (Khách trả tiền qua cổng thanh toán hay tiền mặt?) then (qua cổng)
       :Hoàn tự động qua cổng thanh toán;
     else (tiền mặt)
-      :Đưa vào danh sách chờ kế toán xử lý\n(xem use case kế toán chuyển khoản hoàn tiền);
+      :Đưa vào danh sách chờ kế toán xử lý;
+    endif
+  endif
+  :Xe thay tới nơi — phụ xe hoặc điều độ viên bấm "chạy tiếp";
+  :Chuyến chạy tiếp bình thường;
+  stop
+else (khách quan — thiên tai, sạt lở...)
+  if (Còn khả năng đi tiếp không?) then (còn — chờ đường thông)
+    :Chờ tại chỗ — khách KHÔNG được hủy lấy tiền\ndù muốn, vì đây là bất khả kháng;
+    :Đường thông — phụ xe hoặc điều độ viên bấm "chạy tiếp";
+    :Chuyến chạy tiếp bình thường, không hoàn tiền;
+    stop
+  else (thật sự không thể đi tiếp)
+    :Ghi lý do, hủy phần đường còn lại;
+    :Hoàn toàn bộ tiền vé cho khách chưa xuống xe\n(khách đã xuống là đã được phục vụ xong);
+    if (Khách trả tiền qua cổng thanh toán hay tiền mặt?) then (qua cổng)
+      :Hoàn tự động qua cổng thanh toán;
+    else (tiền mặt)
+      :Đưa vào danh sách chờ kế toán xử lý;
     endif
     stop
   endif
@@ -982,15 +993,15 @@ if (Điều độ viên đang xử lý việc gì?) then (xe gốc đã sửa xo
   :Xe thay thế được giải phóng, quay lại làm xe dự phòng\nhoặc lịch trình riêng của nó;
   stop
 endif
-:Tìm xe cùng loại với xe hỏng, đủ điều kiện chạy thay\n(đúng chỗ, còn rảnh) trong đội xe của nhà xe;
+:Tìm xe đủ điều kiện chạy thay (đúng chỗ, còn rảnh)\ntrong đội xe — ưu tiên cùng loại với xe hỏng;\nkhác loại chỉ được cảnh báo, điều độ viên tự quyết;
 if (Có xe nào trong đội xe đủ điều kiện không?) then (không có)
-  :Tìm thuê/mượn thêm 1 xe cùng loại\ntừ garage hoặc nhà xe đối tác bên ngoài;
+  :Tìm thuê/mượn thêm 1 xe\ntừ garage hoặc nhà xe đối tác bên ngoài;
 endif
 if (Cuối cùng có tìm được xe nào (trong đội xe\nhoặc thuê ngoài) đủ điều kiện không?) then (có)
   :Chọn một xe trong danh sách để chạy thay;
   if (Xe này chỉ sẵn sàng trễ hơn giờ đã lên lịch\nbao lâu?) then (không quá 30 phút — không đáng kể)
     :Xe thay thế chạy hộ chuyến này VÀ toàn bộ\ncác chuyến sắp tới khác của xe hỏng, cho tới khi đổi lại\n(tài xế, phụ xe vẫn giữ nguyên là người của xe hỏng);
-    :Giữ nguyên số ghế của từng khách\n(vì cùng loại xe, chắc chắn cùng sơ đồ ghế);
+    :Giữ nguyên số ghế của từng khách\n(khác loại xe thì phụ xe xếp chỗ lại tại xe);
     :Đánh dấu các chuyến này là "đang chạy thay bằng xe khác"\nđể điều độ viên dễ nhận ra;
     :Gửi thông báo đổi xe cho khách đã đặt vé các chuyến này;
     :Điều độ viên tự ghi lại vị trí thực tế của xe hỏng\nkhi biết được, để theo dõi tiến độ sửa chữa;
@@ -998,8 +1009,10 @@ if (Cuối cùng có tìm được xe nào (trong đội xe\nhoặc thuê ngoài
   else (trễ hơn 30 phút)
   endif
 endif
-:Dời lại giờ khởi hành sang thời điểm dự kiến mới,\nđánh dấu chuyến là "đang bị hoãn" — KHÔNG hủy chuyến;
-:Thông báo cho khách biết chuyến đang hoãn\nvà giờ dự kiến mới;
+:Đánh dấu chuyến là "đang bị hoãn" kèm lý do —
+giữ nguyên giờ chạy, KHÔNG hủy chuyến;
+:Thông báo cho khách biết chuyến đang hoãn
+và lý do;
 :Tiếp tục tìm xe thay thế (quay lại từ đầu) cho tới khi có\n— mục tiêu nội bộ là trong vòng 6 tiếng, quá mốc này\nchỉ báo cho quản lý biết để hỗ trợ thêm, không tự hủy gì cả;
 if (Trong lúc chờ, khách đã trả tiền có muốn\nhủy lấy lại tiền thay vì chờ không?) then (có, muốn hủy)
   :Khách hủy vé, nhận lại toàn bộ tiền\n(xem use case "Hủy vé nhận hoàn toàn bộ tiền\nkhi chuyến đang hoãn hoặc gặp sự cố");
@@ -1439,7 +1452,7 @@ if (Chuyến này đang hoãn chờ xe thay thế?) then (đúng)
   :Hủy vé, ghi nhận hoàn toàn bộ 100% tiền vé\n(không hoàn thêm chi phí phát sinh nào khác);
 elseif (Chuyến đang gặp sự cố do lỗi nhà xe,\nchưa xử lý xong?) then (đúng)
   :Hủy vé — nhà xe hết nghĩa vụ chở khách này;
-  if (Vé này đã được tự động hoàn tiền từ trước\n(do chờ quá 3 tiếng) chưa?) then (rồi)
+  if (Vé này đã được hoàn tiền từ trước\n(do chờ quá 3 tiếng) chưa?) then (rồi)
     :Không hoàn thêm gì nữa, chỉ đóng vé lại;
     stop
   else (chưa)

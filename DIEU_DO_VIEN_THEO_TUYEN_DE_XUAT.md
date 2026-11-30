@@ -52,7 +52,7 @@ Tuyến chưa có điều độ viên: trang Tuyến hiện cảnh báo cho qu�
 
 Quy tắc kiểm tra (một xe không hợp lệ thì hiển thị kèm **mọi** lý do, không chỉ lý do đầu tiên):
 
-1. Cùng `loai_xe` đã cam kết trong lịch chạy.
+1. Cùng `loai_xe` đã cam kết trong lịch chạy — *cập nhật 30/11/2026: khác loại chỉ cảnh báo, điều độ viên tự quyết — chốt 30/11/2026 (giao diện hỏi lại trước khi chọn).*
 2. Xe đang `hoat_dong`.
 3. Xe cố định tuyến (`xe.tuyen_id` khác trống) chỉ chạy đúng tuyến đó.
 4. Không trùng lịch: khung của một chuyến = từ giờ khởi hành đến giờ khởi hành + thời gian chạy cả tuyến, cộng khoảng nghỉ tối thiểu hai đầu.
