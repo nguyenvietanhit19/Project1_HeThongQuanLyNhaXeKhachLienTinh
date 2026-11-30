@@ -61,7 +61,7 @@ function ve() {
     const khung = document.getElementById(`dh-cot-${cot}`);
     khung.innerHTML = ds.length ? ds.map(DdChuyen.htmlThe).join("") : `<div class="dd-trong">${CHU_TRONG[cot]}</div>`;
     ds.forEach((c) => {
-      const khoa = `${c.cot}|${c.trang_thai}|${c.dang_hoan}|${c.xe_id}|${c.xe_thuc_te_id}`;
+      const khoa = `${c.cot}|${c.trang_thai}|${c.dang_hoan}|${c.xe_id}|${c.xe_thuc_te_id}|${c.bao_xe_hong_luc}`;
       if (!lanDau && cotTruoc.get(String(c.id)) !== khoa) moi.add(String(c.id));
     });
     DdChuyen.ganNut(khung);
@@ -74,12 +74,16 @@ function ve() {
   });
 }
 
+let chuyenCanMo = new URLSearchParams(location.search).get("chuyen");
+
 async function tai() {
   try {
     const kq = await apiGet("/dieu-do/dieu-hanh");
     dsChuyen = kq.cac_chuyen;
     ve();
-    cotTruoc = new Map(dsChuyen.map((c) => [String(c.id), `${c.cot}|${c.trang_thai}|${c.dang_hoan}|${c.xe_id}|${c.xe_thuc_te_id}`]));
+    cotTruoc = new Map(dsChuyen.map((c) => [String(c.id), `${c.cot}|${c.trang_thai}|${c.dang_hoan}|${c.xe_id}|${c.xe_thuc_te_id}|${c.bao_xe_hong_luc}`]));
+    // Mở từ thông báo (VD phụ xe báo xe hỏng): ?chuyen=<id> → mở hộp chi tiết đúng chuyến, 1 lần
+    if (lanDau && chuyenCanMo) { DdChuyen.moChiTiet(chuyenCanMo); chuyenCanMo = null; }
     lanDau = false;
     document.getElementById("dh-cap-nhat").textContent = `Cập nhật ${new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
   } catch (err) {

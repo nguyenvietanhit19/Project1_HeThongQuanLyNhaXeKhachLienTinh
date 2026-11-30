@@ -77,6 +77,34 @@
 .dd-ht__ten { display: grid; }
 .dd-ht__ten small, .dd-ht__gio small { color: var(--color-text-muted); font-size: 11.5px; }
 
+/* Xe thay thế (xe gốc hỏng): nhãn cam + viền cam nét đứt — giống trang Chuyến của quản lý */
+.dd-xe-thay { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #FEF3C7; color: #B45309; font-size: 11.5px; font-weight: 800; white-space: nowrap; }
+.dd-the--xe-thay { outline: 2px dashed #F59E0B; outline-offset: -2px; }
+
+/* Nút nguy hiểm (hủy phần còn lại) + nút bị khóa */
+.dd-nut--nguy { color: #b42318; border-color: #f3c4c4; }
+.dd-nut:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Hộp chọn xe thay giữa đường */
+.dd-xt-ds { display: grid; gap: 8px; margin: 10px 0; }
+.dd-xt { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1.5px solid #E6E2EF; border-radius: 12px; cursor: pointer; background: #fff; }
+.dd-xt:has(input:checked) { border-color: var(--color-secondary); background: #F6F3FB; }
+.dd-xt--khoa { cursor: not-allowed; opacity: 0.75; background: #FAFAFB; }
+.dd-xt input { margin-top: 3px; }
+.dd-xt__than { display: grid; gap: 3px; min-width: 0; }
+.dd-xt__dau { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.dd-xt__chan { font-size: 12.5px; color: #b42318; }
+.dd-xt__canh { font-size: 12.5px; font-weight: 600; color: #8A5000; }
+.dd-xt-khong summary { cursor: pointer; font-size: 13px; color: var(--color-text-muted); }
+.dd-xt-ly-do { display: grid; gap: 4px; font-size: 13px; color: var(--color-text-muted); }
+
+/* Diễn biến (phụ xe báo gì, điều độ viên quyết định gì) — mới nhất trên cùng */
+.dd-dien-bien { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.dd-dien-bien__dong { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; font-size: 13.5px; padding-left: 10px; border-left: 3px solid #E2DDEE; }
+.dd-dien-bien__dong--phu_xe { border-left-color: #eda100; }
+.dd-dien-bien__dong--dieu_do_vien { border-left-color: var(--color-secondary); }
+.dd-dien-bien__gio { font-weight: 700; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+
 /* ---------- Tra cứu ---------- */
 .dd-bang-tc { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #E6E2EF; border-radius: 12px; overflow: hidden; font-size: 13.5px; }
 .dd-bang-tc th { text-align: left; padding: 10px 12px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-secondary-dark); background: #F1EEF9; white-space: nowrap; }

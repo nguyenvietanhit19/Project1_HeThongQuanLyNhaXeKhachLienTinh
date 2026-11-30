@@ -292,6 +292,8 @@ const GanXeModal = (() => {
   async function xacNhan() {
     const x = xeDangChon();
     if (!x || !x.hop_le) return;
+    // Khác loại xe không chặn (chốt 30/11/2026) — điều độ viên tự quyết, nhưng phải biết rõ trước khi chọn
+    if (!x.dung_loai && !confirm(`Xe ${x.bien_so} là ${x.loai_xe?.ten || "loại khác"} (${x.loai_xe?.so_ghe ?? "?"} chỗ), KHÁC loại xe của chuyến.\nSơ đồ ghế có thể không khớp, phụ xe phải xếp chỗ lại cho khách.\nVẫn chọn xe này?`)) return;
     const loiEl = overlay.querySelector("#gxm-loi");
     const nut = overlay.querySelector("#gxm-xac-nhan");
     loiEl.hidden = true;

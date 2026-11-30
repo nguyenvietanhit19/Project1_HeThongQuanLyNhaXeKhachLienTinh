@@ -268,6 +268,7 @@ const HANH_DONG_THEO_VIEC = {
   xe_hong: ["thay", "Chọn xe thay"],
   xe_thieu_nhan_su: ["thay", "Chọn xe thay"],
   canh_bao_vi_tri: ["thay", "Xem và đổi xe"],
+  xe_dang_su_co: ["thay", "Chọn xe thay"],
   xe_goc_san_sang: ["tra", "Trả về xe gốc"],
 };
 const THU_TU_MUC_DO = { khan: 0, canh_bao: 1, thong_tin: 2 };
