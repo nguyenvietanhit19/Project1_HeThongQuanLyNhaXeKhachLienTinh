@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Chuyến đang chạy — Phụ xe</title>
 <link rel="stylesheet" href="/shared/design-tokens.css?v=2" />
-<link rel="stylesheet" href="phu-xe.css?v=30" />
+<link rel="stylesheet" href="phu-xe.css?v=32" />
 <link rel="stylesheet" href="phu-xe-pro.css?v=17" />
+<link rel="stylesheet" href="phu-xe-moi.css?v=5" />
 <link rel="manifest" href="manifest.webmanifest" />
 <script src="phu-xe-theme.js?v=1"></script>
 </head>
@@ -39,6 +40,12 @@
     <div class="trip-layout" id="bo-cuc">
       <!-- Cột trái: điều khiển chuyến (xuất phát, hành trình, sự cố) -->
       <div class="cot-trai" id="cot-trai">
+        <!-- Diễn biến xử lý: phụ xe báo gì, điều độ viên đã quyết định gì (bảng su_kien_chuyen) -->
+        <div class="card section" id="khu-dien-bien" hidden>
+          <h2>Diễn biến xử lý</h2>
+          <ol class="dien-bien" id="ds-dien-bien"></ol>
+        </div>
+
         <!-- UC-16: hành trình -->
         <div class="card section" id="khu-hanh-trinh" hidden>
           <h2>Hành trình</h2>
@@ -47,7 +54,15 @@
 
         <!-- UC-17: báo sự cố -->
         <div class="section sticky-action" id="khu-bao-su-co" hidden>
-          <button class="btn-danger-outline" onclick="moModalSuCo()">⚠ Báo xe gặp sự cố dọc đường</button>
+          <button class="btn-confirm btn-confirm--outline btn-confirm--block" id="nut-bao-tre" onclick="moModalBaoTre()">⏱ Báo trễ</button>
+          <button class="btn-danger-outline" id="nut-su-co-duong" onclick="moModalSuCo()">⚠ Xe không đi tiếp được — báo điều độ viên</button>
+          <button class="btn-danger-outline" id="nut-bao-xe-hong" onclick="moModalXeHong()" hidden>⚠ Báo xe hỏng, chưa chạy được</button>
+        </div>
+
+        <!-- Điều độ viên phụ trách tuyến: bấm để gọi -->
+        <div class="card section" id="khu-dieu-do" hidden>
+          <h2>Điều độ viên phụ trách</h2>
+          <div class="lien-he-dd" id="ds-dieu-do"></div>
         </div>
       </div>
 
@@ -134,7 +149,8 @@
        nên phủ toàn màn hình. Điện thoại: bottom sheet; tablet: hộp thoại giữa. -->
   <div class="modal-overlay" id="modal-su-co" hidden>
     <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="tieu-de-su-co">
-      <h2 id="tieu-de-su-co">Báo sự cố giữa đường</h2>
+      <h2 id="tieu-de-su-co">Xe không đi tiếp được</h2>
+      <p class="hint">Chỉ báo khi xe không tự sửa được để đi tiếp — điều độ viên sẽ điều xe thay. Hỏng nhẹ sửa được ngay thì dùng "Báo trễ".</p>
       <form id="form-su-co">
         <select class="input-field" id="loai_su_co" required>
           <option value="">— Chọn nguyên nhân —</option>
@@ -142,9 +158,47 @@
           <option value="loi_khach_quan">Khách quan (thiên tai, sạt lở, sự cố ngoại cảnh)</option>
         </select>
         <textarea class="input-field" id="ly_do" placeholder="Mô tả sự cố (theo lời tài xế)" required></textarea>
+        <label class="o-gio-dung">Xe dừng từ lúc <input class="input-field" type="time" id="gio_dung" required /></label>
         <div id="loi-su-co" class="text-error" hidden></div>
         <button class="btn-primary" type="submit">Gửi báo cáo cho điều độ viên</button>
         <button class="btn-confirm btn-confirm--outline btn-confirm--block" type="button" onclick="dongModalSuCo()">Hủy</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal báo trễ: sự cố nhỏ tự xử lý được — không đổi trạng thái chuyến, chỉ báo khách + điều độ viên -->
+  <div class="modal-overlay" id="modal-bao-tre" hidden>
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="tieu-de-bao-tre">
+      <h2 id="tieu-de-bao-tre">Báo trễ</h2>
+      <form id="form-bao-tre">
+        <select class="input-field" id="so_phut_tre" required>
+          <option value="10">Trễ khoảng 10 phút</option>
+          <option value="15">Trễ khoảng 15 phút</option>
+          <option value="20" selected>Trễ khoảng 20 phút</option>
+          <option value="30">Trễ khoảng 30 phút</option>
+          <option value="45">Trễ khoảng 45 phút</option>
+          <option value="60">Trễ khoảng 1 tiếng</option>
+          <option value="90">Trễ khoảng 1 tiếng 30 phút</option>
+          <option value="120">Trễ khoảng 2 tiếng</option>
+        </select>
+        <input class="input-field" id="ghi_chu_tre" maxlength="200" placeholder="Lý do (VD thủng lốp, tắc đường) — không bắt buộc" />
+        <div id="loi-bao-tre" class="text-error" hidden></div>
+        <button class="btn-primary" type="submit">Gửi cho khách và điều độ viên</button>
+        <button class="btn-confirm btn-confirm--outline btn-confirm--block" type="button" onclick="dongModalBaoTre()">Hủy</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal báo xe hỏng trước giờ chạy (chuyến chưa xuất phát) -->
+  <div class="modal-overlay" id="modal-xe-hong" hidden>
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="tieu-de-xe-hong">
+      <h2 id="tieu-de-xe-hong">Báo xe hỏng trước giờ chạy</h2>
+      <p class="hint">Điều độ viên phụ trách tuyến nhận báo ngay. Trong lúc chờ xử lý, chuyến chưa xuất phát được.</p>
+      <form id="form-xe-hong">
+        <textarea class="input-field" id="mo_ta_xe_hong" maxlength="300" placeholder="Xe hỏng thế nào (theo lời tài xế)" required></textarea>
+        <div id="loi-xe-hong" class="text-error" hidden></div>
+        <button class="btn-primary" type="submit">Gửi cho điều độ viên</button>
+        <button class="btn-confirm btn-confirm--outline btn-confirm--block" type="button" onclick="dongModalXeHong()">Hủy</button>
       </form>
     </div>
   </div>
@@ -163,9 +217,9 @@
   <script src="/shared/api-client.js"></script>
   <script src="phu-xe-pro.js?v=5"></script>
   <script src="../shared/auth-check.js"></script>
-  <script src="tai-khoan-menu.js?v=7"></script>
+  <script src="tai-khoan-menu.js?v=8"></script>
   <script src="/shared/so-dien-thoai.js"></script>
-  <script src="phu-xe-cai-dat.js?v=2"></script>
+  <script src="phu-xe-cai-dat.js?v=3"></script>
   <script src="thong-bao.js?v=4"></script>
   <script src="khach-chi-tiet.js?v=5"></script>
   <script src="hang-chi-tiet.js?v=6"></script>
@@ -292,7 +346,53 @@
     }
 
     function moModalSuCo() {
+      const n = new Date();
+      document.getElementById("gio_dung").value = `${String(n.getHours()).padStart(2, "0")}:${String(n.getMinutes()).padStart(2, "0")}`;
       elHien("modal-su-co", true);
+    }
+
+    // "Xe dừng từ lúc" (giờ:phút) → thời điểm đầy đủ: hôm nay, nếu sau bây giờ thì là hôm qua (báo lúc vừa qua nửa đêm)
+    function gioDungIso() {
+      const v = document.getElementById("gio_dung").value;
+      if (!v) return null;
+      const [h, m] = v.split(":").map(Number);
+      const d = new Date();
+      d.setHours(h, m, 0, 0);
+      if (d.getTime() > Date.now() + 60000) d.setDate(d.getDate() - 1);
+      return d.toISOString();
+    }
+
+    function moModalBaoTre() { elHien("modal-bao-tre", true); }
+    function dongModalBaoTre() {
+      elHien("modal-bao-tre", false);
+      document.getElementById("form-bao-tre").reset();
+      document.getElementById("loi-bao-tre").hidden = true;
+    }
+    document.getElementById("form-bao-tre").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const loiEl = document.getElementById("loi-bao-tre");
+      const nut = e.submitter;
+      loiEl.hidden = true;
+      if (nut) nut.disabled = true;
+      try {
+        await apiPost(`/phu-xe/chuyen/${chuyenId}/bao-tre`, {
+          so_phut: Number(document.getElementById("so_phut_tre").value),
+          ghi_chu: document.getElementById("ghi_chu_tre").value.trim() || null,
+        });
+        dongModalBaoTre();
+        hienLoi("Đã báo trễ cho khách và điều độ viên.", "thanh-cong");
+        await taiDuLieu();
+      } catch (err) {
+        loiEl.textContent = err.message;
+        loiEl.hidden = false;
+      } finally {
+        if (nut) nut.disabled = false;
+      }
+    });
+
+    async function chayTiep(nut) {
+      if (!(await window.thongBao.xacNhan({ tieuDe: "Xe chạy tiếp được?", noiDung: "Xác nhận đã khắc phục xong (hoặc xe thay đã tới, khách và hàng đã chuyển sang). Điều độ viên và khách sẽ được báo.", nhan: "Chạy tiếp" }))) return;
+      hanhDong(() => apiPost(`/phu-xe/chuyen/${chuyenId}/chay-tiep`, {}), nut);
     }
 
     function dongModalSuCo() {
@@ -312,6 +412,7 @@
         await apiPost(`/phu-xe/chuyen/${chuyenId}/bao-su-co`, {
           loai_su_co: document.getElementById("loai_su_co").value,
           ly_do: document.getElementById("ly_do").value.trim(),
+          gio_bat_dau: gioDungIso(),
         });
         dongModalSuCo();
         await taiDuLieu();
@@ -322,6 +423,70 @@
         if (nutGui) nutGui.disabled = false;
       }
     });
+
+    // ---------- Xe hỏng trước giờ chạy ----------
+    function moModalXeHong() {
+      elHien("modal-xe-hong", true);
+      document.getElementById("mo_ta_xe_hong").focus();
+    }
+
+    function dongModalXeHong() {
+      elHien("modal-xe-hong", false);
+      document.getElementById("form-xe-hong").reset();
+      document.getElementById("loi-xe-hong").hidden = true;
+    }
+
+    document.getElementById("form-xe-hong").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const loiEl = document.getElementById("loi-xe-hong");
+      const nutGui = e.submitter;
+      loiEl.hidden = true;
+      if (nutGui) nutGui.disabled = true;
+      try {
+        await apiPost(`/phu-xe/chuyen/${chuyenId}/bao-xe-hong`, { mo_ta: document.getElementById("mo_ta_xe_hong").value.trim() });
+        dongModalXeHong();
+        hienLoi("Đã báo điều độ viên. Chờ điều độ viên xử lý.", "thanh-cong");
+        await taiDuLieu();
+      } catch (err) {
+        loiEl.textContent = err.message;
+        loiEl.hidden = false;
+      } finally {
+        if (nutGui) nutGui.disabled = false;
+      }
+    });
+
+    async function xeDaSuaXong(nut) {
+      if (!(await window.thongBao.xacNhan({ tieuDe: "Xe đã sửa xong?", noiDung: "Điều độ viên sẽ được báo xe đã chạy được. Bạn xuất phát được khi tới giờ (nếu chuyến không đang hoãn).", nhan: "Xe đã sửa xong" }))) return;
+      hanhDong(() => apiFetch(`/phu-xe/chuyen/${chuyenId}/bao-xe-hong`, { method: "DELETE" }), nut);
+    }
+
+    // Điều độ viên phụ trách tuyến (từ GET /phu-xe/chuyen/{id}) — để gọi ngay từ thông báo hoãn / xe hỏng / sự cố
+    let dsDieuDo = [];
+    // Số điện thoại điều độ viên hiện thẳng (chạm vào số để gọi trên điện thoại) — không dùng nút "Gọi"
+    function lienHeDieuDo() {
+      if (!dsDieuDo.length) return '<div class="lien-he-dong">Tuyến chưa có điều độ viên phụ trách — liên hệ quản lý.</div>';
+      return `<div class="lien-he-dong">Điều độ viên: ${dsDieuDo.slice(0, 2).map((d) => `<b>${esc(d.ho_ten)}</b> <a class="sdt-chu" href="tel:${esc(d.so_dien_thoai)}">${esc(d.so_dien_thoai)}</a>`).join(" · ")}</div>`;
+    }
+
+    const NHAN_VAI_DIEN_BIEN = { phu_xe: "Phụ xe", dieu_do_vien: "Điều độ viên", quan_ly: "Quản lý" };
+    function veDienBien(ds) {
+      const o = document.getElementById("ds-dien-bien");
+      o.innerHTML = ds.slice().reverse().map((d) => `
+        <li class="dien-bien__dong dien-bien__dong--${esc(d.vai_tro || "he_thong")}">
+          <span class="dien-bien__gio">${esc(dinhDangGio(d.thoi_gian))}</span>
+          <span class="dien-bien__nd">${esc(d.noi_dung)}</span>
+          <span class="dien-bien__ai">${d.nguoi ? `${esc(NHAN_VAI_DIEN_BIEN[d.vai_tro] || "")} ${esc(d.nguoi)}` : "Hệ thống"}</span>
+        </li>`).join("");
+      elHien("khu-dien-bien", ds.length > 0);
+    }
+
+    function veDieuDo(hien) {
+      const o = document.getElementById("ds-dieu-do");
+      o.innerHTML = dsDieuDo.length
+        ? dsDieuDo.map((d) => `<a href="tel:${esc(d.so_dien_thoai)}" aria-label="Gọi điều độ viên ${esc(d.ho_ten)}"><span>${esc(d.ho_ten)}</span><span>📞 ${esc(d.so_dien_thoai)}</span></a>`).join("")
+        : '<p class="hint">Tuyến này chưa có điều độ viên phụ trách — hãy liên hệ quản lý.</p>';
+      elHien("khu-dieu-do", hien);
+    }
 
     // "Xem chi tiết" ở mọi danh sách hàng (chờ chất / chờ dỡ / vừa xử lý)
     document.addEventListener("click", (e) => {
@@ -355,7 +520,8 @@
     let trangThaiChuyen = null;
     let dangDiChuyen = false;   // xe đã rời điểm dừng, chưa xác nhận tới điểm kế tiếp
     let gioRoiDiem = null;
-    let gioKhoiHanh = null, gioMoBen = null, dangHoan = false;
+    let gioKhoiHanh = null, gioMoBen = null, dangHoan = false, dangBaoXeHong = false;
+    let xeDangBan = null;   // chuyến khác đang giữ xe (đang chạy / gặp sự cố) → chuyến này chưa xuất phát được
     let dsHangChoChat = [];   // chi tiết các đơn chờ chất — để xác nhận từng đơn khi rời điểm
     let soHangChoChat = 0, soHangChoDo = 0;   // hàng chờ chất/dỡ tại điểm xe đứng (từ API hàng)
 
@@ -999,7 +1165,11 @@
             // Điểm đón dọc đường: còn khách chưa lên thì chưa được rời trước giờ đón dự kiến (backend cũng chặn)
             const choGioDon = i > 0 && !!d.gio_du_kien && new Date() < new Date(d.gio_du_kien) && khachSeKhongDen(d.diem_don_tra_id).length > 0;
             const nhanNut = xuatPhat ? `Xuất phát → ${esc(keTiep.ten_diem)}` : `Bắt đầu di chuyển → ${esc(keTiep.ten_diem)}`;
-            const ghiChu = dangHoan ? "Chuyến đang hoãn — chờ điều độ viên xử lý."
+            const ghiChu = xeDangBan ? (xeDangBan.trang_thai === "gap_su_co"
+                  ? `Xe đang gặp sự cố ở chuyến ${esc(xeDangBan.ma)} — chờ điều độ viên xử lý.`
+                  : `Xe đang chạy chuyến ${esc(xeDangBan.ma)}, chưa hoàn thành.`)
+              : dangBaoXeHong ? "Xe đang được báo hỏng — chưa xuất phát được cho tới khi xe sửa xong hoặc điều độ viên xử lý."
+              : dangHoan ? "Chuyến đang hoãn — chờ điều độ viên xử lý."
               : giaiDoan === "chua_mo_ben" ? `Bến mở lúc ${gioNgan(gioMoBen)} (15 phút trước giờ chạy) — từ đó mới cho khách lên xe và chất hàng. Xuất phát lúc ${gioNgan(gioKhoiHanh)}.`
               : giaiDoan === "ben_mo" ? `Chưa đến giờ chạy — xuất phát được từ ${gioNgan(gioKhoiHanh)}. Trong lúc chờ, cho khách lên xe và chất hàng.`
               : "";
@@ -1007,7 +1177,7 @@
             thanPhu = (ghiChu ? `<p class="hint">${ghiChu}</p>` : "") +
               (choGioDon ? `<p class="viec-ly-do">Còn ${khachSeKhongDen(d.diem_don_tra_id).length} khách chưa lên xe — đi được từ giờ đón dự kiến ${gioNgan(d.gio_du_kien)}.</p>` : "") +
               (bi_chan ? `<p class="viec-ly-do">Chưa thể đi: ${[viec.choXuong ? `còn ${viec.choXuong} khách chưa xuống xe` : "", viec.choDo ? `còn ${viec.choDo} đơn hàng chưa dỡ` : ""].filter(Boolean).join(", ")}.</p>` : "") +
-              `<button class="btn-primary nut-di-chuyen" ${bi_chan || khoaGio || dangHoan || choGioDon ? "disabled" : ""} onclick="batDauDiChuyen()">${nhanNut}</button>`;
+              `<button class="btn-primary nut-di-chuyen" ${bi_chan || khoaGio || dangHoan || dangBaoXeHong || xeDangBan || choGioDon ? "disabled" : ""} onclick="batDauDiChuyen()">${nhanNut}</button>`;
           } else if (laKeTiep && dangDiChuyen) {
             thanPhu = `<div class="trang-thai-di-chuyen">Xe đang di chuyển tới đây</div>
               <button class="btn-confirm nut-di-chuyen" data-tieu-de="Xe đã đến điểm?" data-nhan="Đã đến" data-hoi="${esc(`Xác nhận xe đã đến ${d.ten_diem}?`)}" onclick="hoiRoiChay(this, () => xacNhanToiDiem('${esc(d.diem_don_tra_id)}'))">Xác nhận đã đến đây</button>`;
@@ -1229,12 +1399,14 @@
       if (chuyen.trang_thai === "chua_khoi_hanh") {
         // Chuyến chưa chạy: nhãn theo giai đoạn giờ (chưa mở bến -> bến đã mở -> đến giờ chạy)
         const bay = Date.now();
-        if (bay >= new Date(chuyen.gio_khoi_hanh).getTime()) [nhanTrangThai, lopTrangThai] = ["Đến giờ chạy", "chip--ok"];
+        if (chuyen.xe_dang_ban) [nhanTrangThai, lopTrangThai] = [chuyen.xe_dang_ban.trang_thai === "gap_su_co" ? "Chờ xử lý sự cố" : "Chờ xe về", "chip--danger"];
+        else if (bay >= new Date(chuyen.gio_khoi_hanh).getTime()) [nhanTrangThai, lopTrangThai] = ["Đến giờ chạy", "chip--ok"];
         else if (bay >= new Date(chuyen.gio_mo_ben).getTime()) [nhanTrangThai, lopTrangThai] = ["Bến đã mở", "chip--ok"];
       }
       document.getElementById("tieu-de-tuyen").textContent = chuyen.tuyen_ten;
       document.getElementById("tieu-de-meta").innerHTML =
         `<span class="chip chip--bien-so">${esc(chuyen.bien_so)}</span>` +
+        (chuyen.xe_chay_thay ? `<span class="chip chip--xe-thay">🔁 Xe thay thế · thay xe ${esc(chuyen.bien_so_xe_goc || "")}</span>` : "") +
         `<span class="chip">Giờ chạy ${esc(dinhDangGio(chuyen.gio_khoi_hanh))}</span>` +
         `<span class="chip">${PHAN === "hang" ? "📦 Hàng hóa" : "🚌 Hành trình"}</span>` +
         `<span class="chip ${lopTrangThai}">${esc(nhanTrangThai)}</span>` +
@@ -1242,8 +1414,30 @@
         (chuyen.dang_hoan ? '<span class="chip chip--warn">Đang hoãn</span>' : "");
       document.title = `${chuyen.tuyen_ten} — Phụ xe`;
 
+      dsDieuDo = chuyen.dieu_do_vien || [];
+      veDienBien(chuyen.dien_bien || []);
+      xeDangBan = chuyen.xe_dang_ban || null;
+      if (xeDangBan) {
+        const suCo = xeDangBan.trang_thai === "gap_su_co";
+        bannerEl.innerHTML += `<div class="status-banner status-banner--danger">
+            <div>⛔ ${suCo ? "Xe đang <b>gặp sự cố</b>" : "Xe đang <b>chạy</b>"} ở chuyến <b>${esc(xeDangBan.ma)}</b> (${esc(dinhDangGio(xeDangBan.gio_khoi_hanh))})${suCo ? "" : ", chưa hoàn thành"}.</div>
+            <div>Chuyến này chưa xuất phát được${suCo ? " — chờ điều độ viên cho xe khác chạy thay hoặc xử lý xong sự cố" : ""}.</div>
+            ${lienHeDieuDo()}
+          </div>`;
+      }
+      if (chuyen.bao_xe_hong_luc) {
+        bannerEl.innerHTML += `<div class="status-banner status-banner--danger">
+            <div>⚠ Đã báo xe hỏng lúc <b>${esc(gioNgan(chuyen.bao_xe_hong_luc))}</b>: ${esc(chuyen.bao_xe_hong_mo_ta || "")}</div>
+            <div>Chờ điều độ viên xử lý — chưa xuất phát được.</div>
+            ${lienHeDieuDo()}
+            <div class="banner-nut"><button type="button" class="btn-confirm" onclick="xeDaSuaXong(this)">Xe đã sửa xong, chạy được</button></div>
+          </div>`;
+      }
       if (chuyen.dang_hoan) {
-        bannerEl.innerHTML += '<div class="status-banner status-banner--warning">Chuyến đang HOÃN — chờ điều độ viên tìm xe/xử lý.</div>';
+        bannerEl.innerHTML += `<div class="status-banner status-banner--warning">
+            <div>Chuyến đang <b>HOÃN</b>${chuyen.ly_do_hoan ? `: ${esc(chuyen.ly_do_hoan)}` : ""} — chờ điều độ viên tìm xe/xử lý.</div>
+            ${lienHeDieuDo()}
+          </div>`;
       }
 
       const dangChay = chuyen.trang_thai === "dang_chay";
@@ -1253,15 +1447,19 @@
       const gapSuCo = chuyen.trang_thai === "gap_su_co";
       const hoanThanh = chuyen.trang_thai === "hoan_thanh";
 
-      if (gapSuCo) {
-        bannerEl.innerHTML +=
-          '<div class="status-banner status-banner--danger">Chuyến đang GẶP SỰ CỐ — điều độ viên đang xử lý, tạm dừng thao tác.</div>';
-      }
+      if (gapSuCo) bannerEl.innerHTML += '<div id="sc-bang"></div>';
 
       gioKhoiHanh = chuyen.gio_khoi_hanh;
       gioMoBen = chuyen.gio_mo_ben;
       dangHoan = !!chuyen.dang_hoan;
-      elHien("khu-bao-su-co", dangChay);
+      dangBaoXeHong = !!chuyen.bao_xe_hong_luc;
+      // Đang chạy: báo sự cố dọc đường. Chưa xuất phát: báo xe hỏng (đã báo rồi thì chỉ còn thông báo phía trên)
+      elHien("khu-bao-su-co", dangChay || (chuaKhoiHanh && !dangBaoXeHong));
+      elHien("nut-su-co-duong", dangChay);
+      elHien("nut-bao-tre", dangChay);
+      elHien("nut-bao-xe-hong", chuaKhoiHanh && !dangBaoXeHong && !xeDangBan);
+      if (chuaKhoiHanh && xeDangBan && !dangBaoXeHong) elHien("khu-bao-su-co", false);
+      veDieuDo(chuaKhoiHanh || dangChay || gapSuCo);
 
       // Lên xe/chất hàng chỉ còn ý nghĩa TRƯỚC hoặc TRONG khi chạy — xuống
       // xe/dỡ hàng còn cần dùng được cả khi chuyến VỪA hoan_thanh, vì điểm
@@ -1363,7 +1561,7 @@
           : `Bến đã mở: cho khách lên xe và chất hàng. Xuất phát đúng ${gioNgan(gioKhoiHanh)}.`;
 
       // Tới giờ chạy mà còn khách chưa lên / hàng chưa chất: nhắc ngay trên đầu trang
-      if (chuaKhoiHanh && giaiDoanGio() === "den_gio") {
+      if (chuaKhoiHanh && giaiDoanGio() === "den_gio" && !xeDangBan && !dangBaoXeHong && !dangHoan) {
         const v = viecTaiDiem();
         const con = [];
         if (v.choLen) con.push(`${v.choLen} khách chưa lên xe`);
@@ -1427,8 +1625,98 @@
       document.getElementById("bo-cuc").classList.toggle("trip-layout--2-cot", coDieuKhien);
       document.querySelector(".container").classList.toggle("container--mot-cot", !coDieuKhien);
 
+      if (gapSuCo) veBangSuCo(chuyen, hangTrenXe);
       apDungTimKiem();
     }
+
+    // ---------- Bảng xử lý sự cố (thay cho việc chỉ khóa hết) ----------
+    // Các bước: đã báo → điều độ viên xử lý → (có xe thay) chuyển khách + hàng → chạy tiếp. Khi có xe thay, phụ xe tích từng khách
+    // đang trên xe và từng đơn hàng đã chuyển sang xe mới (lưu trên máy này) — tích đủ mới cho "chạy tiếp".
+    let chuyenSuCo = null, hangSuCo = [];
+    const khoaDaChuyen = () => `px_sc_${chuyenId}_${chuyenSuCo && chuyenSuCo.gio_dieu_xe_thay}`;
+    function docDaChuyen() { try { return new Set(JSON.parse(localStorage.getItem(khoaDaChuyen()) || "[]")); } catch (_) { return new Set(); } }
+    function ghiDaChuyen(ds) { try { localStorage.setItem(khoaDaChuyen(), JSON.stringify([...ds])); } catch (_) {} }
+    function thoiGianDung(iso) {
+      const p = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000));
+      return p >= 60 ? `${Math.floor(p / 60)} giờ ${p % 60} phút` : `${p} phút`;
+    }
+
+    function veBangSuCo(c, hangTrenXe) {
+      chuyenSuCo = c;
+      hangSuCo = hangTrenXe;
+      const o = document.getElementById("sc-bang");
+      if (!o) return;
+      const nguyenNhan = c.loai_su_co === "loi_nha_xe" ? "Lỗi nhà xe" : c.loai_su_co === "loi_khach_quan" ? "Lỗi khách quan" : "Sự cố";
+      const coXeThay = !!c.gio_dieu_xe_thay;
+      const khach = duLieuKhach.filter((v) => v.trang_thai === "da_len_xe");
+      const daChuyen = docDaChuyen();
+      const muc = [...khach.map((v) => `k:${v.ve_id}`), ...hangTrenXe.map((d) => `h:${d.id}`)];
+      const xong = muc.filter((k) => daChuyen.has(k)).length;
+      const duChuyen = !coXeThay || xong === muc.length;
+      const buoc = (trangThai, tieuDe, phu) => `<li class="sc-buoc sc-buoc--${trangThai}"><b>${tieuDe}</b>${phu ? `<small>${phu}</small>` : ""}</li>`;
+      const dongChuyen = (k, nhan, phu, sdt) => `
+        <label class="sc-muc${daChuyen.has(k) ? " is-xong" : ""}">
+          <input type="checkbox" data-sc="${esc(k)}"${daChuyen.has(k) ? " checked" : ""} />
+          <span><b>${nhan}</b>${phu ? `<small>${phu}</small>` : ""}</span>
+          ${sdt ? `<a class="sdt-chu" href="tel:${esc(sdt)}">${esc(sdt)}</a>` : ""}
+        </label>`;
+      o.innerHTML = `
+        <section class="sc-bang${coXeThay ? " sc-bang--xe-thay" : ""}">
+          <header class="sc-bang__dau">
+            <span class="sc-bang__nhan">⚠ Đang xử lý sự cố</span>
+            ${c.gio_bat_dau_su_co ? `<span class="sc-bang__tg">Xe dừng từ ${esc(gioNgan(c.gio_bat_dau_su_co))} · đã ${thoiGianDung(c.gio_bat_dau_su_co)}</span>` : ""}
+          </header>
+          <p class="sc-bang__nd"><b>${nguyenNhan}</b>${c.ly_do_su_co ? `: ${esc(c.ly_do_su_co)}` : ""}</p>
+          <ol class="sc-cac-buoc">
+            ${buoc("xong", "Đã báo điều độ viên", c.gio_bat_dau_su_co ? `lúc ${esc(gioNgan(c.gio_bat_dau_su_co))}` : "")}
+            ${coXeThay ? buoc("xong", `Điều độ viên đã điều xe thay ${esc(c.bien_so)}`, `lúc ${esc(gioNgan(c.gio_dieu_xe_thay))} — xe đang tới`) : buoc("dang", "Chờ điều độ viên xử lý", "điều xe thay, hoặc chờ đường thông / tự sửa được")}
+            ${coXeThay ? buoc(duChuyen ? "xong" : "dang", "Chuyển khách và hàng sang xe mới", `${xong}/${muc.length} đã chuyển`) : ""}
+            ${buoc(duChuyen && coXeThay ? "dang" : "cho", "Chạy tiếp", "")}
+          </ol>
+          ${coXeThay ? `
+            <div class="sc-xe-thay">🔁 Xe thay <b>${esc(c.bien_so)}</b> đang tới thay xe <b>${esc(c.bien_so_xe_goc || "")}</b></div>
+            <div class="sc-ds">
+              <h3>Khách đang trên xe (${khach.length})</h3>
+              ${khach.length ? khach.map((v) => dongChuyen(`k:${v.ve_id}`, `Ghế ${esc(v.so_ghe)} · ${esc(v.ho_ten)}`, `xuống ${esc(v.ten_diem_tra || "")}`, v.so_dien_thoai)).join("") : '<p class="hint">Không có khách nào trên xe.</p>'}
+              <h3>Hàng đang trên xe (${hangTrenXe.length})</h3>
+              ${hangTrenXe.length ? hangTrenXe.map((d) => dongChuyen(`h:${d.id}`, esc(d.ma_van_don), `${esc(d.ten_nguoi_nhan || "")} → ${esc(d.ten_diem_nhan || "")}${d.can_nang_kg ? ` · ${esc(d.can_nang_kg)}kg` : ""}`, "")).join("") : '<p class="hint">Không có hàng nào trên xe.</p>'}
+            </div>` : ""}
+          ${lienHeDieuDo()}
+          <form class="sc-tinh-hinh" id="sc-form-tinh-hinh">
+            <textarea class="input-field" id="sc-tinh-hinh" maxlength="300" rows="2" placeholder="Gửi tình hình cho điều độ viên (VD: đang chờ cứu hộ, khách ổn định...)"></textarea>
+            <button type="submit" class="btn-confirm btn-confirm--outline">Gửi tình hình</button>
+          </form>
+          <button type="button" class="btn-primary sc-chay-tiep" onclick="chayTiep(this)"${duChuyen ? "" : " disabled"}>${coXeThay ? (duChuyen ? `Đã chuyển xong — chạy tiếp bằng xe ${esc(c.bien_so)}` : `Còn ${muc.length - xong} mục chưa chuyển sang xe mới`) : "Xe chạy tiếp được"}</button>
+        </section>`;
+    }
+
+    document.addEventListener("change", (e) => {
+      const o = e.target.closest("[data-sc]");
+      if (!o || !chuyenSuCo) return;
+      const ds = docDaChuyen();
+      if (o.checked) ds.add(o.dataset.sc); else ds.delete(o.dataset.sc);
+      ghiDaChuyen(ds);
+      veBangSuCo(chuyenSuCo, hangSuCo);   // vẽ lại bảng ngay, không cần tải lại
+    });
+    document.addEventListener("submit", async (e) => {
+      if (e.target.id !== "sc-form-tinh-hinh") return;
+      e.preventDefault();
+      const o = document.getElementById("sc-tinh-hinh");
+      const noiDung = o.value.trim();
+      if (!noiDung) return;
+      const nut = e.submitter;
+      if (nut) nut.disabled = true;
+      try {
+        await apiPost(`/phu-xe/chuyen/${chuyenId}/tinh-hinh`, { noi_dung: noiDung });
+        o.value = "";
+        hienLoi("Đã gửi tình hình cho điều độ viên.", "thanh-cong");
+        await taiDuLieu();
+      } catch (err) {
+        hienLoi(err.message, "loi");
+      } finally {
+        if (nut) nut.disabled = false;
+      }
+    });
 
     taiDuLieu().catch((err) => {
       document.getElementById("banner-vung").innerHTML = `<div class="card"><p class="text-error">${esc(err.message)}</p></div>`;
@@ -1438,7 +1726,9 @@
     // 30 giây và khi quay lại tab/ứng dụng, trừ lúc đang thao tác hoặc mở hộp
     // thoại báo sự cố (tránh giật màn hình giữa chừng).
     function tuLamMoi() {
-      if (dangXuLy || !document.getElementById("modal-su-co").hidden || !document.getElementById("modal-di-chuyen").hidden || document.visibilityState !== "visible") return;
+      const oTinhHinh = document.getElementById("sc-tinh-hinh");
+      if (oTinhHinh && (oTinhHinh.value.trim() || document.activeElement === oTinhHinh)) return;
+      if (dangXuLy || !document.getElementById("modal-su-co").hidden || !document.getElementById("modal-bao-tre").hidden || !document.getElementById("modal-xe-hong").hidden || !document.getElementById("modal-di-chuyen").hidden || document.visibilityState !== "visible") return;
       taiDuLieu().catch(() => {});
     }
     setInterval(tuLamMoi, 30000);

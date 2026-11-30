@@ -38,7 +38,7 @@
         <div class="kv-thanh-cong cyn-loc">
           <div class="kv-tim">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            <input type="search" id="loc-ma" placeholder="Tìm theo mã chuyến, VD T001-LX001..." autocomplete="off" />
+            <input type="search" id="loc-ma" placeholder="Tìm mã chuyến hoặc biển số xe, VD T001-LX001, 24B3-13333..." autocomplete="off" aria-label="Tìm theo mã chuyến hoặc biển số xe" />
           </div>
           <select class="input-field tb-select" id="loc-tuyen" aria-label="Lọc theo tuyến"><option value="">Tất cả tuyến</option></select>
           <div class="dd-chips" id="loc-chieu-chips"></div>
@@ -95,6 +95,7 @@
       chua_gan_xe: (c) => c.trang_thai === "chua_khoi_hanh" && !c.xe_id,
       dang: (c) => c.trang_thai === "dang_chay" || c.trang_thai === "gap_su_co",
       xong: (c) => c.trang_thai === "hoan_thanh" || c.trang_thai === "da_huy",
+      xe_thay: (c) => !!c.xe_thuc_te_id,  // chuyến đang dùng xe thay thế (xe gốc hỏng)
     };
 
     // ---------- Nạp danh mục cho ô lọc tuyến ----------
@@ -159,6 +160,7 @@
         { loc: "chua_gan_xe", nhan: "Chờ gán xe", so: dem.chua_gan_xe, mau: "#D97706" },
         { loc: "dang", nhan: "Đang chạy / sự cố", so: dem.dang, mau: "#DC2626" },
         { loc: "xong", nhan: "Hoàn thành / hủy", so: dem.xong, mau: "#6B7280" },
+        { loc: "xe_thay", nhan: "Xe thay thế", so: dem.xe_thay, mau: "#B45309" },
       ];
       const box = document.getElementById("cy-thong-ke");
       box.innerHTML = cacO
@@ -178,11 +180,13 @@
       );
     }
 
-    // Lọc theo mã chuyến + nhóm nhanh ở phía client trên danh sách đã tải (các bộ lọc còn lại gọi API).
+    // Lọc theo mã chuyến HOẶC biển số (xe gốc + xe chạy thay) + nhóm nhanh ở phía client trên danh sách đã tải (các bộ lọc còn lại gọi API).
+    // Bỏ dấu cách / gạch / chấm khi so: gõ "24b313333", "24B3-133" hay "13333" đều ra xe 24B3 - 13333.
+    const gonChu = (s) => String(s ?? "").toLowerCase().replace(/[\s.\-_]/g, "");
     function hienThiDanhSach() {
       luuBoLoc();
-      const tk = document.getElementById("loc-ma").value.trim().toLowerCase();
-      const theoMa = tk ? dsChuyenDaTai.filter((c) => c.ma.toLowerCase().includes(tk)) : dsChuyenDaTai;
+      const tk = gonChu(document.getElementById("loc-ma").value);
+      const theoMa = tk ? dsChuyenDaTai.filter((c) => [c.ma, c.bien_so_xe, c.bien_so_xe_thuc_te].some((g) => gonChu(g).includes(tk))) : dsChuyenDaTai;
       renderThongKe(theoMa);
       const ds = boLocNhanh ? theoMa.filter(NHOM_NHANH[boLocNhanh]) : theoMa;
       document.getElementById("stat-so-luong").textContent = ds.length;
@@ -256,8 +260,8 @@
       const d = new Date(c.gio_khoi_hanh);
       const gio = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
       return `
-        <button type="button" class="cyn-the" data-id="${c.id}" style="--mau:${mauTrangThai(c.trang_thai)}; --chieu:${ChuyenChiTiet.mauChieu(c.chieu)}">
-          <span class="cyn-the__gio"><b>${gio}</b>${(() => { const k = ChuyenChiTiet.gioKetThuc(c); return k ? `<span class="cyn-the__den"><i>→</i>${k.gio}${ChuyenChiTiet.htmlQuaNgay(k.lech)}</span>` : ""; })()}<small>${NHAN_TRANG_THAI[c.trang_thai] || c.trang_thai}</small></span>
+        <button type="button" class="cyn-the cyn-the--${c.trang_thai}${c.xe_thuc_te_id ? " cyn-the--xe-thay" : ""}" data-id="${c.id}" style="--mau:${mauTrangThai(c.trang_thai)}; --chieu:${ChuyenChiTiet.mauChieu(c.chieu)}">
+          <span class="cyn-the__gio"><b>${gio}</b>${(() => { const k = ChuyenChiTiet.gioKetThuc(c); return k ? `<span class="cyn-the__den"><i>→</i>${k.gio}${ChuyenChiTiet.htmlQuaNgay(k.lech)}</span>` : ""; })()}<small>${c.trang_thai === "hoan_thanh" ? '<i aria-hidden="true">✓</i>' : c.trang_thai === "da_huy" ? '<i aria-hidden="true">✕</i>' : ""}${NHAN_TRANG_THAI[c.trang_thai] || c.trang_thai}</small></span>
           <span class="cyn-the__chinh">
             <span class="cyn-the__tuyen">${esc(c.ten_tuyen)}</span>
             <span class="cyn-the__phu">
@@ -266,8 +270,8 @@
               <span class="cyn-the__loai">${esc(c.ma_loai_xe)} · ${esc(c.ten_loai_xe)}</span>
             </span>
           </span>
-          <span class="cyn-the__xe">${c.bien_so_xe ? `<span class="xe-bien-so cyn-bien-so">${esc(c.bien_so_xe)}</span>` : '<span class="cyn-chua-gan">Chưa gán xe</span>'}${c.dang_hoan ? ' <span class="pill pill--nho pill--do">Đang hoãn</span>' : ""}</span>
-          <span class="cyn-the__ve${c.so_ve_dang_hoat_dong ? " co-ve" : ""}">${c.so_ve_dang_hoat_dong ? `<b>${c.so_ve_dang_hoat_dong}</b> vé` : "Chưa có vé"}</span>
+          <span class="cyn-the__xe">${c.bien_so_xe_thuc_te ? `<span class="cyn-xe-thay" title="Xe gốc ${esc(c.bien_so_xe || "")} hỏng — đang dùng xe thay thế">🔁 Xe thay thế</span><span class="xe-bien-so cyn-bien-so">${esc(c.bien_so_xe_thuc_te)}</span><small class="cyn-chay-thay">thay xe ${esc(c.bien_so_xe || "")}</small>` : c.bien_so_xe ? `<span class="xe-bien-so cyn-bien-so">${esc(c.bien_so_xe)}</span>` : '<span class="cyn-chua-gan">Chưa gán xe</span>'}${c.dang_hoan ? ' <span class="pill pill--nho pill--do">Đang hoãn</span>' : ""}</span>
+          <span class="cyn-the__ve${c.so_ve ? " co-ve" : ""}">${c.so_ve ? `<b>${c.so_ve}</b> vé` : "Chưa có vé"}</span>
         </button>`;
     }
 

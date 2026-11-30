@@ -38,7 +38,7 @@ Theo `DATABASE.md` mục 3.3 (đã gồm `ma`, `chieu`) — liệt kê lại đ�
 | `xe_id` | UUID NULLABLE, FK → `xe(id)` | **Xe gốc** — quyết định biên chế tài xế/phụ xe và vị trí suy luận cho các chuyến sau. `NULL` = chưa gán xe (UC-44); tới `gio_khoi_hanh` mà vẫn `NULL` → job tự bật `dang_hoan` (UC-44) |
 | `loai_xe_id` | UUID NOT NULL, FK → `loai_xe(id)` | Loại xe **cam kết** (copy từ `lich_chay_dinh_ky.loai_xe_id` lúc sinh chuyến) — Service bắt buộc `xe.loai_xe_id = chuyen_xe.loai_xe_id` khi gán `xe_id` |
 | `lich_chay_dinh_ky_id` | UUID NULLABLE, FK → `lich_chay_dinh_ky(id)` | Lịch định kỳ đã sinh ra chuyến này |
-| `xe_thuc_te_id` | UUID NULLABLE, FK → `xe(id)` | Phương tiện thực sự chạy nếu khác `xe_id` (UC-20, đổi xe khi hỏng). `NULL` = đúng xe gốc. Bắt buộc cùng `loai_xe` với `xe_id` |
+| `xe_thuc_te_id` | UUID NULLABLE, FK → `xe(id)` | Phương tiện thực sự chạy nếu khác `xe_id` (UC-20, đổi xe khi hỏng). `NULL` = đúng xe gốc. Ưu tiên cùng `loai_xe` với `xe_id` (khác loại chỉ cảnh báo, điều độ viên tự quyết — chốt 30/11/2026) |
 | `gio_khoi_hanh` | TIMESTAMPTZ NOT NULL | |
 | `trang_thai` | TEXT NOT NULL DEFAULT `'chua_khoi_hanh'`, CHECK IN (`chua_khoi_hanh`, `dang_chay`, `gap_su_co`, `hoan_thanh`, `da_huy`) | Không có trạng thái "hủy vì ít khách"/"hoãn" riêng — hoãn chỉ là `dang_hoan = true` trong khi vẫn `chua_khoi_hanh` |
 | `dang_hoan` | BOOLEAN NOT NULL DEFAULT false | `true` khi đang chờ tìm xe trước giờ chạy — 2 nguồn: điều độ viên bật thủ công (UC-20) hoặc job tự bật (UC-44 ⏱) |
@@ -49,7 +49,7 @@ Theo `DATABASE.md` mục 3.3 (đã gồm `ma`, `chieu`) — liệt kê lại đ�
 | `co_canh_bao_xung_dot_vi_tri` | BOOLEAN NOT NULL DEFAULT false | Bật cho mọi chuyến `chua_khoi_hanh` cùng `xe_id` ngay khi 1 chuyến trước của xe này chuyển `gap_su_co` — điều độ viên gỡ thủ công sau khi xem lại (UC-19/UC-20) |
 | `ngay_tao` | TIMESTAMPTZ NOT NULL DEFAULT now() | |
 
-**Không có constraint DB nào cho** "không trùng lịch", "đúng vị trí xe", "đúng nhóm tuyến", "cùng `loai_xe` khi gán `xe_thuc_te_id`" — toàn bộ 4 ràng buộc này nằm ở `chuyen_xe_service`, xem mục 4.
+**Không có constraint DB nào cho** "không trùng lịch", "đúng vị trí xe", "đúng nhóm tuyến", "cùng `loai_xe` khi gán `xe_thuc_te_id`" (nay chỉ cảnh báo — khác loại chỉ cảnh báo, điều độ viên tự quyết — chốt 30/11/2026) — toàn bộ 4 ràng buộc này nằm ở `chuyen_xe_service`, xem mục 4.
 
 ---
 
@@ -87,7 +87,7 @@ Trích đúng các dòng liên quan từ `DATABASE.md` mục 7 (giá trị tính
 4. Không trùng khung giờ với chuyến khác đã gán cho xe này (giờ khởi hành + thời gian di chuyển dự kiến + thời gian nghỉ quay đầu tối thiểu).
 5. Điểm khởi hành của chuyến mới = vị trí dự kiến của xe tại giờ khởi hành đó (dòng đầu bảng trên).
 
-**Ràng buộc đổi xe thực tế (UC-20, `xe_thuc_te_id`):** cùng `loai_xe` với `xe_id` gốc, đúng vị trí + không trùng lịch **riêng của xe thay thế** (không kiểm tra lại 4 điều kiện của `xe_id` gốc, vì `xe_id` không đổi).
+**Ràng buộc đổi xe thực tế (UC-20, `xe_thuc_te_id`):** ưu tiên cùng `loai_xe` với `xe_id` gốc (khác loại chỉ cảnh báo, điều độ viên tự quyết — chốt 30/11/2026), đúng vị trí + không trùng lịch **riêng của xe thay thế** (không kiểm tra lại 4 điều kiện của `xe_id` gốc, vì `xe_id` không đổi).
 
 ---
 

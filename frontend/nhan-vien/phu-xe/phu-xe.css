@@ -2366,3 +2366,29 @@ body[data-phan="hang"] #khu-tim-kiem { display: none !important; }
   color: var(--color-text-muted);
   font-size: 14px;
 }
+
+
+/* ===== Mã nhân viên + xe / tuyến phụ trách trong menu ☰ (tai-khoan-menu.js) ===== */
+.tk-menu__phu-trach { margin: 0 8px 6px; padding: 8px 10px; border-radius: 10px; background: var(--px-tim-nen, #F2EEFB); display: grid; gap: 4px; font-size: 13px; }
+.tk-menu__phu-trach[hidden] { display: none; }
+.tk-menu__phu-trach div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.tk-menu__phu-trach span { color: var(--color-text-muted); font-size: 12px; }
+.tk-menu__phu-trach b { color: var(--color-text-primary); overflow-wrap: anywhere; }
+
+/* ---------- Xử lý sự cố phía phụ xe (29/11/2026): diễn biến, liên hệ điều độ viên, nút trong thông báo ---------- */
+.dien-bien { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.dien-bien__dong { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding-left: 12px; border-left: 3px solid var(--px-vien, rgba(91, 62, 150, 0.2)); }
+.dien-bien__dong--dieu_do_vien { border-left-color: var(--px-tim-chu, #5B3E96); }
+.dien-bien__dong--phu_xe { border-left-color: #E0A100; }
+.dien-bien__gio { font-size: 13px; font-weight: 700; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.dien-bien__nd { font-size: 15px; color: var(--color-text-primary); overflow-wrap: anywhere; }
+.dien-bien__ai { font-size: 13px; color: var(--color-text-muted); }
+.lien-he-dd { display: grid; gap: 8px; }
+.lien-he-dd a { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 48px; padding: 10px 14px;
+  border-radius: 12px; border: 1px solid var(--px-vien, rgba(91, 62, 150, 0.14)); background: var(--px-tim-nen, #F2EEFB);
+  color: var(--color-text-primary); font-size: 15px; font-weight: 600; text-decoration: none; }
+.lien-he-dd a span:last-child { color: var(--px-tim-chu, #5B3E96); font-weight: 800; white-space: nowrap; }
+.status-banner > div + div { margin-top: 4px; }
+.banner-nut { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px !important; }
+.banner-nut .btn-confirm { flex: 1 1 160px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+#khu-bao-su-co:not([hidden]) { display: grid; gap: 8px; }

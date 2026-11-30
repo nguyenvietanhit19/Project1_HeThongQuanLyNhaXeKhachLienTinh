@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="icon" type="image/png" href="/shared/assets/favicon.png" />
+<title>Tra cứu chuyến — Điều độ</title>
+<link rel="stylesheet" href="/shared/design-tokens.css" />
+<link rel="stylesheet" href="/nhan-vien/quan-ly/style.css" />
+<link rel="stylesheet" href="/nhan-vien/dieu-do/gan-xe.css" />
+<link rel="stylesheet" href="/nhan-vien/quan-ly/thong-bao.css" />
+<link rel="stylesheet" href="/nhan-vien/dieu-do/gan-xe-modal.css" />
+<link rel="stylesheet" href="/nhan-vien/dieu-do/dieu-hanh.css?v=4" />
+</head>
+<body class="nhan-vien-shell">
+  <div class="nv-layout">
+    <aside class="nv-sidebar" id="nv-sidebar"></aside>
+
+    <div class="nv-main">
+      <header class="nv-topbar">
+        <h1>Tra cứu chuyến</h1>
+      </header>
+
+      <main class="nv-content">
+        <div class="gx-thong-bao" id="tc-thong-bao" hidden></div>
+
+        <div class="kv-thanh-cong gx-loc">
+          <label class="kv-tim gx-tim">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input type="search" id="tc-tim" placeholder="Tìm mã chuyến, biển số, tuyến, điểm, lý do sự cố..." aria-label="Tìm chuyến" autocomplete="off" />
+          </label>
+          <label class="tb-date"><span>Từ</span><input type="date" id="tc-tu" /></label>
+          <label class="tb-date"><span>Đến</span><input type="date" id="tc-den" /></label>
+          <select class="input-field tb-select" id="tc-tuyen" aria-label="Lọc theo tuyến" hidden></select>
+          <select class="input-field tb-select" id="tc-trang-thai" aria-label="Lọc theo trạng thái">
+            <option value="">Mọi trạng thái</option>
+            <option value="chua_khoi_hanh">Chưa xuất phát</option>
+            <option value="dang_hoan">Đang hoãn</option>
+            <option value="dang_chay">Đang chạy</option>
+            <option value="gap_su_co">Gặp sự cố</option>
+            <option value="hoan_thanh">Hoàn thành</option>
+            <option value="da_huy">Đã hủy</option>
+          </select>
+        </div>
+        <div class="kv-thanh-cong gx-loc gx-loc--chips">
+          <div class="dd-chips" id="tc-nhanh"></div>
+          <span class="gx-ket-qua" id="tc-ket-qua"></span>
+        </div>
+
+        <div id="tc-ds">Đang tải...</div>
+      </main>
+    </div>
+  </div>
+
+  <script src="/nhan-vien/quan-ly/api-client.js"></script>
+  <script src="/nhan-vien/quan-ly/auth-check.js"></script>
+  <script src="/nhan-vien/quan-ly/nav.js"></script>
+  <script src="/nhan-vien/quan-ly/tai-khoan.js"></script>
+  <script src="/nhan-vien/quan-ly/thong-bao.js"></script>
+  <script src="/nhan-vien/dieu-do/menu.js"></script>
+  <script src="/nhan-vien/dieu-do/gan-xe-modal.js?v=2"></script>
+  <script src="/nhan-vien/dieu-do/dd-chuyen.js?v=5"></script>
+  <script src="/nhan-vien/dieu-do/tra-cuu.js"></script>
+</body>
+</html>

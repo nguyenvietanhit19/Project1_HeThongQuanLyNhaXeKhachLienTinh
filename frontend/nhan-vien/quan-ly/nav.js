@@ -189,6 +189,8 @@ function renderSidebar(containerEl, hrefDangMo, menu = MENU_QUAN_LY, tieuDeMuc =
 
   ganMenuTaiKhoan();
   renderThongTinTaiKhoan();
+  // Khu vai trò khác (VD Điều độ viên, dieu-do/menu.js) thêm phần riêng vào sidebar sau khi vẽ xong
+  if (typeof window.sauKhiVeSidebar === "function") window.sauKhiVeSidebar(containerEl);
 }
 
 // Nhóm menu đang mở (nhớ giữa các trang, theo trình duyệt) — nhóm chứa trang hiện tại thì luôn mở, không cần nhớ

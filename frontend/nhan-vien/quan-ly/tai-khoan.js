@@ -89,17 +89,27 @@ const TaiKhoanQuanLy = (() => {
     return `<li class="tk-muc"><div class="tk-hang"><span class="tk-nhan">${nhan}</span><span class="tk-phai"><span class="tk-gia-tri"${ghiChu ? ` title="${ghiChu}"` : ""}>${esc(giaTri)}</span></span></div></li>`;
   }
 
+  function dongTuyenPhuTrach(ds) {
+    return `<li class="tk-muc tk-muc--tuyen"><span class="tk-nhan">Tuyến phụ trách</span>${
+      ds.length
+        ? `<ul class="tk-tuyen">${ds.map((t) => `<li><b>${esc(t.ma)}</b><span>${esc(t.ten)}</span></li>`).join("")}</ul>`
+        : '<span class="tk-gia-tri">Chưa được phân công — liên hệ quản lý</span>'
+    }</li>`;
+  }
+
   function ve() {
     const noiDung = overlay.querySelector("#tk-noi-dung");
     noiDung.innerHTML = `
       <div class="tk-avatar" aria-hidden="true">${esc(chuDau(hoSo.ho_ten))}</div>
       ${baoOk ? `<div class="tk-bao-ok" role="status">${esc(baoOk)}</div>` : ""}
       <ul class="tk-ds">
+        ${hoSo.ma ? dongCoDinh("Mã nhân viên", hoSo.ma, "Mã do hệ thống cấp") : ""}
         ${hangThongTin("ho_ten")}
         ${hangThongTin("so_dien_thoai")}
         ${dongCoDinh("Email", hoSo.email, "Email không thể thay đổi")}
         ${dongCoDinh("Vai trò", NHAN_VAI_TRO_QUAN_LY[hoSo.vai_tro] || hoSo.vai_tro || "")}
         ${dongCoDinh("Ngày tham gia", dinhDangNgay(hoSo.ngay_tao))}
+        ${hoSo.vai_tro === "dieu_do_vien" ? dongTuyenPhuTrach(hoSo.tuyen_phu_trach || []) : ""}
       </ul>
 
       <button type="button" class="tk-doi-mk-nut" id="tk-mo-doi-mk" aria-expanded="${moDoiMk}">Đổi mật khẩu <span aria-hidden="true">${moDoiMk ? "▴" : "▾"}</span></button>

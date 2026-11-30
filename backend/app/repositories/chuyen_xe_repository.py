@@ -34,7 +34,8 @@ def tim_theo_id(chuyen_id: str) -> dict | None:
                 """
                 SELECT id, ma, tuyen_id, chieu, xe_id, loai_xe_id, xe_thuc_te_id, gio_khoi_hanh,
                        trang_thai, dang_hoan, gio_xac_nhan_xuat_phat, gio_hoan_thanh,
-                       loai_su_co, ly_do_su_co, co_canh_bao_xung_dot_vi_tri, dang_di_chuyen, gio_roi_diem
+                       loai_su_co, ly_do_su_co, co_canh_bao_xung_dot_vi_tri, dang_di_chuyen, gio_roi_diem,
+                       ly_do_hoan, bao_xe_hong_luc, bao_xe_hong_mo_ta, gio_bat_dau_su_co, gio_dieu_xe_thay
                 FROM chuyen_xe WHERE id = %s
                 """,
                 (chuyen_id,),
@@ -52,11 +53,18 @@ def tim_chuyen_cua_xe(xe_id: str) -> list[dict]:
         with conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT cx.id, cx.tuyen_id, t.ten AS tuyen_ten, x.bien_so,
-                       cx.gio_khoi_hanh, cx.trang_thai, cx.dang_hoan, cx.dang_di_chuyen
+                SELECT cx.id, cx.ma, cx.chu_trinh_id, cx.chieu, cx.tuyen_id, t.ma AS ma_tuyen, t.ten AS tuyen_ten, x.bien_so,
+                       COALESCE(cx.xe_thuc_te_id, cx.xe_id) AS xe_chay_id, (cx.xe_thuc_te_id IS NOT NULL) AS xe_chay_thay,
+                       cx.gio_khoi_hanh, cx.trang_thai, cx.dang_hoan, cx.dang_di_chuyen, cx.bao_xe_hong_luc,
+                       CASE WHEN cx.chieu = 'xuoi' THEN dau.ten ELSE cuoi.ten END AS ten_diem_di,
+                       CASE WHEN cx.chieu = 'xuoi' THEN cuoi.ten ELSE dau.ten END AS ten_diem_den
                 FROM chuyen_xe cx
                 JOIN tuyen t ON t.id = cx.tuyen_id
                 JOIN xe x ON x.id = COALESCE(cx.xe_thuc_te_id, cx.xe_id)
+                JOIN LATERAL (SELECT dd.ten FROM tuyen_diem_don_tra d JOIN diem_don_tra dd ON dd.id = d.diem_don_tra_id
+                              WHERE d.tuyen_id = cx.tuyen_id ORDER BY d.thu_tu ASC LIMIT 1) dau ON true
+                JOIN LATERAL (SELECT dd.ten FROM tuyen_diem_don_tra d JOIN diem_don_tra dd ON dd.id = d.diem_don_tra_id
+                              WHERE d.tuyen_id = cx.tuyen_id ORDER BY d.thu_tu DESC LIMIT 1) cuoi ON true
                 WHERE cx.xe_id = %s AND cx.trang_thai IN ('chua_khoi_hanh', 'dang_chay', 'gap_su_co')
                 ORDER BY cx.gio_khoi_hanh ASC
                 """,
@@ -191,7 +199,7 @@ def cap_nhat_hoan_thanh(chuyen_id: str) -> None:
         release_connection(conn)
 
 
-def cap_nhat_gap_su_co(chuyen_id: str, loai_su_co: str, ly_do: str) -> bool:
+def cap_nhat_gap_su_co(chuyen_id: str, loai_su_co: str, ly_do: str, gio_bat_dau=None) -> bool:
     """True nếu chuyển được sang gap_su_co. `AND trang_thai = 'dang_chay'` nằm
     trong UPDATE để báo đúp không ghi đè loại/lý do sự cố đã lưu (quyết định
     quyền hoàn tiền của khách — mục 3.3/4/7), và không biến chuyến vừa
@@ -202,10 +210,10 @@ def cap_nhat_gap_su_co(chuyen_id: str, loai_su_co: str, ly_do: str) -> bool:
             cur.execute(
                 """
                 UPDATE chuyen_xe
-                SET trang_thai = 'gap_su_co', loai_su_co = %s, ly_do_su_co = %s
+                SET trang_thai = 'gap_su_co', loai_su_co = %s, ly_do_su_co = %s, gio_bat_dau_su_co = COALESCE(%s, now()), gio_dieu_xe_thay = NULL
                 WHERE id = %s AND trang_thai = 'dang_chay'
                 """,
-                (loai_su_co, ly_do, chuyen_id),
+                (loai_su_co, ly_do, gio_bat_dau, chuyen_id),
             )
             da_cap_nhat = cur.rowcount > 0
         conn.commit()
@@ -258,8 +266,12 @@ def danh_sach_chuyen_da_chay(xe_id: str, tu_ngay, den_ngay) -> list[dict]:
         with conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT cx.id, cx.ma, cx.chieu, cx.gio_khoi_hanh, cx.trang_thai,
-                       t.ten AS tuyen_ten,
+                SELECT cx.id, cx.ma, cx.chieu, cx.chu_trinh_id, cx.gio_khoi_hanh, cx.trang_thai,
+                       t.ten AS tuyen_ten, t.ma AS ma_tuyen,
+                       (SELECT dd.ten FROM tuyen_diem_don_tra d JOIN diem_don_tra dd ON dd.id = d.diem_don_tra_id WHERE d.tuyen_id = cx.tuyen_id
+                        ORDER BY CASE WHEN cx.chieu = 'xuoi' THEN d.thu_tu ELSE -d.thu_tu END LIMIT 1) AS ten_diem_di,
+                       (SELECT dd.ten FROM tuyen_diem_don_tra d JOIN diem_don_tra dd ON dd.id = d.diem_don_tra_id WHERE d.tuyen_id = cx.tuyen_id
+                        ORDER BY CASE WHEN cx.chieu = 'xuoi' THEN -d.thu_tu ELSE d.thu_tu END LIMIT 1) AS ten_diem_den,
                        CASE WHEN jsonb_typeof(lx.so_do_ghe) = 'array' THEN jsonb_array_length(lx.so_do_ghe) END AS tong_ghe,
                        (SELECT count(*) FROM ve v WHERE v.chuyen_id = cx.id
                           AND v.trang_thai IN ('da_thanh_toan', 'da_len_xe', 'da_xuong_xe'))::int AS so_ve_ban,
@@ -366,16 +378,25 @@ def sinh_nhieu_chuyen_tu_lich(ke_hoach: list[dict]) -> list[dict]:
 # trạng thái/đã-gán-xe cho trang "Chuyến". Chỉ sửa giờ/xóa chuyến CHƯA gán xe;
 # gán xe, đổi xe, xử lý sự cố thuộc điều độ viên, không cài đặt ở đây.
 # ---------------------------------------------------------
+# Vé CÓ THẬT trên chuyến (để hiển thị số vé và sơ đồ ghế): giữ chỗ còn hạn, đã trả, đã lên / xuống xe, và "không đến" đã thu tiền.
+# Khác `so_ve_dang_hoat_dong` (chỉ giữ chỗ + đã trả) là điều kiện chặn sửa / xóa chuyến. Hằng cố định, không có dữ liệu người dùng.
+_DIEU_KIEN_VE_CO_THAT = """(v.trang_thai IN ('da_thanh_toan', 'da_len_xe', 'da_xuong_xe')
+     OR (v.trang_thai = 'khong_den' AND v.gio_thanh_toan IS NOT NULL)
+     OR (v.trang_thai = 'giu_cho' AND (v.han_giu_cho_den IS NULL OR v.han_giu_cho_den > now())))"""
+
 _SELECT_CHUYEN_QL = """
     SELECT c.id, c.ma, c.tuyen_id, t.ma AS ma_tuyen, t.ten AS ten_tuyen, c.chieu, c.gio_khoi_hanh,
            CASE WHEN tp.tong_phut > 0 THEN c.gio_khoi_hanh + tp.tong_phut * interval '1 minute' END AS gio_ket_thuc,
            c.loai_xe_id, lx.ma AS ma_loai_xe, lx.ten AS ten_loai_xe, c.he_so_gia, c.he_so_ghe, c.trang_thai,
-           c.xe_id, x.bien_so AS bien_so_xe, c.lich_chay_dinh_ky_id, c.dang_hoan, c.chu_trinh_id,
-           (SELECT count(*) FROM ve v WHERE v.chuyen_id = c.id AND v.trang_thai IN ('giu_cho', 'da_thanh_toan')) AS so_ve_dang_hoat_dong
+           c.xe_id, x.bien_so AS bien_so_xe, c.xe_thuc_te_id, xt.bien_so AS bien_so_xe_thuc_te,
+           c.lich_chay_dinh_ky_id, c.dang_hoan, c.chu_trinh_id,
+           (SELECT count(*) FROM ve v WHERE v.chuyen_id = c.id AND v.trang_thai IN ('giu_cho', 'da_thanh_toan')) AS so_ve_dang_hoat_dong,
+           (SELECT count(*) FROM ve v WHERE v.chuyen_id = c.id AND """ + _DIEU_KIEN_VE_CO_THAT + """) AS so_ve
     FROM chuyen_xe c
     JOIN tuyen t ON t.id = c.tuyen_id
     JOIN loai_xe lx ON lx.id = c.loai_xe_id
     LEFT JOIN xe x ON x.id = c.xe_id
+    LEFT JOIN xe xt ON xt.id = c.xe_thuc_te_id
     JOIN LATERAL (
         SELECT COALESCE(MAX(thoi_gian_du_kien_phut), 0) AS tong_phut FROM tuyen_diem_don_tra WHERE tuyen_id = c.tuyen_id
     ) tp ON true
@@ -445,7 +466,7 @@ def tim_chuyen_theo_id_ql(chuyen_id: str) -> dict | None:
 
 
 def danh_sach_ve_dang_chiem_ghe(chuyen_id: str) -> list[dict]:
-    """Vé đang chiếm ghế của 1 chuyến: giữ chỗ còn hạn, đã thanh toán, đã lên/xuống xe — để vẽ trạng thái ghế ở chi tiết chuyến."""
+    """Vé đang chiếm ghế của 1 chuyến (_DIEU_KIEN_VE_CO_THAT) — để vẽ trạng thái ghế ở chi tiết chuyến."""
     conn = get_connection()
     try:
         with conn.cursor() as cur:
@@ -455,9 +476,7 @@ def danh_sach_ve_dang_chiem_ghe(chuyen_id: str) -> list[dict]:
                 FROM ve v
                 JOIN diem_don_tra dd ON dd.id = v.diem_don_id
                 JOIN diem_don_tra dt ON dt.id = v.diem_tra_id
-                WHERE v.chuyen_id = %s
-                  AND (v.trang_thai IN ('da_thanh_toan', 'da_len_xe', 'da_xuong_xe')
-                       OR (v.trang_thai = 'giu_cho' AND (v.han_giu_cho_den IS NULL OR v.han_giu_cho_den > now())))
+                WHERE v.chuyen_id = %s AND """ + _DIEU_KIEN_VE_CO_THAT + """
                 ORDER BY v.so_ghe, v.ma_ve
                 """,
                 (chuyen_id,),
@@ -506,6 +525,69 @@ def sua_gio_chuyen(chuyen_id: str, gio_khoi_hanh) -> None:
                 (gio_khoi_hanh, ma_tu_sinh.ma_chuyen(ma_tuyen, ma_loai_xe, gio_khoi_hanh, dong[2]), chuyen_id),
             )
         conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        release_connection(conn)
+
+
+def chuyen_khac_dang_giu_xe(xe_ids: list[str], bo_qua_chuyen_id: str | None = None) -> list[dict]:
+    """Chuyến KHÁC đang chiếm xe (xe chạy thực tế = xe_thuc_te_id nếu có, không thì xe_id): đang chạy hoặc đang gặp sự cố. Xe còn
+    ở chuyến đó thì không thể xuất phát chuyến khác (chốt 30/11/2026). Gặp sự cố trước (nặng hơn), rồi theo giờ khởi hành."""
+    if not xe_ids:
+        return []
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT COALESCE(xe_thuc_te_id, xe_id) AS xe_chay_id, id, ma, trang_thai, gio_khoi_hanh
+                FROM chuyen_xe
+                WHERE COALESCE(xe_thuc_te_id, xe_id) = ANY(%s::uuid[]) AND trang_thai IN ('dang_chay', 'gap_su_co')
+                  AND (%s::uuid IS NULL OR id <> %s::uuid)
+                ORDER BY (trang_thai = 'gap_su_co') DESC, gio_khoi_hanh
+                """,
+                ([str(x) for x in xe_ids], bo_qua_chuyen_id, bo_qua_chuyen_id),
+            )
+            return _thanh_list(cur, cur.fetchall())
+    finally:
+        release_connection(conn)
+
+
+def dat_bao_xe_hong(chuyen_id: str, mo_ta: str) -> bool:
+    """Phụ xe báo xe hỏng trước giờ chạy. Điều kiện nằm trong UPDATE (chưa xuất phát, chưa có báo nào đang mở) để báo đúp / chuyến
+    vừa xuất phát không ghi đè. False nếu không ghi được."""
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE chuyen_xe SET bao_xe_hong_luc = now(), bao_xe_hong_mo_ta = %s "
+                "WHERE id = %s AND trang_thai = 'chua_khoi_hanh' AND bao_xe_hong_luc IS NULL",
+                (mo_ta, chuyen_id),
+            )
+            doi = cur.rowcount == 1
+        conn.commit()
+        return doi
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        release_connection(conn)
+
+
+def xoa_bao_xe_hong(chuyen_id: str) -> bool:
+    """Đóng báo xe hỏng đang mở của 1 chuyến (xe đã sửa xong / điều độ viên xác nhận xe chạy được). False nếu không có báo nào."""
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE chuyen_xe SET bao_xe_hong_luc = NULL, bao_xe_hong_mo_ta = NULL WHERE id = %s AND bao_xe_hong_luc IS NOT NULL",
+                (chuyen_id,),
+            )
+            doi = cur.rowcount == 1
+        conn.commit()
+        return doi
     except Exception:
         conn.rollback()
         raise

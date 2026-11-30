@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.schemas.xe_schema import BienCheHienTai
 
@@ -18,10 +18,27 @@ class HanhTrinhDiemResponse(BaseModel):
     ten_khu_vuc: str | None = None
 
 
+class XeDangBan(BaseModel):
+    """Chuyến khác đang giữ xe (đang chạy / gặp sự cố) — chuyến này chưa xuất phát được."""
+
+    ma: str
+    trang_thai: str
+    gio_khoi_hanh: datetime
+
+
 class ChuyenPhuXeResponse(BaseModel):
     """1 dòng trong danh sách 'chuyến của tôi' — NGHIEP_VU.md mục 8.2 điểm 1."""
 
     id: str
+    ma: str | None = None
+    chu_trinh_id: str | None = None
+    chieu: str | None = None  # xuoi | nguoc
+    ma_tuyen: str | None = None
+    ten_diem_di: str | None = None
+    ten_diem_den: str | None = None
+    xe_chay_thay: bool = False
+    bao_xe_hong_luc: datetime | None = None
+    xe_dang_ban: XeDangBan | None = None
     tuyen_ten: str
     bien_so: str
     gio_khoi_hanh: datetime
@@ -30,6 +47,41 @@ class ChuyenPhuXeResponse(BaseModel):
     dang_di_chuyen: bool = False  # xe đã rời điểm dừng, chưa tới điểm kế tiếp
     gio_roi_diem: datetime | None = None
     gio_mo_ben: datetime | None = None  # chuyến chưa khởi hành: từ giờ này mới cho khách lên xe / chất hàng
+
+
+class DieuDoVienLienHe(BaseModel):
+    ho_ten: str
+    so_dien_thoai: str
+
+
+class DienBienChuyen(BaseModel):
+    """1 dòng diễn biến của chuyến (bảng su_kien_chuyen): ai làm gì, lúc nào."""
+
+    loai: str
+    noi_dung: str
+    thoi_gian: datetime
+    nguoi: str | None = None  # None = hệ thống
+    vai_tro: str | None = None
+
+
+class ChiTietChuyenPhuXeResponse(ChuyenPhuXeResponse):
+    """GET /phu-xe/chuyen/{id}: thêm lý do hoãn, báo xe hỏng đang mở, sự cố, điều độ viên để gọi, diễn biến xử lý."""
+
+    ly_do_hoan: str | None = None
+    bao_xe_hong_luc: datetime | None = None
+    bao_xe_hong_mo_ta: str | None = None
+    loai_su_co: str | None = None
+    ly_do_su_co: str | None = None
+    gio_bat_dau_su_co: datetime | None = None
+    gio_dieu_xe_thay: datetime | None = None  # đã điều xe thay lúc (xe thay đang tới)
+    xe_chay_thay: bool = False  # biển số đầu trang là xe thay thế, không phải xe gốc
+    bien_so_xe_goc: str | None = None
+    dieu_do_vien: list[DieuDoVienLienHe] = []
+    dien_bien: list[DienBienChuyen] = []
+
+
+class BaoXeHongRequest(BaseModel):
+    mo_ta: str = Field(min_length=1, max_length=300)
 
 
 class KhachTaiDiemResponse(BaseModel):
@@ -67,6 +119,16 @@ class XacNhanToiDiemResponse(BaseModel):
 class BaoSuCoRequest(BaseModel):
     loai_su_co: str
     ly_do: str
+    gio_bat_dau: datetime | None = None  # xe dừng từ lúc (mặc định lúc báo)
+
+
+class TinhHinhPhuXeRequest(BaseModel):
+    noi_dung: str = Field(min_length=1, max_length=300)
+
+
+class BaoTreRequest(BaseModel):
+    so_phut: int = Field(ge=5, le=720)
+    ghi_chu: str | None = Field(default=None, max_length=200)
 
 
 class ThongKePhuXeResponse(BaseModel):
@@ -162,7 +224,11 @@ class ChuyenDaChayResponse(BaseModel):
     id: str
     ma: str | None = None
     tuyen_ten: str
+    ma_tuyen: str | None = None
     chieu: str
+    chu_trinh_id: str | None = None
+    ten_diem_di: str | None = None
+    ten_diem_den: str | None = None
     gio_khoi_hanh: datetime
     trang_thai: str
     tong_ghe: int | None = None
@@ -221,6 +287,7 @@ class DongNghiepResponse(BaseModel):
 
 class BienCheCuaToiItem(BienCheHienTai):
     dong_nghiep: list[DongNghiepResponse] = []
+    dieu_do_vien: list[DieuDoVienLienHe] = []  # điều độ viên phụ trách tuyến của xe — để gọi khi xe hỏng / có sự cố
 
 
 class BienCheCuaToiResponse(BaseModel):

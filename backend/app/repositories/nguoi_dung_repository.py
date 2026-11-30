@@ -39,7 +39,7 @@ def tim_theo_id(nguoi_dung_id: str) -> dict | None:
         with conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT nd.id, nd.email, nd.ho_ten, nd.so_dien_thoai, nd.vai_tro,
+                SELECT nd.id, nd.ma, nd.email, nd.ho_ten, nd.so_dien_thoai, nd.vai_tro,
                        nd.dang_hoat_dong, nd.ngay_tao, h.van_phong_id
                 FROM nguoi_dung nd
                 LEFT JOIN ho_so_can_bo_diem h ON h.nguoi_dung_id = nd.id

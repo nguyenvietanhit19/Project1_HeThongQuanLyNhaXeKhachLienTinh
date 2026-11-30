@@ -12,7 +12,13 @@ _SELECT_CHUYEN = """
     SELECT c.id, c.ma, c.chu_trinh_id, c.tuyen_id, t.ma AS ma_tuyen, t.ten AS ten_tuyen, c.chieu, c.gio_khoi_hanh,
            c.loai_xe_id, lx.ten AS ten_loai_xe, c.trang_thai, c.dang_hoan, c.xe_id, x.bien_so AS bien_so_xe, x.trang_thai AS trang_thai_xe, c.xe_thuc_te_id,
            xt.bien_so AS bien_so_xe_thuc_te, xt.trang_thai AS trang_thai_xe_thuc_te,
-           c.co_canh_bao_xung_dot_vi_tri, c.loai_su_co, c.ly_do_su_co,
+           c.co_canh_bao_xung_dot_vi_tri, c.loai_su_co, c.ly_do_su_co, c.ly_do_hoan, c.bao_xe_hong_luc, c.bao_xe_hong_mo_ta,
+           c.gio_xac_nhan_xuat_phat, c.gio_hoan_thanh, c.dang_di_chuyen, c.gio_bat_dau_su_co, c.gio_dieu_xe_thay,
+           CASE WHEN c.trang_thai = 'chua_khoi_hanh' THEN (
+               SELECT c2.ma FROM chuyen_xe c2
+               WHERE c2.trang_thai = 'gap_su_co' AND c2.id <> c.id
+                 AND COALESCE(c2.xe_thuc_te_id, c2.xe_id) = COALESCE(c.xe_thuc_te_id, c.xe_id)
+               LIMIT 1) END AS ma_chuyen_su_co_cua_xe,
            tp.tong_phut,
            c.gio_khoi_hanh + tp.tong_phut * interval '1 minute' AS gio_ket_thuc,
            CASE WHEN c.chieu = 'xuoi' THEN dau.diem_id ELSE cuoi.diem_id END AS diem_di_id,
@@ -196,8 +202,8 @@ def gan_xe_cho_chu_trinh(chu_trinh_id: str, xe_id: str, kiem_tra) -> list[dict]:
                 lambda tu_khung, den_khung, moc_truoc, loai_tru_ids: _lich_xe(cur, xe_id, tu_khung, den_khung, moc_truoc, loai_tru_ids),
             )
             cur.execute(
-                "UPDATE chuyen_xe SET xe_id = %s, dang_hoan = false, co_canh_bao_xung_dot_vi_tri = false "
-                "WHERE chu_trinh_id = %s AND trang_thai = 'chua_khoi_hanh'",
+                "UPDATE chuyen_xe SET xe_id = %s, dang_hoan = false, ly_do_hoan = NULL, co_canh_bao_xung_dot_vi_tri = false, "
+                "bao_xe_hong_luc = NULL, bao_xe_hong_mo_ta = NULL WHERE chu_trinh_id = %s AND trang_thai = 'chua_khoi_hanh'",
                 (xe_id, chu_trinh_id),
             )
             ket_qua = _chuyen_cua_chu_trinh(cur, chu_trinh_id)
@@ -233,8 +239,8 @@ def thay_xe_cho_chu_trinh(chu_trinh_id: str, xe_thay_id: str, kiem_tra) -> list[
                 lambda tu_khung, den_khung, moc_truoc, loai_tru_ids: _lich_xe(cur, xe_thay_id, tu_khung, den_khung, moc_truoc, loai_tru_ids),
             )
             cur.execute(
-                "UPDATE chuyen_xe SET xe_thuc_te_id = %s, co_canh_bao_xung_dot_vi_tri = false "
-                "WHERE chu_trinh_id = %s AND trang_thai = 'chua_khoi_hanh' AND xe_id IS NOT NULL",
+                "UPDATE chuyen_xe SET xe_thuc_te_id = %s, co_canh_bao_xung_dot_vi_tri = false, dang_hoan = false, ly_do_hoan = NULL, "
+                "bao_xe_hong_luc = NULL, bao_xe_hong_mo_ta = NULL WHERE chu_trinh_id = %s AND trang_thai = 'chua_khoi_hanh' AND xe_id IS NOT NULL",
                 (xe_thay_id, chu_trinh_id),
             )
             ket_qua = _chuyen_cua_chu_trinh(cur, chu_trinh_id)
@@ -266,7 +272,8 @@ def tra_xe_goc_cho_chu_trinh(chu_trinh_id: str, kiem_tra) -> list[dict]:
                 lambda tu_khung, den_khung, moc_truoc, loai_tru_ids: _lich_xe(cur, xe_goc_id, tu_khung, den_khung, moc_truoc, loai_tru_ids),
             )
             cur.execute(
-                "UPDATE chuyen_xe SET xe_thuc_te_id = NULL WHERE chu_trinh_id = %s AND trang_thai = 'chua_khoi_hanh'",
+                "UPDATE chuyen_xe SET xe_thuc_te_id = NULL, dang_hoan = false, ly_do_hoan = NULL, bao_xe_hong_luc = NULL, bao_xe_hong_mo_ta = NULL "
+                "WHERE chu_trinh_id = %s AND trang_thai = 'chua_khoi_hanh'",
                 (chu_trinh_id,),
             )
             ket_qua = _chuyen_cua_chu_trinh(cur, chu_trinh_id)
@@ -378,7 +385,7 @@ def danh_dau_dang_hoan_chuyen_qua_gio(bay_gio, tu_thoi_diem) -> list[dict]:
         with conn.cursor() as cur:
             cur.execute(
                 """
-                UPDATE chuyen_xe SET dang_hoan = true
+                UPDATE chuyen_xe SET dang_hoan = true, ly_do_hoan = 'Chưa có xe'
                 WHERE trang_thai = 'chua_khoi_hanh' AND xe_id IS NULL AND NOT dang_hoan AND gio_khoi_hanh <= %s AND gio_khoi_hanh >= %s
                 RETURNING id
                 """,
@@ -391,6 +398,177 @@ def danh_dau_dang_hoan_chuyen_qua_gio(bay_gio, tu_thoi_diem) -> list[dict]:
                 ket_qua = _thanh_list(cur, cur.fetchall())
         conn.commit()
         return ket_qua
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        release_connection(conn)
+
+
+# ---------------------------------------------------------
+# Tab "Điều hành" + "Tra cứu chuyến" của điều độ viên
+# ---------------------------------------------------------
+def _loc_tuyen(tuyen_ids: list[str] | None, tham_so: dict) -> str:
+    if tuyen_ids is None:
+        return ""
+    tham_so["tuyen_ids"] = tuyen_ids
+    return " AND c.tuyen_id = ANY(%(tuyen_ids)s::uuid[])"
+
+
+def danh_sach_dieu_hanh(bay_gio, den_sap_toi, tu_qua_gio, dau_ngay, tuyen_ids: list[str] | None) -> list[dict]:
+    """Chuyến cho bảng Điều hành: đang chạy / gặp sự cố (mọi lúc); chưa khởi hành mà đang hoãn (mọi lúc) hoặc khởi hành trong
+    [tu_qua_gio, den_sap_toi) (gồm cả chuyến đã quá giờ mà chưa xuất phát); đã xong / đã hủy trong ngày (từ `dau_ngay`)."""
+    if tuyen_ids is not None and not tuyen_ids:
+        return []
+    tham_so = {"bay_gio": bay_gio, "den": den_sap_toi, "tu_qua": tu_qua_gio, "dau_ngay": dau_ngay}
+    loc = _loc_tuyen(tuyen_ids, tham_so)
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                _SELECT_CHUYEN + """
+                WHERE (c.trang_thai IN ('dang_chay', 'gap_su_co')
+                   OR (c.trang_thai = 'chua_khoi_hanh' AND (c.dang_hoan OR (c.gio_khoi_hanh >= %(tu_qua)s AND c.gio_khoi_hanh < %(den)s)))
+                   OR (c.trang_thai IN ('hoan_thanh', 'da_huy') AND COALESCE(c.gio_hoan_thanh, c.gio_khoi_hanh) >= %(dau_ngay)s
+                       AND c.gio_khoi_hanh <= %(bay_gio)s))""" + loc + " ORDER BY c.gio_khoi_hanh",
+                tham_so,
+            )
+            return _thanh_list(cur, cur.fetchall())
+    finally:
+        release_connection(conn)
+
+
+def tra_cuu_chuyen(tu_thoi_diem, den_thoi_diem, tuyen_ids: list[str] | None, tuyen_id: str | None, trang_thai: str | None,
+                   gioi_han: int) -> list[dict]:
+    """Chuyến (mọi trạng thái) khởi hành trong [tu, den) thuộc phạm vi người gọi, mới nhất trước — tab Tra cứu chuyến. Tìm theo từ
+    khóa làm ở service (trên kết quả đã giới hạn theo ngày)."""
+    if tuyen_ids is not None and not tuyen_ids:
+        return []
+    tham_so = {"tu": tu_thoi_diem, "den": den_thoi_diem, "gioi_han": gioi_han}
+    loc = _loc_tuyen(tuyen_ids, tham_so)
+    if tuyen_id:
+        loc += " AND c.tuyen_id = %(tuyen_id)s"
+        tham_so["tuyen_id"] = tuyen_id
+    if trang_thai == "dang_hoan":
+        loc += " AND c.dang_hoan"
+    elif trang_thai:
+        loc += " AND c.trang_thai = %(trang_thai)s"
+        tham_so["trang_thai"] = trang_thai
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                _SELECT_CHUYEN + " WHERE c.gio_khoi_hanh >= %(tu)s AND c.gio_khoi_hanh < %(den)s" + loc
+                + " ORDER BY c.gio_khoi_hanh DESC LIMIT %(gioi_han)s",
+                tham_so,
+            )
+            return _thanh_list(cur, cur.fetchall())
+    finally:
+        release_connection(conn)
+
+
+def thong_tin_them_cua_chuyen(chuyen_ids: list[str], xe_ids: list[str]) -> dict:
+    """Số liệu kèm theo cho thẻ chuyến (1 lượt truy vấn cho cả danh sách):
+    - so_ve: {chuyen_id: số vé còn hiệu lực (giữ chỗ còn hạn, đã trả, đã lên/xuống xe)};
+    - so_khach_tren_xe: {chuyen_id: số vé đang `da_len_xe`};
+    - diem_cuoi: {chuyen_id: {ten, gio_thuc_te, so_diem}} — điểm phụ xe xác nhận tới gần nhất;
+    - phu_xe: {xe_id: [{ho_ten, so_dien_thoai}]} — phụ xe đang hoạt động trong biên chế xe."""
+    kq = {"so_ve": {}, "so_khach_tren_xe": {}, "diem_cuoi": {}, "phu_xe": {}}
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            if chuyen_ids:
+                cur.execute(
+                    """
+                    SELECT chuyen_id,
+                           count(*) FILTER (WHERE trang_thai IN ('da_thanh_toan', 'da_len_xe', 'da_xuong_xe')
+                                             OR (trang_thai = 'khong_den' AND gio_thanh_toan IS NOT NULL)
+                                             OR (trang_thai = 'giu_cho' AND (han_giu_cho_den IS NULL OR han_giu_cho_den > now()))),
+                           count(*) FILTER (WHERE trang_thai = 'da_len_xe')
+                    FROM ve WHERE chuyen_id = ANY(%s::uuid[]) GROUP BY chuyen_id
+                    """,
+                    (chuyen_ids,),
+                )
+                for cid, so_ve, tren_xe in cur.fetchall():
+                    kq["so_ve"][str(cid)] = so_ve
+                    kq["so_khach_tren_xe"][str(cid)] = tren_xe
+                cur.execute(
+                    """
+                    SELECT DISTINCT ON (ls.chuyen_id) ls.chuyen_id, dd.ten, ls.gio_thuc_te,
+                           count(*) OVER (PARTITION BY ls.chuyen_id) AS so_diem
+                    FROM lich_su_diem_dung_chuyen ls JOIN diem_don_tra dd ON dd.id = ls.diem_don_tra_id
+                    WHERE ls.chuyen_id = ANY(%s::uuid[])
+                    ORDER BY ls.chuyen_id, ls.gio_thuc_te DESC
+                    """,
+                    (chuyen_ids,),
+                )
+                for cid, ten, gio, so_diem in cur.fetchall():
+                    kq["diem_cuoi"][str(cid)] = {"ten": ten, "gio_thuc_te": gio, "so_diem": so_diem}
+            if xe_ids:
+                cur.execute(
+                    """
+                    SELECT xn.xe_id, n.ho_ten, n.so_dien_thoai
+                    FROM xe_nhan_su xn JOIN nhan_su_van_hanh n ON n.id = xn.nhan_su_van_hanh_id
+                    WHERE xn.xe_id = ANY(%s::uuid[]) AND xn.trang_thai = 'dang_hoat_dong' AND n.trang_thai = 'dang_lam'
+                      AND n.chuc_danh = 'phu_xe'
+                    ORDER BY n.ho_ten
+                    """,
+                    (xe_ids,),
+                )
+                for xe_id, ho_ten, sdt in cur.fetchall():
+                    kq["phu_xe"].setdefault(str(xe_id), []).append({"ho_ten": ho_ten, "so_dien_thoai": sdt})
+        return kq
+    finally:
+        release_connection(conn)
+
+
+def go_xe_cho_chu_trinh(chu_trinh_id: str, kiem_tra) -> list[dict]:
+    """Gỡ xe gốc khỏi mọi chuyến `chua_khoi_hanh` của chu trình (khóa các chuyến, gọi `kiem_tra(chuyen)` trước khi ghi). Chuyến đã quá
+    giờ khởi hành thì chuyển ngay "đang hoãn" (chưa có xe); chuyến chưa tới giờ thì quay về "chưa gán xe". Trả các chuyến sau khi gỡ."""
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            chuyen = _chuyen_cua_chu_trinh(cur, chu_trinh_id, khoa=True)
+            kiem_tra(chuyen)
+            cur.execute(
+                "UPDATE chuyen_xe SET xe_id = NULL, co_canh_bao_xung_dot_vi_tri = false, dang_hoan = (gio_khoi_hanh <= now()), "
+                "ly_do_hoan = CASE WHEN gio_khoi_hanh <= now() THEN 'Nhà xe đang bố trí lại xe' END, bao_xe_hong_luc = NULL, bao_xe_hong_mo_ta = NULL "
+                "WHERE chu_trinh_id = %s AND trang_thai = 'chua_khoi_hanh'",
+                (chu_trinh_id,),
+            )
+            ket_qua = _chuyen_cua_chu_trinh(cur, chu_trinh_id)
+        conn.commit()
+        return ket_qua
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        release_connection(conn)
+
+
+def lay_chuyen(chuyen_id: str) -> dict | None:
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(_SELECT_CHUYEN + " WHERE c.id = %s", (chuyen_id,))
+            return _thanh_dict(cur, cur.fetchone())
+    finally:
+        release_connection(conn)
+
+
+def dat_dang_hoan(chuyen_id: str, gia_tri: bool, ly_do: str | None = None) -> bool:
+    """Bật / tắt "đang hoãn" cho 1 chuyến còn `chua_khoi_hanh` và đang ở trạng thái ngược lại (bật thì lưu lý do, tắt thì xóa).
+    False nếu chuyến vừa đổi trạng thái."""
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE chuyen_xe SET dang_hoan = %s, ly_do_hoan = %s WHERE id = %s AND trang_thai = 'chua_khoi_hanh' AND dang_hoan <> %s",
+                (gia_tri, (ly_do or None) if gia_tri else None, chuyen_id, gia_tri),
+            )
+            doi = cur.rowcount == 1
+        conn.commit()
+        return doi
     except Exception:
         conn.rollback()
         raise

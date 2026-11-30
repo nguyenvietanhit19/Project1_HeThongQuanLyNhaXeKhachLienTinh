@@ -13,7 +13,11 @@ from app.middleware.auth_middleware import NguoiDungHienTai, yeu_cau_vai_tro
 from app.schemas.chuyen_xe_schema import (
     BatDauDiChuyenRequest,
     BienCheCuaToiResponse,
+    ChiTietChuyenPhuXeResponse,
     BaoSuCoRequest,
+    BaoTreRequest,
+    TinhHinhPhuXeRequest,
+    BaoXeHongRequest,
     ChiTietDonHangResponse,
     ChuyenDaChayResponse,
     ChuyenPhuXeResponse,
@@ -29,7 +33,7 @@ from app.schemas.don_hang_schema import (
     DonHangHoanTacResponse,
     XacNhanChatHangRequest,
 )
-from app.services import chuyen_xe_service, di_chuyen_service, gui_hang_service, phu_xe_chi_tiet_service, ve_service
+from app.services import chuyen_xe_service, di_chuyen_service, gui_hang_service, phu_xe_chi_tiet_service, su_co_giua_duong_service, ve_service
 
 router = APIRouter(prefix="/phu-xe", tags=["phu_xe"])
 
@@ -72,7 +76,7 @@ def chi_tiet_don_hang(don_hang_id: str, nguoi_dung: _phu_xe):
     return phu_xe_chi_tiet_service.chi_tiet_don_hang(don_hang_id, nguoi_dung.id)
 
 
-@router.get("/chuyen/{chuyen_id}", response_model=ChuyenPhuXeResponse)
+@router.get("/chuyen/{chuyen_id}", response_model=ChiTietChuyenPhuXeResponse)
 def chi_tiet_chuyen(chuyen_id: str, nguoi_dung: _phu_xe):
     """Không lọc theo trạng thái (khác /chuyen-cua-toi) — cần để giao diện
     vẫn tải được header ngay sau khi chuyến vừa chuyển hoan_thanh."""
@@ -94,8 +98,42 @@ def xac_nhan_toi_diem(chuyen_id: str, du_lieu: XacNhanToiDiemRequest, nguoi_dung
 
 @router.post("/chuyen/{chuyen_id}/bao-su-co")
 def bao_su_co(chuyen_id: str, du_lieu: BaoSuCoRequest, nguoi_dung: _phu_xe):
-    chuyen_xe_service.bao_su_co(chuyen_id, du_lieu.loai_su_co, du_lieu.ly_do, nguoi_dung.id)
+    chuyen_xe_service.bao_su_co(chuyen_id, du_lieu.loai_su_co, du_lieu.ly_do, nguoi_dung.id, du_lieu.gio_bat_dau)
     return {"thong_bao": "Đã ghi nhận sự cố, điều độ viên sẽ xử lý"}
+
+
+@router.post("/chuyen/{chuyen_id}/chay-tiep")
+def chay_tiep_sau_su_co(chuyen_id: str, nguoi_dung: _phu_xe):
+    """Đường thông lại / xe sửa được / xe thay đã tới → chuyến chạy tiếp, điều độ viên được báo."""
+    su_co_giua_duong_service.phu_xe_cho_chay_tiep(chuyen_id, nguoi_dung.id)
+    return {"thong_bao": "Chuyến đã chạy tiếp, điều độ viên đã được báo"}
+
+
+@router.post("/chuyen/{chuyen_id}/tinh-hinh")
+def phu_xe_bao_tinh_hinh(chuyen_id: str, du_lieu: TinhHinhPhuXeRequest, nguoi_dung: _phu_xe):
+    """Đang gặp sự cố: gửi thêm tin từ hiện trường cho điều độ viên."""
+    su_co_giua_duong_service.phu_xe_bao_tinh_hinh(chuyen_id, du_lieu.noi_dung, nguoi_dung.id)
+    return {"thong_bao": "Đã gửi tình hình cho điều độ viên"}
+
+
+@router.post("/chuyen/{chuyen_id}/bao-tre")
+def bao_tre(chuyen_id: str, du_lieu: BaoTreRequest, nguoi_dung: _phu_xe):
+    """Sự cố nhỏ tự xử lý được: báo khách + điều độ viên xe trễ, không đổi trạng thái chuyến."""
+    su_co_giua_duong_service.bao_tre(chuyen_id, du_lieu.so_phut, du_lieu.ghi_chu, nguoi_dung.id)
+    return {"thong_bao": "Đã báo trễ cho khách và điều độ viên"}
+
+
+@router.post("/chuyen/{chuyen_id}/bao-xe-hong")
+def bao_xe_hong(chuyen_id: str, du_lieu: BaoXeHongRequest, nguoi_dung: _phu_xe):
+    """Xe hỏng trước giờ chạy: báo điều độ viên phụ trách tuyến; chưa cho xuất phát tới khi đóng báo."""
+    chuyen_xe_service.bao_xe_hong(chuyen_id, du_lieu.mo_ta, nguoi_dung.id)
+    return {"thong_bao": "Đã báo điều độ viên, chờ điều độ viên xử lý"}
+
+
+@router.delete("/chuyen/{chuyen_id}/bao-xe-hong")
+def xe_da_sua_xong(chuyen_id: str, nguoi_dung: _phu_xe):
+    chuyen_xe_service.xe_da_sua_xong(chuyen_id, nguoi_dung.id)
+    return {"thong_bao": "Đã báo điều độ viên xe đã sửa xong"}
 
 
 @router.post("/chuyen/{chuyen_id}/ve/{ve_id}/len-xe")

@@ -242,7 +242,8 @@ function htmlNutChuTrinh(ct) {
   const nut = (hanhDong, nhan, lop) => `<button type="button" class="${lop} gx-nut-gan" data-chu-trinh="${id}" data-hanh-dong="${hanhDong}">${nhan}</button>`;
   if (ct.trang_thai_gan !== "da_gan") return nut("gan", "Gán xe", "btn-primary");
   if (coXeThay) return nut("tra", "Trả về xe gốc", "nv-btn-secondary") + nut("thay", "Đổi xe chạy thay", "nv-btn-secondary");
-  return nut("thay", coXeGoc ? "Xe hỏng — xe khác chạy thay" : "Thay xe", "nv-btn-secondary") + nut("gan", "Đổi xe", "nv-btn-secondary");
+  return nut("thay", coXeGoc ? "Xe hỏng — xe khác chạy thay" : "Thay xe", "nv-btn-secondary") + nut("gan", "Đổi xe", "nv-btn-secondary")
+    + nut("go", "Gỡ xe", "nv-btn-secondary");
 }
 
 function theChuTrinh(ct) {
@@ -267,6 +268,7 @@ const HANH_DONG_THEO_VIEC = {
   xe_hong: ["thay", "Chọn xe thay"],
   xe_thieu_nhan_su: ["thay", "Chọn xe thay"],
   canh_bao_vi_tri: ["thay", "Xem và đổi xe"],
+  xe_dang_su_co: ["thay", "Chọn xe thay"],
   xe_goc_san_sang: ["tra", "Trả về xe gốc"],
 };
 const THU_TU_MUC_DO = { khan: 0, canh_bao: 1, thong_tin: 2 };
@@ -419,19 +421,37 @@ function lamHanhDong(chuTrinhId, hanhDong) {
   const ct = dsChuTrinh.find((c) => String(c.chu_trinh_id) === String(chuTrinhId));
   if (!ct) return;
   if (hanhDong === "tra") return traXeGoc(ct);
+  if (hanhDong === "go") return goXe(ct);
   const cheDo = hanhDong === "thay" ? "thay" : "gan";
   GanXeModal.mo(ct, {
     cheDo,
     khiXong: async (kq) => {
       const c = kq.cac_chuyen.find((x) => x.xe_id) || kq.cac_chuyen[0];
+      // Chuyến đã quá giờ: sau khi gán sẽ rời trang này (chỉ hiện chuyến sắp chạy) — theo dõi tiếp ở tab Điều hành
+      const quaGio = kq.cac_chuyen.some((x) => x.trang_thai === "chua_khoi_hanh" && new Date(x.gio_khoi_hanh) <= new Date());
       hienThongBao(
-        cheDo === "thay"
+        (cheDo === "thay"
           ? `Đã cho xe ${c.bien_so_xe_thuc_te || ""} chạy thay các chuyến chưa khởi hành của chu trình; khách có vé đã được báo.`
-          : `Đã gán xe ${c.bien_so_xe || ""} cho cả chuyến đi và chuyến về.`
+          : `Đã gán xe ${c.bien_so_xe || ""} cho cả chuyến đi và chuyến về.`)
+        + (quaGio ? " Chuyến đã quá giờ khởi hành — theo dõi tới lúc xuất phát ở tab Điều hành." : "")
       );
       await taiDanhSach(true);
     },
   });
+}
+
+// Gỡ xe gốc khỏi chu trình (gán nhầm, muốn chọn lại từ đầu); chuyến đã quá giờ chuyển "đang hoãn"
+async function goXe(ct) {
+  const c = ct.cac_chuyen.find((x) => x.xe_id && x.trang_thai === "chua_khoi_hanh");
+  if (!c) return;
+  if (!confirm(`Gỡ xe ${c.bien_so_xe || ""} khỏi chu trình (các chuyến chưa xuất phát)? Khách có vé sẽ được báo.`)) return;
+  try {
+    await apiDelete(`/dieu-do/chu-trinh/${encodeURIComponent(ct.chu_trinh_id)}/xe`);
+    hienThongBao(`Đã gỡ xe ${c.bien_so_xe || ""} khỏi chu trình.`);
+    await taiDanhSach(true);
+  } catch (err) {
+    hienThongBao(err.message);
+  }
 }
 
 // UC-20 nửa sau: xe gốc đã sửa xong → các chuyến chưa khởi hành chạy lại bằng xe gốc
