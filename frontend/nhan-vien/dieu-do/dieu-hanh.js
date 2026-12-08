@@ -102,6 +102,15 @@ async function napTuyen() {
 }
 
 DdChuyen.datKhiThayDoi((thongBao) => { if (thongBao) hienThongBao(thongBao); tai(); });
+
+// Real-time: phụ xe vừa đổi trạng thái hành trình → máy chủ gửi tín hiệu qua WebSocket (chuông thông báo nhận và chuyển cho trang)
+// → tải lại bảng ngay (gom nhiều tín hiệu liền nhau thành 1 lần tải), và làm mới hộp chi tiết nếu đang mở đúng chuyến đó.
+let henTaiNgay = null;
+window.addEventListener("nv-tin-hieu", (e) => {
+  if (e.detail?.loai !== "chuyen_cap_nhat") return;
+  clearTimeout(henTaiNgay);
+  henTaiNgay = setTimeout(() => { tai(); DdChuyen.lamMoiNeuDangMo(e.detail.chuyen_id); }, 400);
+});
 document.getElementById("dh-tim").addEventListener("input", ve);
 document.getElementById("dh-tim").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.target.value = ""; ve(); } });
 document.getElementById("dh-tuyen").addEventListener("change", ve);

@@ -174,5 +174,12 @@ if (nguoiDung) {
   });
   tai();
   setInterval(() => { if (!document.hidden) tai(true); }, 60000);
+  // Real-time: chuyến vừa đổi trạng thái (phụ xe thao tác) → cập nhật số liệu Tổng quan ngay
+  let henTaiNgay = null;
+  window.addEventListener("nv-tin-hieu", (e) => {
+    if (e.detail?.loai !== "chuyen_cap_nhat") return;
+    clearTimeout(henTaiNgay);
+    henTaiNgay = setTimeout(() => tai(true), 400);
+  });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) tai(true); });
 }
