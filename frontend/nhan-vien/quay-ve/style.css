@@ -292,6 +292,20 @@
 .qv-booking-detail-dialog .qv-ticket-stack { display: grid; gap: 20px; }
 .qv-booking-detail-dialog .qv-ticket-stack .qv-ticket { margin-top: 0; }
 
+.qv-ticket-info {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px 18px;
+  margin: 0 0 18px;
+  padding: 14px 16px;
+  border: 1px solid #e7def2;
+  border-radius: 12px;
+  background: #f7f3fc;
+}
+.qv-ticket-info div { min-width: 0; }
+.qv-ticket-info dt { color: #7a6c90; font-size: 11px; font-weight: 750; letter-spacing: .04em; text-transform: uppercase; }
+.qv-ticket-info dd { margin: 2px 0 0; color: #2b2238; font-weight: 650; overflow-wrap: anywhere; }
+
 @media (max-width: 760px) {
   .qv-history-ticket-dialog { width: calc(100vw - 16px); max-height: 94vh; }
   .qv-history-ticket-dialog__body { max-height: calc(94vh - 135px); padding: 12px; }
@@ -317,6 +331,10 @@
 .qv-profile-modal .nv-modal__actions {
   margin-top: 18px;
 }
+
+.qv-profile-modal .tk-sua .input-field { width: 100%; }
+.qv-profile-modal .tk-doi-mk .input-field { width: 100%; margin-bottom: 10px; }
+.qv-profile-modal .tk-doi-mk .nv-modal__actions { margin-top: 6px; }
 
 .qv-muted {
   color: var(--color-text-muted);
@@ -1880,6 +1898,151 @@
 .qv-lookup-results th:last-child { text-align: center; }
 .qv-lookup-results td:last-child { vertical-align: middle; }
 .qv-lookup-results td:last-child .qv-actions-inline { justify-content: center; align-items: center; }
+/* Trang Tra cứu: danh sách lượt vé + bộ lọc */
+.qv-lookup-list { display: grid; gap: 16px; }
+.qv-lookup-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 16px;
+  border: 1.5px solid #e4e1ed;
+  border-radius: 14px;
+  background: #fff;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.qv-lookup-search:focus-within { border-color: var(--color-secondary); box-shadow: 0 0 0 3px rgba(91, 62, 150, 0.12); }
+.qv-lookup-search__icon { display: inline-flex; width: 20px; color: #7a6c90; }
+.qv-lookup-search__icon svg { width: 20px; height: 20px; }
+.qv-lookup-search input { flex: 1; min-width: 0; min-height: 44px; border: 0; outline: none; background: transparent; color: var(--color-text-primary); font: inherit; font-size: 15px; }
+.qv-lookup-filters {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(150px, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+.qv-lookup-filters .qv-field input,
+.qv-lookup-filters .qv-field select { min-height: 42px; padding: 8px 12px; }
+.qv-lookup-filters__actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.qv-lookup-quick { display: flex; flex-wrap: wrap; gap: 8px; }
+.qv-chip {
+  min-height: 32px;
+  padding: 5px 14px;
+  border: 1px solid #ddd3ec;
+  border-radius: 999px;
+  background: #faf8fd;
+  color: #4b3a6e;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.qv-chip:hover { border-color: #b9a6dc; background: #f3eefb; }
+.qv-lookup-filters__actions .qv-btn { min-height: 36px; padding: 7px 14px; font-size: 13px; }
+.qv-status-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid #ece8f1; }
+.qv-status-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: #5b4d70;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.qv-status-tab span { min-width: 24px; padding: 1px 8px; border-radius: 999px; background: #eee9f6; color: #4b3a6e; font-size: 12px; text-align: center; }
+.qv-status-tab:hover { background: #f6f2fb; }
+.qv-status-tab.is-active { border-color: #d9cdee; background: #efe8fa; color: #3d2a66; }
+.qv-status-tab.is-active span { background: #5b3e96; color: #fff; }
+.qv-status-tab.is-alert span { background: #fff1d6; color: #8a5a00; }
+.qv-status-tab.is-active.is-alert span { background: #d98a00; color: #fff; }
+.qv-lookup-list__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.qv-lookup-page-size { display: inline-flex; align-items: center; gap: 8px; color: #5b4d70; font-size: 13px; }
+.qv-lookup-page-size select { min-height: 34px; padding: 4px 10px; border: 1.5px solid #e4e1ed; border-radius: 8px; background: #fff; font: inherit; }
+.qv-lookup-list .qv-history-pagination { margin-top: 0; }
+.qv-lookup-results .qv-badge.red { background: #fdebed; color: #9f2a32; }
+.qv-refund-note { color: #9f2a32; font-weight: 650; }
+.qv-cancel-dialog { width: min(560px, calc(100vw - 24px)); }
+.qv-cancel-all { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; color: #4b3a6e; font-size: 13px; font-weight: 700; cursor: pointer; }
+.qv-cancel-all[hidden] { display: none; }
+.qv-cancel-list { display: grid; gap: 8px; }
+.qv-cancel-item {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1.5px solid #e7def2;
+  border-radius: 12px;
+  background: #fff;
+  cursor: pointer;
+}
+.qv-cancel-item:has(input:checked) { border-color: #d6474f; background: #fff5f5; }
+.qv-cancel-item input, .qv-cancel-all input { width: 18px; height: 18px; accent-color: #c4313b; }
+.qv-cancel-item span { display: grid; gap: 2px; min-width: 0; }
+.qv-cancel-item small { color: #7a6c90; font-size: 12px; overflow-wrap: anywhere; }
+.qv-cancel-summary { margin: 12px 0 0; color: #5b4d70; font-size: 13px; font-weight: 650; }
+.qv-stop-current { margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; background: #f6f2fb; color: #3d2a66; font-weight: 650; }
+.qv-stop-field { margin-top: 12px; }
+.qv-stop-history { margin: 0 0 18px; padding: 12px 16px; border: 1px solid #f0d8a3; border-radius: 12px; background: #fff8e9; color: #5b4320; font-size: 13px; }
+.qv-stop-history[hidden] { display: none; }
+.qv-stop-history ul { display: grid; gap: 6px; margin: 8px 0 0; padding-left: 18px; }
+.qv-stop-history li span { color: #8a6a2a; font-weight: 700; }
+.qv-stop-history small { color: #8a7a5c; }
+.qv-channel { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 750; }
+.qv-channel--online { background: #e6f0ff; color: #1f4f9a; }
+.qv-channel--quay { background: #e5f5ec; color: #146c3e; }
+.qv-channel--hotline { background: #fdeee0; color: #9a4a0d; }
+@media (max-width: 1100px) { .qv-lookup-filters { grid-template-columns: repeat(3, minmax(150px, 1fr)); } }
+@media (max-width: 640px) {
+  .qv-lookup-filters { grid-template-columns: 1fr 1fr; }
+  .qv-lookup-search { flex-wrap: wrap; }
+}
+.qv-lookup-results tr.qv-booking-row td {
+  padding: 14px 18px;
+  border-top: 2px solid #e2d8ef;
+  background: #f6f2fb;
+}
+.qv-lookup-results tr.qv-booking-row:first-child td { border-top: 0; }
+.qv-booking-row__inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.qv-booking-row__main { display: grid; gap: 4px; min-width: 0; }
+.qv-booking-row__customer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.qv-booking-row__customer strong { color: #2b2238; font-size: 17px; }
+.qv-booking-row__customer > span:not(.qv-channel) { color: #3d2a66; font-size: 15px; font-weight: 650; }
+.qv-booking-row__meta { display: flex; flex-wrap: wrap; gap: 2px 14px; color: #85799a; font-size: 12px; }
+.qv-booking-row__meta b { color: #5b4d70; font-weight: 700; letter-spacing: .02em; }
+.qv-booking-row__side { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 16px; }
+.qv-booking-row__money { display: grid; justify-items: end; gap: 2px; color: #5b4d70; font-size: 13px; }
+.qv-booking-row__money b { color: #2b2238; font-size: 15px; }
+.qv-booking-row__due { color: #a2560a; font-weight: 750; }
+.qv-lookup-results tr.qv-ticket-row { cursor: pointer; }
+.qv-lookup-results tr.qv-ticket-row:hover td { background: #fbf9fe; }
+.qv-lookup-results tr.qv-ticket-row:focus-visible { outline: 2px solid #7b5cc4; outline-offset: -2px; }
+.qv-lookup-results tr.qv-ticket-row td { vertical-align: middle; }
+.qv-lookup-results tr.qv-ticket-row td:first-child { padding-left: 28px; }
+.qv-lookup-results tr.qv-ticket-row.is-void .qv-cell-seat strong,
+.qv-lookup-results tr.qv-ticket-row.is-void .qv-cell-time strong,
+.qv-lookup-results tr.qv-ticket-row.is-void .qv-cell-price { color: #a79db6; text-decoration: line-through; }
+.qv-cell-seat { display: grid; gap: 2px; }
+.qv-cell-seat strong { color: #2b2238; font-size: 18px; line-height: 1.2; }
+.qv-cell-seat small, .qv-cell-route small, .qv-cell-time small { color: #9a90ab; font-size: 11px; }
+.qv-cell-route { display: grid; gap: 3px; min-width: 220px; }
+.qv-cell-route__name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; color: #2b2238; font-size: 15px; font-weight: 750; }
+.qv-cell-route__stops { color: #3d3350; font-size: 14px; font-weight: 600; }
+.qv-cell-route__stops span { color: #9a90ab; }
+.qv-cell-time { display: grid; gap: 1px; }
+.qv-cell-time strong { color: #2b2238; font-size: 20px; line-height: 1.15; }
+.qv-cell-time span { color: #4b3a6e; font-size: 13px; font-weight: 650; white-space: nowrap; }
+.qv-cell-price { color: #2b2238; font-size: 15px; white-space: nowrap; }
+.qv-cell-status { display: grid; justify-items: start; gap: 4px; }
+.qv-cell-status small { color: #6b5f80; font-size: 12px; }
+.qv-direction { display: inline-flex; padding: 1px 8px; border-radius: 6px; font-size: 11px; font-weight: 750; text-transform: uppercase; letter-spacing: .03em; }
+.qv-direction--di { background: #e9e3f7; color: #4b2f8a; }
+.qv-direction--ve { background: #e2f3f5; color: #11606b; }
 
 .qv-result-filter {
   margin-bottom: 16px;
@@ -2519,3 +2682,9 @@
     padding-bottom: 9px;
   }
 }
+.qv-other-office { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 20px; background: #fff3dc; color: #8a5a00; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.qv-sale-mode { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(255, 255, 255, .16); }
+.qv-sale-mode button { padding: 8px 18px; border: 0; border-radius: 999px; background: transparent; color: #f1ecfa; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.qv-sale-mode button:hover { background: rgba(255, 255, 255, .12); }
+.qv-sale-mode button[aria-checked="true"] { background: #fff; color: #4d377f; box-shadow: 0 4px 12px rgba(20, 12, 40, .18); }
+.qv-sale-mode button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }

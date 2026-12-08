@@ -94,8 +94,55 @@ const qvTicketDetail = (() => {
     }
   }
 
+  const TRANG_THAI = {
+    giu_cho: "Chờ thanh toán", da_thanh_toan: "Đã thanh toán", da_len_xe: "Đã lên xe", da_xuong_xe: "Đã xuống xe",
+    khong_den: "Không đến", da_huy: "Đã hủy", het_han: "Hết hạn"
+  };
+  const HOAN = { cho_xu_ly: "Chờ kế toán hoàn", da_hoan_tu_dong: "Đã hoàn qua VNPay", da_hoan_chuyen_khoan_thu_cong: "Đã chuyển khoản hoàn" };
+  const PHUONG_THUC = { tien_mat: "Tiền mặt", chuyen_khoan: "Chuyển khoản" };
+  const KENH = { tai_quay: "Mua tại quầy", hotline: "Đặt qua hotline" };
+  const LOAI_HINH = { thanh_toan_ngay: "Thanh toán ngay (VNPay)", thanh_toan_tai_quay: "Thanh toán tại quầy" };
+  const fullTime = value => dateText(value, { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" });
+
+  const nhanVien = (ten, ma) => ten ? `${ten}${ma ? ` (${ma})` : ""}` : "—";
+
+  /* Xem 1 vé đã có sẵn dữ liệu (trang tra cứu): thông tin đặt / thanh toán + mẫu vé. */
+  function xemVe(ticket) {
+    if (!ticket) return;
+    ++request;
+    title.textContent = `Vé ${ticket.ma_ve}`;
+    const info = [
+      ["Mã đặt chỗ", ticket.ma_dat_cho],
+      ["Thời gian đặt", fullTime(ticket.ngay_tao)],
+      ["Kênh đặt", KENH[ticket.kenh_ban] || "Đặt online"],
+      ["Nhân viên tiếp nhận", ticket.kenh_ban ? nhanVien(ticket.nhan_vien_ban, ticket.ma_nhan_vien_ban) : "Khách tự đặt online"],
+      ["Trạng thái", TRANG_THAI[ticket.trang_thai] || ticket.trang_thai],
+      ["Hình thức", LOAI_HINH[ticket.loai_hinh_thanh_toan] || "—"],
+      ["Phương thức", ticket.ma_giao_dich_cong_thanh_toan ? "VNPay" : PHUONG_THUC[ticket.phuong_thuc_thanh_toan] || "Chưa thanh toán"],
+      ["Thời gian thanh toán", fullTime(ticket.gio_thanh_toan)],
+      ["Người thu tiền", !ticket.phuong_thuc_thanh_toan ? "Chưa thanh toán" : ticket.ma_giao_dich_cong_thanh_toan ? "Khách tự trả VNPay" : nhanVien(ticket.nhan_vien_thu, ticket.ma_nhan_vien_thu)],
+      ["Chiều", ticket.chieu === "nguoc" ? "Chiều về" : ticket.chieu === "xuoi" ? "Chiều đi" : "—"],
+      ["Giờ đón tại văn phòng", fullTime(ticket.gio_don_du_kien)],
+      ["Khởi hành", fullTime(ticket.gio_khoi_hanh)],
+    ];
+    if (ticket.trang_thai === "da_huy") info.push(["Thời gian hủy", fullTime(ticket.gio_huy)]);
+    if (ticket.hoan_tien_id) info.push(["Hoàn tiền", `${dinhDangTien(ticket.so_tien_hoan)} · ${HOAN[ticket.trang_thai_hoan] || String(ticket.trang_thai_hoan || "").replaceAll("_", " ")}`]);
+    content.innerHTML = `<dl class="qv-ticket-info">${info.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v || "—")}</dd></div>`).join("")}</dl><div class="qv-stop-history" data-stop-history hidden></div><div class="qv-ticket-stack">${ticketHtml(ticket)}</div>`;
+    renderBarcodes([ticket]);
+    if (!dialog.open) dialog.showModal();
+    content.scrollTop = 0;
+    // Lịch sử đổi điểm đón / trả của vé (nếu có)
+    const current = request;
+    apiGet(`/quay-ve/ve/${encodeURIComponent(ticket.id)}/lich-su-doi-diem`).then(rows => {
+      const box = content.querySelector("[data-stop-history]");
+      if (current !== request || !box || !Array.isArray(rows) || !rows.length) return;
+      box.innerHTML = `<strong>Lịch sử đổi điểm đón / trả</strong><ul>${rows.map(r => `<li><span>${escapeHtml(fullTime(r.thoi_diem))}</span> ${escapeHtml(r.diem_don_cu)} → ${escapeHtml(r.diem_tra_cu)} <b>đổi thành</b> ${escapeHtml(r.diem_don_moi)} → ${escapeHtml(r.diem_tra_moi)} <small>· ${escapeHtml(r.nhan_vien)}${r.ma_nhan_vien ? ` (${escapeHtml(r.ma_nhan_vien)})` : ""}</small></li>`).join("")}</ul>`;
+      box.hidden = false;
+    }).catch(() => {});
+  }
+
   dialog.querySelectorAll("[data-close-booking-detail]").forEach(button => button.addEventListener("click", () => dialog.close()));
   dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
   dialog.addEventListener("close", () => { ++request; });
-  return { open };
+  return { open, xemVe };
 })();

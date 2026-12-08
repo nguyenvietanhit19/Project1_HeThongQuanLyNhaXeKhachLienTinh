@@ -27,83 +27,104 @@
               <p class="nv-page-intro__desc">Tra cứu vé của văn phòng, nhận thanh toán và in vé cho hành khách.</p>
             </div>
           </div>
-          <article class="nv-card qv-card qv-no-print qv-lookup-card">
-            <div class="qv-lookup-card__body">
-              <form id="lookup-form" class="qv-lookup-phone-form">
-                <label for="phone">Số điện thoại khách hàng</label>
-                <div class="qv-lookup-phone-form__row">
-                  <span class="qv-lookup-phone-form__icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h3l1.3 4-2 1.7a15 15 0 0 0 6 6l1.7-2L21 14v3a3 3 0 0 1-3.2 3A17 17 0 0 1 4 6.2 3 3 0 0 1 7 3Z" /></svg>
-                  </span>
-                  <input id="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="10" placeholder="Nhập số điện thoại" aria-describedby="lookup-phone-hint" />
-                  <button class="qv-btn qv-lookup-phone-form__submit" type="submit">Tìm vé theo SĐT <span aria-hidden="true">→</span></button>
-                </div>
-                <p id="lookup-phone-hint">Xem mọi vé của khách thuộc văn phòng này chỉ với một số điện thoại.</p>
-              </form>
-              <div class="qv-lookup-divider"><span>HOẶC TRA CỨU BẰNG MÃ</span></div>
-              <form id="booking-lookup-form" class="qv-lookup-code-form">
-                <label for="booking-code">Mã đặt chỗ</label>
-                <div class="qv-lookup-code-form__row">
-                  <input id="booking-code" autocomplete="off" placeholder="VD: DC1234AB" />
-                  <button class="qv-btn secondary" type="submit">Tra cứu mã</button>
-                </div>
-              </form>
-              <div id="lookup-error" class="qv-alert error qv-hidden" role="alert"></div>
-            </div>
-          </article>
 
-          <article class="nv-card qv-card qv-no-print qv-hidden" id="ticket-card">
-            <div class="qv-toolbar">
-              <div>
-                <h2>Kết quả</h2>
-                <span id="result-note" class="qv-muted"></span>
-              </div>
-              <div class="qv-actions-inline" id="booking-actions"></div>
-            </div>
-            <form id="ticket-filter-form" class="qv-row qv-result-filter qv-hidden">
-              <div class="qv-field">
-                <label for="filter-ticket-code">Lọc theo mã vé</label>
-                <input id="filter-ticket-code" type="search" maxlength="32" autocomplete="off" placeholder="VD: VE000015" />
-              </div>
-              <div class="qv-field">
-                <label for="filter-trip-date">Lọc theo ngày khởi hành</label>
-                <input id="filter-trip-date" type="date" />
-              </div>
-              <button class="qv-btn secondary" id="clear-ticket-filters" type="button">Xóa bộ lọc</button>
+          <article class="nv-card qv-card qv-no-print qv-lookup-list">
+            <form id="lookup-form" class="qv-lookup-search" role="search">
+              <span class="qv-lookup-search__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg>
+              </span>
+              <input id="lookup-keyword" type="search" maxlength="60" autocomplete="off" placeholder="Tìm theo tên khách, số điện thoại, mã đặt chỗ hoặc mã vé" aria-label="Từ khóa tìm vé" />
+              <button class="qv-btn" type="submit">Tìm kiếm</button>
             </form>
-            <div id="lookup-pending-summary" class="qv-pending-summary qv-hidden"></div>
+
+            <form id="filter-form" class="qv-lookup-filters">
+              <div class="qv-field">
+                <label for="filter-scope">Điểm đón</label>
+                <select id="filter-scope">
+                  <option value="van_phong">Văn phòng của tôi</option>
+                  <option value="tat_ca">Tất cả văn phòng</option>
+                </select>
+              </div>
+              <div class="qv-field">
+                <label for="filter-date-type">Lọc theo</label>
+                <select id="filter-date-type">
+                  <option value="dat">Ngày đặt vé</option>
+                  <option value="khoi_hanh">Ngày khởi hành</option>
+                </select>
+              </div>
+              <div class="qv-field">
+                <label for="filter-from">Từ ngày</label>
+                <input id="filter-from" type="date" />
+              </div>
+              <div class="qv-field">
+                <label for="filter-to">Đến ngày</label>
+                <input id="filter-to" type="date" />
+              </div>
+              <div class="qv-field">
+                <label for="filter-channel">Kênh đặt</label>
+                <select id="filter-channel">
+                  <option value="">Tất cả kênh</option>
+                  <option value="online">Đặt online</option>
+                  <option value="tai_quay">Mua tại quầy</option>
+                  <option value="hotline">Đặt qua hotline</option>
+                </select>
+              </div>
+              <div class="qv-field">
+                <label for="filter-method">Phương thức</label>
+                <select id="filter-method">
+                  <option value="">Tất cả phương thức</option>
+                  <option value="tien_mat">Tiền mặt</option>
+                  <option value="chuyen_khoan">Chuyển khoản tại quầy</option>
+                  <option value="vnpay">VNPay</option>
+                </select>
+              </div>
+              <div class="qv-lookup-filters__actions">
+                <div class="qv-lookup-quick" role="group" aria-label="Chọn nhanh ngày">
+                  <button class="qv-chip" type="button" data-quick-date="today">Hôm nay</button>
+                  <button class="qv-chip" type="button" data-quick-date="tomorrow">Ngày mai</button>
+                  <button class="qv-chip" type="button" data-quick-date="7days">7 ngày qua</button>
+                </div>
+                <button class="qv-btn secondary" id="clear-filters" type="button">Xóa bộ lọc</button>
+              </div>
+            </form>
+
+            <div class="qv-status-tabs" id="status-tabs" role="tablist" aria-label="Trạng thái lượt vé"></div>
+
+            <div id="lookup-error" class="qv-alert error qv-hidden" role="alert"></div>
+
+            <div class="qv-lookup-list__head">
+              <span id="result-note" class="qv-muted">Đang tải…</span>
+              <label class="qv-lookup-page-size">Hiển thị
+                <select id="page-size">
+                  <option value="10">10 lượt</option>
+                  <option value="20">20 lượt</option>
+                  <option value="50">50 lượt</option>
+                </select>
+              </label>
+            </div>
+
             <div class="qv-table-wrap">
               <table class="qv-table qv-lookup-results">
                 <thead>
                   <tr>
-                    <th>Mã vé</th>
-                    <th>Khách</th>
-                    <th>Chuyến / thời gian</th>
-                    <th>Ghế, điểm đón/trả</th>
-                    <th>Giá / trạng thái</th>
+                    <th>Ghế</th>
+                    <th>Tuyến / điểm đón → trả</th>
+                    <th>Giờ đón</th>
+                    <th>Giá vé</th>
+                    <th>Trạng thái</th>
                     <th>Thao tác</th>
                   </tr>
                 </thead>
-                <tbody id="ticket-rows"></tbody>
+                <tbody id="ticket-rows"><tr><td colspan="6" class="qv-empty">Đang tải danh sách vé…</td></tr></tbody>
               </table>
             </div>
-          </article>
 
-          <article class="nv-card qv-card qv-no-print qv-hidden" id="refund-card">
-            <h2>Trạng thái hoàn tiền</h2>
-            <div class="qv-table-wrap">
-              <table class="qv-table">
-                <thead>
-                  <tr>
-                    <th>Mã vé / đặt chỗ</th>
-                    <th>Số tiền</th>
-                    <th>Lý do</th>
-                    <th>Trạng thái</th>
-                    <th>Thời gian</th>
-                  </tr>
-                </thead>
-                <tbody id="refund-rows"></tbody>
-              </table>
+            <div class="qv-history-pagination">
+              <span class="qv-muted" id="page-info">—</span>
+              <div class="qv-actions-inline">
+                <button type="button" class="qv-btn secondary" id="page-prev" disabled>Trang trước</button>
+                <button type="button" class="qv-btn secondary" id="page-next" disabled>Trang sau</button>
+              </div>
             </div>
           </article>
         </main>
@@ -120,41 +141,74 @@
         <button class="qv-btn" id="print-ticket-button" type="button" disabled>In vé</button>
       </div>
     </dialog>
+    <dialog class="qv-history-ticket-dialog qv-cancel-dialog" id="cancel-dialog" aria-labelledby="cancel-dialog-title">
+      <div class="qv-history-ticket-dialog__head">
+        <div><span>HỦY GIỮ CHỖ</span><h2 id="cancel-dialog-title">Chọn vé cần hủy</h2></div>
+        <button class="qv-history-ticket-dialog__x" type="button" data-close-cancel-dialog aria-label="Đóng">×</button>
+      </div>
+      <div class="qv-history-ticket-dialog__body">
+        <label class="qv-cancel-all"><input type="checkbox" id="cancel-all-check" /> Chọn tất cả vé giữ chỗ</label>
+        <div id="cancel-list" class="qv-cancel-list"></div>
+        <p id="cancel-summary" class="qv-cancel-summary"></p>
+      </div>
+      <div class="qv-history-ticket-dialog__foot">
+        <button class="qv-btn secondary" type="button" data-close-cancel-dialog>Quay lại</button>
+        <button class="qv-btn danger" id="cancel-confirm" type="button" disabled>Hủy vé đã chọn</button>
+      </div>
+    </dialog>
+    <dialog class="qv-history-ticket-dialog qv-cancel-dialog" id="stop-dialog" aria-labelledby="stop-dialog-title">
+      <div class="qv-history-ticket-dialog__head">
+        <div><span>ĐỔI ĐIỂM ĐÓN / TRẢ</span><h2 id="stop-dialog-title">Vé</h2></div>
+        <button class="qv-history-ticket-dialog__x" type="button" data-close-stop-dialog aria-label="Đóng">×</button>
+      </div>
+      <div class="qv-history-ticket-dialog__body">
+        <p id="stop-dialog-current" class="qv-stop-current"></p>
+        <div class="qv-field"><label for="stop-pickup">Điểm đón</label><select id="stop-pickup"></select></div>
+        <div class="qv-field qv-stop-field"><label for="stop-dropoff">Điểm trả</label><select id="stop-dropoff"></select></div>
+        <p id="stop-dialog-note" class="qv-cancel-summary"></p>
+      </div>
+      <div class="qv-history-ticket-dialog__foot">
+        <button class="qv-btn secondary" type="button" data-close-stop-dialog>Quay lại</button>
+        <button class="qv-btn" id="stop-confirm" type="button" disabled>Lưu điểm mới</button>
+      </div>
+    </dialog>
     <div id="print-sheet" aria-hidden="true"></div>
     <script src="api-client.js"></script>
     <script src="auth-check.js"></script>
     <script src="/nhan-vien/quan-ly/thong-bao.js"></script>
     <script src="nav.js"></script>
     <script src="/nhan-vien/gui-hang/vendor/JsBarcode.code128.min.js"></script>
+    <script src="ticket-detail-modal.js"></script>
     <script>
-const $=s=>document.querySelector(s);let currentTickets=[];let qvPrintRequest=0;
+const $=s=>document.querySelector(s);let qvPrintRequest=0;
+const TEN_TRANG_THAI={da_thanh_toan:"Đã thanh toán",giu_cho:"Chờ thanh toán",da_len_xe:"Đã lên xe",da_xuong_xe:"Đã xuống xe",khong_den:"Không đến",da_huy:"Đã hủy",het_han:"Hết hạn"};
+const TEN_PHUONG_THUC={tien_mat:"Tiền mặt",chuyen_khoan:"Chuyển khoản"};
+const TEN_KENH={tai_quay:"Mua tại quầy",hotline:"Đặt qua hotline"};
+const TEN_HOAN={cho_xu_ly:"Chờ kế toán hoàn",da_hoan_tu_dong:"Đã hoàn qua VNPay",da_hoan_chuyen_khoan_thu_cong:"Đã chuyển khoản hoàn"};
+const TAB_TRANG_THAI=[["","Tất cả","tat_ca"],["cho_thanh_toan","Chờ thanh toán"],["da_thanh_toan","Đã thanh toán"],["da_di","Đã lên / xuống xe"],["khong_den","Không đến"],["da_huy","Đã hủy"],["het_han","Hết hạn"]];
 function statusBadge(status, ticket=null){
-  const cls=status==="da_thanh_toan"?"green":status==="giu_cho"?"orange":"";
-  const ten={da_thanh_toan:"Đã thanh toán",giu_cho:"Chờ thanh toán",da_huy:"Đã hủy",het_han:"Hết hạn"};
+  const cls=["da_thanh_toan","da_len_xe","da_xuong_xe"].includes(status)?"green":status==="giu_cho"?"orange":["da_huy","het_han","khong_den"].includes(status)?"red":"";
   const quaGio=status==="da_huy"&&ticket?.gio_huy&&!ticket.phuong_thuc_thanh_toan
     &&new Date(ticket.gio_huy)>=new Date(ticket.gio_khoi_hanh);
-  return `<span class="qv-badge ${cls}">${escapeHtml(quaGio?"Tự hủy quá giờ":ten[status]||status.replaceAll("_"," "))}</span>`;
+  return `<span class="qv-badge ${cls}">${escapeHtml(quaGio?"Tự hủy quá giờ":TEN_TRANG_THAI[status]||String(status||"").replaceAll("_"," "))}</span>`;
 }
-function ngayKhoiHanhVN(value){
-  const date=new Date(value);
-  if(Number.isNaN(date.getTime()))return "";
-  const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Ho_Chi_Minh",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(date);
-  const part=type=>parts.find(item=>item.type===type)?.value||"";
-  return `${part("year")}-${part("month")}-${part("day")}`;
+function nhanKenh(kenh){
+  const ma=kenh==="tai_quay"?"quay":kenh==="hotline"?"hotline":"online";
+  return `<span class="qv-channel qv-channel--${ma}">${escapeHtml(TEN_KENH[kenh]||"Đặt online")}</span>`;
 }
-function apDungBoLoc(){
-  const code=$("#filter-ticket-code").value.trim().toUpperCase();
-  const ngay=$("#filter-trip-date").value;
-  let hienThi=0;
-  $("#ticket-rows").querySelectorAll("tr[data-ma-ve]").forEach(row=>{
-    const hopLe=(!code||row.dataset.maVe.toUpperCase().includes(code))&&(!ngay||row.dataset.ngayKhoiHanh===ngay);
-    row.hidden=!hopLe;
-    if(hopLe)hienThi++;
-  });
-  $("#filter-empty")?.classList.toggle("qv-hidden",!currentTickets.length||hienThi>0);
-  $("#result-note").textContent=currentTickets.length
-    ? `${hienThi}/${currentTickets.length} vé tại văn phòng này`
-    : "Không tìm thấy vé thuộc văn phòng của bạn.";
+function nguoiTiepNhan(x){
+  if(!x.kenh_ban)return "Khách tự đặt online";
+  return x.nhan_vien_ban?`${x.nhan_vien_ban}${x.ma_nhan_vien_ban?` (${x.ma_nhan_vien_ban})`:""}`:"—";
+}
+function nguoiThu(t){
+  if(!t.phuong_thuc_thanh_toan)return "";
+  if(t.ma_giao_dich_cong_thanh_toan)return "khách tự trả";
+  return t.nhan_vien_thu?`thu bởi ${t.nhan_vien_thu}${t.ma_nhan_vien_thu?` (${t.ma_nhan_vien_thu})`:""}`:"";
+}
+function phuongThucVe(t){
+  if(!t.phuong_thuc_thanh_toan)return "Chưa thanh toán";
+  if(t.ma_giao_dich_cong_thanh_toan)return "VNPay";
+  return TEN_PHUONG_THUC[t.phuong_thuc_thanh_toan]||t.phuong_thuc_thanh_toan;
 }
 function gioTrenVe(value) {
   if (!value) return "—";
@@ -275,76 +329,239 @@ async function printBooking(maDatCho, veTraCuu = null) {
     if(request===qvPrintRequest)hienThiVeIn(duLieuIn, { maDatCho, tongSoVe: veCuaLuot.length });
   } catch(error) {if(request===qvPrintRequest)hienThiLoiInVe(error);}
 }
-async function loadResults(params){
-  ++qvPrintRequest;
-  if($("#print-dialog").open)$("#print-dialog").close();
-  const tickets=await apiGet(`/quay-ve/tra-cuu?${queryString(params)}`);
-  currentTickets=tickets;
-  $("#ticket-card").classList.remove("qv-hidden");
-  $("#result-note").textContent=tickets.length?`${tickets.length} vé tại văn phòng này`:"Không tìm thấy vé thuộc văn phòng của bạn.";
-  $("#ticket-rows").innerHTML=tickets.map(t=>{const dangChoQr=t.trang_thai==="giu_cho"&&t.loai_hinh_thanh_toan==="thanh_toan_ngay";const datCocLuot=tickets.some(x=>x.ma_dat_cho===t.ma_dat_cho&&x.cho_dat_coc);return `<tr data-ticket-id="${escapeHtml(t.id)}" data-ma-ve="${escapeHtml(t.ma_ve)}" data-ngay-khoi-hanh="${ngayKhoiHanhVN(t.gio_khoi_hanh)}">
-    <td><b>${escapeHtml(t.ma_ve)}</b><br><small>${escapeHtml(t.ma_dat_cho)}</small></td>
-    <td>${escapeHtml(t.ten_khach)}<br><small>${escapeHtml(t.sdt_khach)}</small></td>
-    <td>${escapeHtml(t.ma_chuyen)}<br><small>${dinhDangNgay(t.gio_khoi_hanh)}</small></td>
-    <td>${escapeHtml(t.so_ghe)}<br><small>${escapeHtml(t.ten_diem_don)} → ${escapeHtml(t.ten_diem_tra)}</small></td>
-    <td>${dinhDangTien(t.gia)}<br>${statusBadge(t.trang_thai,t)}<br><small>${escapeHtml(t.phuong_thuc_thanh_toan||"Chưa thanh toán")}</small></td>
+// ===== Danh sách lượt vé (mã đặt chỗ), mới đặt nhất trước, phân trang + bộ lọc =====
+const boLoc={pham_vi:"van_phong",tu_khoa:"",loai_ngay:"dat",tu_ngay:"",den_ngay:"",trang_thai:"",kenh:"",phuong_thuc:"",trang:1,kich_thuoc_trang:10};
+let danhSachHienTai=null;let lanTai=0;
+function ngayVN(offsetNgay=0){
+  const d=new Date(Date.now()+offsetNgay*86400000);
+  const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Ho_Chi_Minh",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(d);
+  const part=type=>parts.find(item=>item.type===type)?.value||"";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+function thamSoTaiDanhSach(){
+  const q={};
+  Object.entries(boLoc).forEach(([k,v])=>{if(v!==""&&v!==null&&v!==undefined)q[k]=v;});
+  if(!q.tu_ngay&&!q.den_ngay)delete q.loai_ngay;
+  return q;
+}
+function veTabTrangThai(dem){
+  $("#status-tabs").innerHTML=TAB_TRANG_THAI.map(([ma,ten,khoa])=>{
+    const so=dem?dem[khoa||ma]:null;
+    const chon=boLoc.trang_thai===ma;
+    return `<button class="qv-status-tab${chon?" is-active":""}${ma==="cho_thanh_toan"&&so?" is-alert":""}" type="button" role="tab" aria-selected="${chon}" data-status="${ma}">${escapeHtml(ten)}<span>${so??"—"}</span></button>`;
+  }).join("");
+  $("#status-tabs").querySelectorAll("[data-status]").forEach(b=>b.onclick=()=>{boLoc.trang_thai=b.dataset.status;boLoc.trang=1;taiDanhSach();});
+}
+const THU_VN=["CN","T2","T3","T4","T5","T6","T7"];
+function phanGio(value){
+  const d=new Date(value);
+  if(Number.isNaN(d.getTime()))return {gio:"—",ngay:""};
+  const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Ho_Chi_Minh",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false,weekday:"short"}).formatToParts(d);
+  const p=t=>parts.find(x=>x.type===t)?.value||"";
+  const thu=THU_VN[["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].indexOf(p("weekday"))]||"";
+  return {gio:`${p("hour")}:${p("minute")}`,ngay:`${thu}, ${p("day")}/${p("month")}/${p("year")}`};
+}
+function tenTuyenTheoChieu(t){
+  const diem=String(t.ten_tuyen||"").split(/\s+-\s+/).filter(Boolean);
+  if(diem.length<2)return t.ten_tuyen||"—";
+  return (t.chieu==="nguoc"?diem.reverse():diem).join(" → ");
+}
+function nhanChieu(chieu){
+  if(!chieu)return "";
+  return `<span class="qv-direction qv-direction--${chieu==="nguoc"?"ve":"di"}">${chieu==="nguoc"?"Chiều về":"Chiều đi"}</span>`;
+}
+function dongLuot(l){
+  const ma=escapeHtml(l.ma_dat_cho);
+  return `<tr class="qv-booking-row" data-booking="${ma}"><td colspan="6"><div class="qv-booking-row__inner">
+      <div class="qv-booking-row__main">
+        <div class="qv-booking-row__customer"><strong>${escapeHtml(l.ten_khach||"Khách vãng lai")}</strong>${l.sdt_khach?`<span>${escapeHtml(l.sdt_khach)}</span>`:""}${nhanKenh(l.kenh_ban)}</div>
+        <div class="qv-booking-row__meta">
+          <span>Mã đặt chỗ <b>${ma}</b></span>
+          <span>Đặt lúc ${escapeHtml(dinhDangNgay(l.dat_luc))}</span>
+          <span>Tiếp nhận: ${escapeHtml(nguoiTiepNhan(l))}</span>
+        </div>
+      </div>
+      <div class="qv-booking-row__side">
+        <div class="qv-booking-row__money"><span>${l.so_ve} vé · <b>${dinhDangTien(l.tong_tien)}</b></span>${l.so_ve_can_thu?`<span class="qv-booking-row__due">Cần thu ${dinhDangTien(l.tong_can_thu)} (${l.so_ve_can_thu} vé)</span>`:""}</div>
+        <div class="qv-actions-inline">
+          ${l.so_ve_can_thu?`<button class="qv-btn cash-btn" type="button" data-booking="${ma}" data-phuong-thuc="tien_mat">Thu tiền mặt</button><button class="qv-btn secondary cash-btn" type="button" data-booking="${ma}" data-phuong-thuc="chuyen_khoan">Thu chuyển khoản</button>`:""}
+          ${l.co_the_in?`<button class="qv-btn secondary print-booking-btn" type="button" data-booking="${ma}">In cả lượt</button>`:""}
+          ${l.co_the_huy_giu_cho?`<button class="qv-btn danger cancel-btn" type="button" data-booking="${ma}">Hủy giữ chỗ</button>`:""}
+        </div>
+      </div>
+    </div></td></tr>`;
+}
+function dongVe(t){
+  const don=phanGio(t.gio_don_du_kien||t.gio_khoi_hanh);
+  const tre=t.gio_don_du_kien&&t.gio_khoi_hanh&&new Date(t.gio_don_du_kien).getTime()!==new Date(t.gio_khoi_hanh).getTime();
+  return `<tr class="qv-ticket-row${["da_huy","het_han"].includes(t.trang_thai)?" is-void":""}" tabindex="0" data-ticket-id="${escapeHtml(t.id)}" data-booking="${escapeHtml(t.ma_dat_cho)}" data-ma-ve="${escapeHtml(t.ma_ve)}">
+    <td><div class="qv-cell-seat"><strong>${escapeHtml(t.so_ghe)}</strong><small>${escapeHtml(t.ma_ve)}</small></div></td>
+    <td><div class="qv-cell-route">
+      <div class="qv-cell-route__name">${escapeHtml(tenTuyenTheoChieu(t))} ${nhanChieu(t.chieu)}</div>
+      <div class="qv-cell-route__stops">${escapeHtml(t.ten_diem_don)} <span aria-hidden="true">→</span> ${escapeHtml(t.ten_diem_tra)}${t.tai_van_phong_cua_toi===false?` <span class="qv-other-office">Quầy khác</span>`:""}</div>
+      <small>Chuyến ${escapeHtml(t.ma_chuyen)}</small>
+    </div></td>
+    <td><div class="qv-cell-time"><strong>${don.gio}</strong><span>${don.ngay}</span>${tre?`<small>Xe xuất bến ${phanGio(t.gio_khoi_hanh).gio}</small>`:""}</div></td>
+    <td><strong class="qv-cell-price">${dinhDangTien(t.gia)}</strong></td>
+    <td><div class="qv-cell-status">${statusBadge(t.trang_thai,t)}<small>${escapeHtml(phuongThucVe(t))}${nguoiThu(t)?` · ${escapeHtml(nguoiThu(t))}`:""}</small>${t.hoan_tien_id?`<small class="qv-refund-note">Hoàn ${dinhDangTien(t.so_tien_hoan)} · ${escapeHtml(TEN_HOAN[t.trang_thai_hoan]||t.trang_thai_hoan||"")}</small>`:""}</div></td>
     <td><div class="qv-actions-inline">
       ${t.co_the_in?`<button class="qv-btn secondary print-btn" type="button" data-id="${escapeHtml(t.id)}">In vé</button>`:""}
-      ${t.co_the_thanh_toan?`<button class="qv-btn cash-btn" type="button" data-booking="${escapeHtml(t.ma_dat_cho)}">Thu tiền mặt</button>`:""}
-      ${t.co_the_tao_qr&&tickets.find(x=>x.ma_dat_cho===t.ma_dat_cho)===t?`<button class="qv-btn secondary qr-btn" type="button" data-booking="${escapeHtml(t.ma_dat_cho)}">${datCocLuot?dangChoQr?"Mở lại QR đặt cọc":"Tạo QR đặt cọc":dangChoQr?"Mở lại QR":"Tạo QR cả lượt"}</button>`:""}
-      ${t.co_the_huy_giu_cho?`<button class="qv-btn danger cancel-btn" type="button" data-booking="${escapeHtml(t.ma_dat_cho)}">Hủy giữ chỗ</button>`:""}
+      ${t.co_the_doi_diem?`<button class="qv-btn secondary stop-btn" type="button" data-id="${escapeHtml(t.id)}">Đổi điểm</button>`:""}
       ${t.co_the_huy_hoan_tien?`<button class="qv-btn danger refund-btn" type="button" data-id="${escapeHtml(t.id)}">Hủy vé / yêu cầu hoàn</button>`:""}
     </div></td>
-  </tr>`}).join("")||'<tr><td colspan="6" class="qv-empty">Không tìm thấy vé.</td></tr>';
-  if(tickets.length)$("#ticket-rows").insertAdjacentHTML("beforeend",'<tr id="filter-empty" class="qv-hidden"><td colspan="6" class="qv-empty">Không có vé khớp bộ lọc.</td></tr>');
-  $("#ticket-filter-form").classList.toggle("qv-hidden",!tickets.length);
-  const choThanhToan=tickets.filter(ticket=>ticket.trang_thai==="giu_cho");
-  $("#lookup-pending-summary").classList.toggle("qv-hidden",!choThanhToan.length);
-  $("#lookup-pending-summary").innerHTML=choThanhToan.length?`
-    <strong>${choThanhToan.length} vé chờ thanh toán trong kết quả tra cứu</strong>
-    <ul>${choThanhToan.map(ticket=>`<li><b>${escapeHtml(ticket.ma_ve)}</b> · Mã đặt chỗ ${escapeHtml(ticket.ma_dat_cho)} · Ghế ${escapeHtml(ticket.so_ghe)} · ${dinhDangTien(ticket.gia)}${ticket.la_ve_dat_coc?" · Vé đặt cọc":""}</li>`).join("")}</ul>`:"";
-  apDungBoLoc();
-const booking=[...new Set(tickets.map(t=>t.ma_dat_cho))];
-$("#booking-actions").innerHTML=booking.length===1
-  ? `${tickets.some(t=>t.co_the_in)?'<button class="qv-btn" id="print-all-tickets" type="button">In tất cả vé đã thanh toán</button>':""}${tickets.some(t=>t.co_the_huy_giu_cho)?'<button class="qv-btn danger" id="cancel-all" type="button">Hủy toàn bộ giữ chỗ</button>':""}`
-  : "";
-const printAll=$("#print-all-tickets");
-if(printAll)printAll.onclick=()=>printBooking(booking[0],tickets).catch(e=>qvAlert(e.message,"Không in được vé","danger"));
-$("#ticket-rows").querySelectorAll(".print-btn").forEach(b=>b.onclick=()=>printTicket(b.dataset.id).catch(e=>qvAlert(e.message,"Không in được vé","danger")));
-$("#ticket-rows").querySelectorAll(".cash-btn").forEach(b=>b.onclick=async()=>{
-  if(!await qvConfirm("Bạn đã nhận đủ tiền mặt cho các vé đang giữ chỗ trong lượt này?","Xác nhận đã thanh toán","Ghi nhận thanh toán"))return;
+  </tr>`;
+}
+function tatCaVeDangHien(){return (danhSachHienTai?.luot||[]).flatMap(l=>l.ve);}
+function ganSuKienBang(){
+  const rows=$("#ticket-rows");
+  rows.querySelectorAll(".print-btn").forEach(b=>b.onclick=()=>printTicket(b.dataset.id).catch(e=>qvAlert(e.message,"Không in được vé","danger")));
+  rows.querySelectorAll(".print-booking-btn").forEach(b=>b.onclick=()=>{
+    const luot=danhSachHienTai.luot.find(l=>l.ma_dat_cho===b.dataset.booking);
+    printBooking(b.dataset.booking,luot?.ve).catch(e=>qvAlert(e.message,"Không in được vé","danger"));
+  });
+  // Bấm vào dòng vé (không phải nút) để xem chi tiết vé
+  rows.querySelectorAll("tr.qv-ticket-row").forEach(row=>{
+    const xem=()=>{const ve=tatCaVeDangHien().find(t=>String(t.id)===row.dataset.ticketId);if(ve)qvTicketDetail.xemVe(ve);};
+    row.addEventListener("click",event=>{if(!event.target.closest("button"))xem();});
+    row.addEventListener("keydown",event=>{if(event.target===row&&(event.key==="Enter"||event.key===" ")){event.preventDefault();xem();}});
+  });
+  // Thu 1 lần cho cả lượt: mọi vé trả tại quầy còn chờ của mã đặt chỗ (tiền mặt, hoặc chuyển khoản khách quét mã của nhà xe)
+  rows.querySelectorAll(".cash-btn").forEach(b=>b.onclick=async()=>{
+    const ck=b.dataset.phuongThuc==="chuyen_khoan";
+    const luot=danhSachHienTai.luot.find(l=>l.ma_dat_cho===b.dataset.booking);
+    const tong=dinhDangTien(luot.tong_can_thu);
+    const cauHoi=ck
+      ?`Bạn đã kiểm tra tài khoản nhà xe nhận đủ ${tong} chuyển khoản cho ${luot.so_ve_can_thu} vé của lượt ${luot.ma_dat_cho}?`
+      :`Bạn đã nhận đủ ${tong} tiền mặt cho ${luot.so_ve_can_thu} vé của lượt ${luot.ma_dat_cho}?`;
+    if(!await qvConfirm(cauHoi,ck?"Xác nhận đã nhận chuyển khoản":"Xác nhận đã nhận tiền mặt","Ghi nhận thanh toán"))return;
+    try{
+      const kq=await apiPost(`/quay-ve/dat-cho/${encodeURIComponent(luot.ma_dat_cho)}/thanh-toan`,{phuong_thuc:b.dataset.phuongThuc});
+      await taiDanhSach();
+      await qvAlert(`Đã ghi nhận thanh toán ${kq?.so_ve_da_thanh_toan??luot.so_ve_can_thu} vé của lượt ${luot.ma_dat_cho}.`,"Thanh toán thành công","success");
+    }catch(e){await qvAlert(e.message,"Không thể thanh toán","danger");}
+  });
+  rows.querySelectorAll(".cancel-btn").forEach(b=>b.onclick=()=>moHopHuyGiuCho(b.dataset.booking));
+  rows.querySelectorAll(".stop-btn").forEach(b=>b.onclick=()=>moHopDoiDiem(b.dataset.id).catch(e=>qvAlert(e.message,"Không đổi được điểm","danger")));
+  rows.querySelectorAll(".refund-btn").forEach(b=>b.onclick=async()=>{
+    if(!await qvConfirm("Hủy vé này và ghi nhận yêu cầu hoàn tiền?","Xác nhận hủy vé","Hủy và yêu cầu hoàn","danger"))return;
+    try{await apiPost(`/quay-ve/ve/${encodeURIComponent(b.dataset.id)}/huy-hoan-tien`,{});await taiDanhSach();}
+    catch(e){await qvAlert(e.message,"Không thể hủy vé","danger");}
+  });
+}
+// Hủy giữ chỗ: nhân viên chọn vé nào trong lượt thì hủy vé đó
+let luotDangHuy=null;
+function moHopHuyGiuCho(maDatCho){
+  luotDangHuy=danhSachHienTai.luot.find(l=>l.ma_dat_cho===maDatCho);
+  if(!luotDangHuy)return;
+  const veHuy=luotDangHuy.ve.filter(t=>t.co_the_huy_giu_cho);
+  $("#cancel-dialog-title").textContent=`Lượt ${maDatCho}`;
+  $("#cancel-list").innerHTML=veHuy.map(t=>`<label class="qv-cancel-item">
+      <input type="checkbox" value="${escapeHtml(t.id)}" data-gia="${Number(t.gia)}" />
+      <span><b>Ghế ${escapeHtml(t.so_ghe)}</b> · ${escapeHtml(t.ma_ve)}<small>${escapeHtml(t.ma_chuyen)} · ${dinhDangNgay(t.gio_khoi_hanh)} · ${escapeHtml(t.ten_diem_don)} → ${escapeHtml(t.ten_diem_tra)}</small></span>
+      <strong>${dinhDangTien(t.gia)}</strong>
+    </label>`).join("");
+  $("#cancel-all-check").checked=false;
+  $("#cancel-all-check").closest("label").hidden=veHuy.length<2;
+  if(veHuy.length===1)$("#cancel-list input").checked=true;
+  capNhatHopHuy();
+  $("#cancel-dialog").showModal();
+}
+function capNhatHopHuy(){
+  const tatCa=[...$("#cancel-list").querySelectorAll("input")];
+  const chon=tatCa.filter(i=>i.checked);
+  const tong=chon.reduce((s,i)=>s+Number(i.dataset.gia),0);
+  $("#cancel-all-check").checked=tatCa.length>0&&chon.length===tatCa.length;
+  $("#cancel-summary").textContent=chon.length?`Đã chọn ${chon.length}/${tatCa.length} vé · ${dinhDangTien(tong)}`:"Chưa chọn vé nào";
+  $("#cancel-confirm").disabled=!chon.length;
+  $("#cancel-confirm").textContent=chon.length?`Hủy ${chon.length} vé đã chọn`:"Hủy vé đã chọn";
+}
+async function xacNhanHuyGiuCho(){
+  const ids=[...$("#cancel-list").querySelectorAll("input:checked")].map(i=>i.value);
+  if(!ids.length||!luotDangHuy)return;
+  const nut=$("#cancel-confirm");nut.disabled=true;
   try{
-    await apiPost(`/quay-ve/dat-cho/${encodeURIComponent(b.dataset.booking)}/thanh-toan`,{phuong_thuc:"tien_mat"});
-    await loadResults(params);
-    await qvAlert("Đã ghi nhận khách thanh toán xong.","Thanh toán thành công","success");
-  }catch(e){await qvAlert(e.message,"Không thể thanh toán","danger");}
-});
-$("#ticket-rows").querySelectorAll(".qr-btn").forEach(b=>b.onclick=async()=>{
+    const kq=await apiPost(`/quay-ve/dat-cho/${encodeURIComponent(luotDangHuy.ma_dat_cho)}/huy`,{ve_ids:ids});
+    $("#cancel-dialog").close();
+    await taiDanhSach();
+    await qvAlert(`Đã hủy ${kq?.so_ve_da_huy??ids.length} vé${kq?.ghe_da_huy?.length?` (ghế ${kq.ghe_da_huy.join(", ")})`:""} của lượt ${luotDangHuy.ma_dat_cho}.`,"Đã hủy giữ chỗ","success");
+  }catch(e){nut.disabled=false;await qvAlert(e.message,"Không thể hủy vé","danger");}
+}
+// Đổi điểm đón / trả cho từng vé (cùng khu vực, giá giữ nguyên)
+let doiDiemHienTai=null;
+async function moHopDoiDiem(veId){
+  const kq=await apiGet(`/quay-ve/ve/${encodeURIComponent(veId)}/diem-co-the-doi`);
+  doiDiemHienTai=kq;
+  const tuyChon=(ds,hienTai)=>ds.map(d=>`<option value="${escapeHtml(d.id)}"${String(d.id)===String(hienTai)?" selected":""}>${escapeHtml(d.ten)} · ${phanGio(d.gio_du_kien).gio}${String(d.id)===String(hienTai)?" (hiện tại)":""}</option>`).join("");
+  $("#stop-dialog-title").textContent=`Ghế ${kq.so_ghe} · ${kq.ma_ve}`;
+  const ten=(ds,id)=>ds.find(d=>String(d.id)===String(id))?.ten||"—";
+  $("#stop-dialog-current").textContent=`Hiện tại: ${ten(kq.diem_don,kq.diem_don_id)} → ${ten(kq.diem_tra,kq.diem_tra_id)}`;
+  $("#stop-pickup").innerHTML=tuyChon(kq.diem_don,kq.diem_don_id);
+  $("#stop-dropoff").innerHTML=tuyChon(kq.diem_tra,kq.diem_tra_id);
+  capNhatHopDoiDiem();
+  $("#stop-dialog").showModal();
+}
+function capNhatHopDoiDiem(){
+  const kq=doiDiemHienTai;if(!kq)return;
+  const don=$("#stop-pickup").value,tra=$("#stop-dropoff").value;
+  const doi=String(don)!==String(kq.diem_don_id)||String(tra)!==String(kq.diem_tra_id);
+  $("#stop-confirm").disabled=!doi;
+  $("#stop-dialog-note").textContent=!doi?"Chọn điểm đón hoặc điểm trả mới."
+    :String(don)!==String(kq.diem_don_id)?"Đổi điểm đón sang văn phòng khác: vé sẽ chuyển sang quầy của văn phòng đó. Giá vé giữ nguyên.":"Giá vé giữ nguyên.";
+}
+async function xacNhanDoiDiem(){
+  const kq=doiDiemHienTai;if(!kq)return;
+  const nut=$("#stop-confirm");nut.disabled=true;
   try{
-    const r=await apiPost(`/quay-ve/dat-cho/${encodeURIComponent(b.dataset.booking)}/duong-dan-thanh-toan`,{frontend_origin:location.origin});
-    window.open(r.duong_dan_thanh_toan,"_blank","noopener");
-  }catch(e){await qvAlert(e.message,"Không tạo được link thanh toán","danger");}
-});
-$("#ticket-rows").querySelectorAll(".cancel-btn").forEach(b=>b.onclick=async()=>{
-  if(!await qvConfirm("Hủy các vé đang giữ chỗ trong lượt này?","Xác nhận hủy vé","Hủy giữ chỗ","danger"))return;
-  try{await apiPost(`/quay-ve/dat-cho/${encodeURIComponent(b.dataset.booking)}/huy`);await loadResults(params);}
-  catch(e){await qvAlert(e.message,"Không thể hủy vé","danger");}
-});
-$("#ticket-rows").querySelectorAll(".refund-btn").forEach(b=>b.onclick=async()=>{
-  if(!await qvConfirm("Hủy vé này và ghi nhận yêu cầu hoàn tiền?","Xác nhận hủy vé","Hủy và yêu cầu hoàn","danger"))return;
-  try{await apiPost(`/quay-ve/ve/${encodeURIComponent(b.dataset.id)}/huy-hoan-tien`,{});await loadResults(params);}
-  catch(e){await qvAlert(e.message,"Không thể hủy vé","danger");}
-});
-const cancelAll=$("#cancel-all");
-if(cancelAll)cancelAll.onclick=async()=>{
-  if(!await qvConfirm("Hủy toàn bộ vé giữ chỗ của lượt này?","Xác nhận hủy lượt","Hủy toàn bộ","danger"))return;
-  try{await apiPost(`/quay-ve/dat-cho/${encodeURIComponent(booking[0])}/huy`);await loadResults(params);}
-  catch(e){await qvAlert(e.message,"Không thể hủy lượt","danger");}
-};
-const refunds=await apiGet(`/quay-ve/hoan-tien?${queryString(params)}`);$("#refund-card").classList.toggle("qv-hidden",!refunds.length);$("#refund-rows").innerHTML=refunds.map(r=>`<tr><td>${escapeHtml(r.ma_ve)}<br><small>${escapeHtml(r.ma_dat_cho)}</small></td><td>${dinhDangTien(r.so_tien)}</td><td>${escapeHtml(r.ly_do.replaceAll("_"," "))}</td><td>${statusBadge(r.trang_thai)}</td><td>${dinhDangNgay(r.thoi_gian_xac_dinh)}${r.thoi_gian_hoan_xong?`<br>Hoàn tất: ${dinhDangNgay(r.thoi_gian_hoan_xong)}`:""}</td></tr>`).join("");}
+    const r=await apiPost(`/quay-ve/ve/${encodeURIComponent(kq.ve_id)}/doi-diem`,{diem_don_id:$("#stop-pickup").value,diem_tra_id:$("#stop-dropoff").value});
+    $("#stop-dialog").close();
+    await taiDanhSach();
+    await qvAlert(`Ghế ${r.so_ghe}: ${r.diem_don_cu} → ${r.diem_tra_cu} đã đổi thành ${r.diem_don_moi} → ${r.diem_tra_moi}.${r.doi_van_phong?" Vé đã chuyển sang quầy văn phòng mới.":""} Nếu khách đã cầm vé cứng, hãy in lại vé.`,"Đã đổi điểm","success");
+  }catch(e){nut.disabled=false;await qvAlert(e.message,"Không đổi được điểm","danger");}
+}
+async function taiDanhSach(){
+  const lan=++lanTai;
+  $("#lookup-error").classList.add("qv-hidden");
+  $("#result-note").textContent="Đang tải…";
+  try{
+    const kq=await apiGet(`/quay-ve/luot-ve?${queryString(thamSoTaiDanhSach())}`);
+    if(lan!==lanTai)return;
+    danhSachHienTai=kq;
+    const tongTrang=Math.max(1,Math.ceil(kq.tong_so/kq.kich_thuoc_trang));
+    if(kq.tong_so&&!kq.luot.length&&boLoc.trang>tongTrang){boLoc.trang=tongTrang;return taiDanhSach();}
+    veTabTrangThai(kq.dem_trang_thai);
+    $("#ticket-rows").innerHTML=kq.luot.map(l=>dongLuot(l)+l.ve.map(dongVe).join("")).join("")
+      ||`<tr><td colspan="6" class="qv-empty">${coBoLoc()?"Không có lượt vé khớp điều kiện tìm kiếm.":boLoc.pham_vi==="tat_ca"?"Chưa có vé nào.":"Văn phòng chưa có vé nào."}</td></tr>`;
+    const dau=kq.tong_so?(kq.trang-1)*kq.kich_thuoc_trang+1:0;
+    const cuoi=(kq.trang-1)*kq.kich_thuoc_trang+kq.luot.length;
+    const soVe=kq.luot.reduce((s,l)=>s+l.so_ve,0);
+    $("#result-note").textContent=kq.tong_so?`Lượt ${dau}–${cuoi} / ${kq.tong_so} lượt đặt · ${soVe} vé trên trang này`:"Không có lượt vé nào";
+    $("#page-info").textContent=`Trang ${kq.trang} / ${tongTrang}`;
+    $("#page-prev").disabled=kq.trang<=1;
+    $("#page-next").disabled=kq.trang>=tongTrang;
+    ganSuKienBang();
+  }catch(error){
+    if(lan!==lanTai)return;
+    $("#lookup-error").textContent=error.message;
+    $("#lookup-error").classList.remove("qv-hidden");
+    $("#result-note").textContent="";
+  }
+}
+function coBoLoc(){return Boolean(boLoc.tu_khoa||boLoc.tu_ngay||boLoc.den_ngay||boLoc.trang_thai||boLoc.kenh||boLoc.phuong_thuc);}
+function docBoLocTuForm(){
+  const boLocTruoc={...boLoc};
+  boLoc.tu_khoa=$("#lookup-keyword").value.trim();
+  if(boLoc.tu_khoa&&!boLocTruoc.tu_khoa)$("#filter-scope").value="tat_ca";
+  boLoc.pham_vi=$("#filter-scope").value;
+  boLoc.loai_ngay=$("#filter-date-type").value;
+  boLoc.tu_ngay=$("#filter-from").value;
+  boLoc.den_ngay=$("#filter-to").value;
+  boLoc.kenh=$("#filter-channel").value;
+  boLoc.phuong_thuc=$("#filter-method").value;
+  boLoc.trang=1;
+}
 if(quayVeKiemTraQuyen()){
   renderQuayVeNav(location.pathname);
-  qvPageHeader("Tra cứu / in vé","Tra vé thuộc văn phòng, nhận thanh toán và in vé cứng cho hành khách.");
+  qvPageHeader("Tra cứu / in vé","Tra vé mọi văn phòng; thu tiền và in vé cứng cho khách đón tại văn phòng mình.");
   $("#print-dialog").querySelectorAll("[data-close-print-dialog]").forEach(button=>button.addEventListener("click",()=>$("#print-dialog").close()));
   $("#print-dialog").addEventListener("click",event=>{if(event.target===$("#print-dialog"))$("#print-dialog").close();});
   $("#print-dialog").addEventListener("close",()=>{
@@ -354,51 +571,61 @@ if(quayVeKiemTraQuyen()){
     $("#print-sheet").innerHTML="";
   });
   $("#print-ticket-button").addEventListener("click",()=>{if(!$("#print-ticket-button").disabled)window.print();});
-  const baoLoi=error=>{$("#lookup-error").textContent=error.message;$("#lookup-error").classList.remove("qv-hidden");};
-  $("#ticket-filter-form").addEventListener("submit",event=>{event.preventDefault();apDungBoLoc();});
-  $("#filter-ticket-code").addEventListener("input",apDungBoLoc);
-  $("#filter-trip-date").addEventListener("input",apDungBoLoc);
-  $("#clear-ticket-filters").addEventListener("click",()=>{
-    $("#filter-ticket-code").value="";
-    $("#filter-trip-date").value="";
-    apDungBoLoc();
+  $("#cancel-dialog").querySelectorAll("[data-close-cancel-dialog]").forEach(button=>button.addEventListener("click",()=>$("#cancel-dialog").close()));
+  $("#cancel-dialog").addEventListener("click",event=>{if(event.target===$("#cancel-dialog"))$("#cancel-dialog").close();});
+  $("#cancel-list").addEventListener("change",capNhatHopHuy);
+  $("#cancel-all-check").addEventListener("change",event=>{$("#cancel-list").querySelectorAll("input").forEach(i=>{i.checked=event.target.checked;});capNhatHopHuy();});
+  $("#cancel-confirm").addEventListener("click",xacNhanHuyGiuCho);
+  $("#stop-dialog").querySelectorAll("[data-close-stop-dialog]").forEach(button=>button.addEventListener("click",()=>$("#stop-dialog").close()));
+  $("#stop-dialog").addEventListener("click",event=>{if(event.target===$("#stop-dialog"))$("#stop-dialog").close();});
+  $("#stop-pickup").addEventListener("change",capNhatHopDoiDiem);
+  $("#stop-dropoff").addEventListener("change",capNhatHopDoiDiem);
+  $("#stop-confirm").addEventListener("click",xacNhanDoiDiem);
+
+  let henTim=null;
+  const timLai=()=>{clearTimeout(henTim);docBoLocTuForm();taiDanhSach();};
+  $("#lookup-form").addEventListener("submit",e=>{e.preventDefault();timLai();});
+  $("#lookup-keyword").addEventListener("input",()=>{clearTimeout(henTim);henTim=setTimeout(timLai,400);});
+  $("#filter-form").addEventListener("submit",e=>{e.preventDefault();timLai();});
+  ["#filter-scope","#filter-date-type","#filter-from","#filter-to","#filter-channel","#filter-method"].forEach(id=>$(id).addEventListener("change",()=>{
+    if($("#filter-from").value&&$("#filter-to").value&&$("#filter-from").value>$("#filter-to").value){
+      if(id==="#filter-from")$("#filter-to").value=$("#filter-from").value;else $("#filter-from").value=$("#filter-to").value;
+    }
+    timLai();
+  }));
+  $("#filter-form").querySelectorAll("[data-quick-date]").forEach(b=>b.addEventListener("click",()=>{
+    const loai=b.dataset.quickDate;
+    $("#filter-from").value=loai==="today"?ngayVN(0):loai==="tomorrow"?ngayVN(1):ngayVN(-6);
+    $("#filter-to").value=loai==="tomorrow"?ngayVN(1):ngayVN(0);
+    if(loai==="tomorrow")$("#filter-date-type").value="khoi_hanh";
+    timLai();
+  }));
+  $("#clear-filters").addEventListener("click",()=>{
+    $("#lookup-keyword").value="";
+    $("#filter-scope").value="van_phong";
+    $("#filter-date-type").value="dat";
+    $("#filter-from").value="";$("#filter-to").value="";
+    $("#filter-channel").value="";$("#filter-method").value="";
+    boLoc.trang_thai="";
+    timLai();
   });
-  const traCuu=async params=>{
-    try{
-      $("#lookup-error").classList.add("qv-hidden");
-      $("#filter-ticket-code").value="";
-      $("#filter-trip-date").value="";
-      await loadResults(params);
-    }catch(error){baoLoi(error);}
-  };
-  $("#phone").addEventListener("input",event=>{
-    event.target.value=event.target.value.replace(/\D/g,"").slice(0,10);
-  });
-  $("#lookup-form").addEventListener("submit",e=>{
-    e.preventDefault();
-    const phone=$("#phone").value.trim();
-    if(!/^0\d{9}$/.test(phone)){baoLoi(new Error("Nhập số điện thoại gồm 10 chữ số, bắt đầu bằng 0."));$("#phone").focus();return;}
-    traCuu({sdt:phone});
-  });
-  $("#booking-lookup-form").addEventListener("submit",e=>{
-    e.preventDefault();
-    const code=$("#booking-code").value.trim();
-    if(!code){baoLoi(new Error("Nhập mã đặt chỗ để tra cứu."));$("#booking-code").focus();return;}
-    traCuu({ma_dat_cho:code});
-  });
+  $("#page-size").addEventListener("change",()=>{boLoc.kich_thuoc_trang=Number($("#page-size").value);boLoc.trang=1;taiDanhSach();});
+  $("#page-prev").addEventListener("click",()=>{if(boLoc.trang>1){boLoc.trang--;taiDanhSach();}});
+  $("#page-next").addEventListener("click",()=>{boLoc.trang++;taiDanhSach();});
+
   const params=new URLSearchParams(location.search);
   const maDatChoIn=params.get("in-dat-cho");
   const maDatChoTraCuu=params.get("ma_dat_cho");
   const veId=params.get("in");
-  if(maDatChoIn){
-    $("#booking-code").value=maDatChoIn;
-    printBooking(maDatChoIn).catch(baoLoi);
-  }else if(maDatChoTraCuu){
-    $("#booking-code").value=maDatChoTraCuu;
-    loadResults({ma_dat_cho:maDatChoTraCuu}).catch(baoLoi);
-  }else if(veId){
-    printTicket(veId).catch(baoLoi);
-  }
+  const tuKhoaUrl=maDatChoIn||maDatChoTraCuu||params.get("tu_khoa");
+  if(tuKhoaUrl){$("#lookup-keyword").value=tuKhoaUrl;docBoLocTuForm();}
+  const phamViUrl=params.get("pham_vi");
+  if(phamViUrl==="van_phong"||phamViUrl==="tat_ca"){$("#filter-scope").value=phamViUrl;boLoc.pham_vi=phamViUrl;}
+  const trangThaiUrl=params.get("trang_thai");
+  if(trangThaiUrl)boLoc.trang_thai=trangThaiUrl;
+  taiDanhSach();
+  if(maDatChoIn)printBooking(maDatChoIn).catch(e=>qvAlert(e.message,"Không in được vé","danger"));
+  else if(veId)printTicket(veId).catch(e=>qvAlert(e.message,"Không in được vé","danger"));
 }
     </script>
   </body>
