@@ -1,4 +1,4 @@
-"""Xử lý sự cố giữa đường (UC-19, chốt 30/11/2026) — services/su_co_giua_duong_service.py."""
+"""Xử lý sự cố giữa đường (UC-19, chốt 30/11/2026, sửa 07/12/2026) — services/su_co_giua_duong_service.py."""
 
 import datetime
 
@@ -41,7 +41,7 @@ def gia(monkeypatch, da_gui_thong_bao, dien_bien):
     monkeypatch.setattr(dd.phan_cong_repo, "danh_sach_tuyen_cua_dieu_do_vien", lambda _id: [{"id": "t1", "ma": "T1", "ten": "A - B"}])
     monkeypatch.setattr(dd.repo, "lay_chuyen", lambda cid: kq["chuyen"])
     monkeypatch.setattr(sc.ve_repo, "tim_khach_hang_dang_hoat_dong_theo_chuyen", lambda cid: [{"khach_hang_id": f"kh-{cid}"}])
-    monkeypatch.setattr(sc.repo, "so_ve_da_hoan_cho_lau", lambda cid: 0)
+    monkeypatch.setattr(sc.repo, "so_ve_da_hoan_vi_su_co", lambda cid: 0)
     dien_bien["phu_xe_cua_xe"]["xe-1"] = ["tk-px1"]
     return kq
 
@@ -59,39 +59,137 @@ def test_cho_chay_tiep_bao_khach_va_phu_xe(gia, monkeypatch):
     assert {b[0] for b in gia["bao"]} == {"kh-c1", "tk-px1"}
 
 
-def test_hoan_tien_chi_khi_loi_nha_xe_va_du_3_tieng(gia, monkeypatch):
-    monkeypatch.setattr(sc.repo, "hoan_tien_cho_lau", lambda cid: [{"ve_id": "v1", "ma_ve": "VE1", "gia": 300000, "khach_hang_id": "kh-9", "hoan_tien_id": "h1"}])
-    with pytest.raises(GiaTriLoi, match="Chưa đủ 3 tiếng"):
-        sc.hoan_tien_cho_lau(ddv(), "c1")
-    gia["chuyen"]["gio_bat_dau_su_co"] = BAY_GIO - datetime.timedelta(hours=3, minutes=1)
-    assert sc.du_gio_hoan(gia["chuyen"], BAY_GIO)
-    kq = sc.hoan_tien_cho_lau(ddv(), "c1")
-    assert "1 vé" in kq["thong_bao"] and gia["dien_bien"]["ghi"][-1][1] == "hoan_tien_cho_lau"
-    assert any(b[0] == "kh-9" and "300.000đ" in b[1] and "chở tiếp" in b[1] for b in gia["bao"])
-    gia["chuyen"]["loai_su_co"] = "loi_khach_quan"
-    with pytest.raises(GiaTriLoi, match="lỗi nhà xe"):
-        sc.hoan_tien_cho_lau(ddv(), "c1")
+def test_du_gio_huy_hoan_la_2_tieng_va_chi_loi_nha_xe(gia):
+    """Chốt 07/12/2026: bỏ hoàn 3 tiếng; lỗi nhà xe, xe dừng đủ 2 tiếng → khách được hủy nhận hoàn."""
+    ch = gia["chuyen"]
+    ch["gio_bat_dau_su_co"] = BAY_GIO - datetime.timedelta(hours=1, minutes=59)
+    assert not sc.du_gio_hoan(ch, BAY_GIO)
+    ch["gio_bat_dau_su_co"] = BAY_GIO - datetime.timedelta(hours=2)
+    assert sc.du_gio_hoan(ch, BAY_GIO)
+    ch["loai_su_co"] = "loi_khach_quan"
+    assert not sc.du_gio_hoan(ch, BAY_GIO)
+    assert not hasattr(sc, "hoan_tien_cho_lau") and not hasattr(sc, "huy_phan_con_lai")
 
 
-def test_huy_phan_con_lai_chi_su_co_khach_quan_va_bat_buoc_ly_do(gia, monkeypatch):
+def test_huy_chuyen_quay_ve_chi_su_co_khach_quan_va_bat_buoc_ly_do(gia, monkeypatch):
     goi = []
-    monkeypatch.setattr(sc.repo, "huy_phan_con_lai", lambda cid: goi.append(cid) or ([], 0))
+    hoan = [{"ve_id": "v1", "ma_ve": "VE1", "gia": 300000, "khach_hang_id": "kh-9", "hoan_tien_id": "h1"}]
+    monkeypatch.setattr(sc.repo, "huy_chuyen_quay_ve", lambda cid: goi.append(cid) or (hoan, 2, 3))
     with pytest.raises(GiaTriLoi, match="khách quan"):
-        sc.huy_phan_con_lai(ddv(), "c1", "sạt lở")
+        sc.huy_chuyen_quay_ve(ddv(), "c1", "sạt lở")
     gia["chuyen"]["loai_su_co"] = "loi_khach_quan"
     with pytest.raises(GiaTriLoi, match="lý do"):
-        sc.huy_phan_con_lai(ddv(), "c1", "  ")
-    sc.huy_phan_con_lai(ddv(), "c1", "Sạt lở km 45")
-    assert goi == ["c1"] and gia["dien_bien"]["ghi"][-1][1] == "huy_phan_con_lai"
+        sc.huy_chuyen_quay_ve(ddv(), "c1", "  ")
+    kq = sc.huy_chuyen_quay_ve(ddv(), "c1", "Sạt lở km 45")
+    assert goi == ["c1"] and gia["dien_bien"]["ghi"][-1][1] == "huy_chuyen_quay_ve"
+    assert "3 khách trên xe" in kq["thong_bao"] and "hoàn 100% cho 1 vé" in kq["thong_bao"]
+    assert any(b[0] == "kh-9" and "300.000đ" in b[1] and "đúng điểm đã lên" in b[1] for b in gia["bao"])
+    assert any(b[0] == "tk-px1" and "Đã quay về xong" in b[1] for b in gia["bao"])
 
 
-def test_doi_nguyen_nhan_bi_chan_khi_da_hoan_vi_cho_lau(gia, monkeypatch):
+def test_doi_nguyen_nhan_bi_chan_khi_da_co_khach_huy_hoan(gia, monkeypatch):
     monkeypatch.setattr(sc.repo, "doi_nguyen_nhan", lambda cid, loai: True)
     sc.doi_nguyen_nhan(ddv(), "c1", "loi_khach_quan")
     assert "lỗi nhà xe → lỗi khách quan" in gia["dien_bien"]["ghi"][-1][2]
-    monkeypatch.setattr(sc.repo, "so_ve_da_hoan_cho_lau", lambda cid: 3)
-    with pytest.raises(GiaTriLoi, match="Đã hoàn tiền"):
+    monkeypatch.setattr(sc.repo, "so_ve_da_hoan_vi_su_co", lambda cid: 3)
+    with pytest.raises(GiaTriLoi, match="hủy vé hoàn tiền"):
         sc.doi_nguyen_nhan(ddv(), "c1", "loi_khach_quan")
+
+
+# ---------------------------------------------------------------- phụ xe xử lý khách khi đang sự cố (chốt 07/12/2026)
+@pytest.fixture
+def phu_xe(monkeypatch, da_gui_thong_bao, dien_bien):
+    from app.repositories import dieu_do_repository
+    from app.services import chuyen_xe_service as px
+    kq = {"chuyen": c(), "bao": da_gui_thong_bao, "dien_bien": dien_bien}
+    monkeypatch.setattr(sc, "_bay_gio", lambda: BAY_GIO)
+    monkeypatch.setattr(px, "lay_chuyen_cua_phu_xe", lambda cid, nid: kq["chuyen"])
+    monkeypatch.setattr(dieu_do_repository, "lay_chuyen", lambda cid: kq["chuyen"])
+    monkeypatch.setattr(dd, "nguoi_nhan_thong_bao_cua_tuyen", lambda tid: ["ddv-1"])
+    return kq
+
+
+def test_khach_xuong_giua_duong_khong_hoan(phu_xe, monkeypatch):
+    monkeypatch.setattr(sc.repo, "khach_xuong_giua_duong", lambda cid, vid: {"ma_ve": "VE1", "so_ghe": "A01"})
+    kq = sc.phu_xe_khach_xuong_giua_duong("c1", "v1", "px-1")  # lỗi nhà xe mới dừng 1 tiếng
+    assert "A01" in kq["thong_bao"] and phu_xe["dien_bien"]["ghi"][-1][1] == "khach_xuong_giua_duong"
+    assert "không hoàn" in phu_xe["dien_bien"]["ghi"][-1][2]
+    phu_xe["chuyen"]["loai_su_co"] = "loi_khach_quan"
+    phu_xe["chuyen"]["gio_bat_dau_su_co"] = BAY_GIO - datetime.timedelta(hours=5)
+    sc.phu_xe_khach_xuong_giua_duong("c1", "v1", "px-1")  # khách quan: bao lâu cũng chỉ xuống, không hoàn
+    # lỗi nhà xe đủ 2 tiếng: không cho ghi "xuống không hoàn" (khách được hoàn)
+    phu_xe["chuyen"]["loai_su_co"] = "loi_nha_xe"
+    with pytest.raises(GiaTriLoi, match="hoàn 100%"):
+        sc.phu_xe_khach_xuong_giua_duong("c1", "v1", "px-1")
+    monkeypatch.setattr(sc.repo, "khach_xuong_giua_duong", lambda cid, vid: None)
+    phu_xe["chuyen"]["gio_bat_dau_su_co"] = BAY_GIO
+    with pytest.raises(GiaTriLoi, match="không còn ở trên xe"):
+        sc.phu_xe_khach_xuong_giua_duong("c1", "v1", "px-1")
+    phu_xe["chuyen"]["trang_thai"] = "dang_chay"
+    with pytest.raises(GiaTriLoi, match="gặp sự cố"):
+        sc.phu_xe_khach_xuong_giua_duong("c1", "v1", "px-1")
+
+
+def test_huy_ve_hoan_tien_chi_loi_nha_xe_du_2_tieng(phu_xe, monkeypatch):
+    goi = []
+    v = {"ve_id": "v1", "ma_ve": "VE1", "gia": 250000, "khach_hang_id": "kh-1", "hoan_tien_id": "h1", "so_ghe": "B02"}
+    monkeypatch.setattr(sc.repo, "huy_ve_hoan_tien_su_co", lambda cid, vid, gio: goi.append((cid, vid, gio)) or v)
+    with pytest.raises(GiaTriLoi, match="Chưa đủ 2 tiếng"):
+        sc.phu_xe_huy_ve_hoan_tien("c1", "v1", "px-1")
+    phu_xe["chuyen"]["gio_bat_dau_su_co"] = BAY_GIO - datetime.timedelta(hours=2, minutes=5)
+    kq = sc.phu_xe_huy_ve_hoan_tien("c1", "v1", "px-1")
+    assert goi == [("c1", "v1", 2)] and "250.000đ" in kq["thong_bao"]
+    assert phu_xe["dien_bien"]["ghi"][-1][1] == "khach_huy_hoan_tien"
+    assert {b[0] for b in phu_xe["bao"]} == {"kh-1", "ddv-1"}
+    phu_xe["chuyen"]["loai_su_co"] = "loi_khach_quan"
+    with pytest.raises(GiaTriLoi, match="khách quan không hoàn"):
+        sc.phu_xe_huy_ve_hoan_tien("c1", "v1", "px-1")
+
+
+def test_quay_ve_tra_khach_tra_hang_va_xac_nhan_xong(phu_xe, monkeypatch):
+    ch = phu_xe["chuyen"]
+    with pytest.raises(GiaTriLoi, match="đang quay về"):
+        sc.phu_xe_tra_khach_quay_ve("c1", "v1", "px-1")
+    ch.update(trang_thai="da_huy", loai_su_co="loi_khach_quan", quay_ve_tu_luc=BAY_GIO, quay_ve_xong_luc=None)
+    assert sc.dang_quay_ve(ch)
+    monkeypatch.setattr(sc.repo, "tra_khach_quay_ve", lambda cid, vid: {"ma_ve": "VE1", "so_ghe": "A01"})
+    monkeypatch.setattr(sc.repo, "tra_hang_quay_ve", lambda cid, did, nid: "VD001")
+    assert "A01" in sc.phu_xe_tra_khach_quay_ve("c1", "v1", "px-1")["thong_bao"]
+    assert "VD001" in sc.phu_xe_tra_hang_quay_ve("c1", "d1", "px-1")["thong_bao"]
+    assert [g[1] for g in phu_xe["dien_bien"]["ghi"]] == ["tra_khach_quay_ve", "tra_hang_quay_ve"]
+    monkeypatch.setattr(sc.repo, "quay_ve_xong", lambda cid: (False, 2, 1))
+    with pytest.raises(GiaTriLoi, match="Còn 2 khách, 1 đơn hàng"):
+        sc.phu_xe_quay_ve_xong("c1", "px-1")
+    monkeypatch.setattr(sc.repo, "quay_ve_xong", lambda cid: (True, 0, 0))
+    sc.phu_xe_quay_ve_xong("c1", "px-1")
+    assert phu_xe["dien_bien"]["ghi"][-1][1] == "quay_ve_xong" and [b[0] for b in phu_xe["bao"]] == ["ddv-1"]
+    ch["quay_ve_xong_luc"] = BAY_GIO
+    assert not sc.dang_quay_ve(ch)
+    with pytest.raises(GiaTriLoi, match="đang quay về"):
+        sc.phu_xe_quay_ve_xong("c1", "px-1")
+
+
+def test_bang_dieu_hanh_chuyen_dang_quay_ve_o_cot_dang_chay():
+    ch = c(trang_thai="da_huy", loai_su_co="loi_khach_quan", quay_ve_tu_luc=BAY_GIO, quay_ve_xong_luc=None)
+    assert dd.cot_dieu_hanh(ch, []) == "dang_chay"
+    ch["quay_ve_xong_luc"] = BAY_GIO
+    assert dd.cot_dieu_hanh(ch, []) == "da_xong"
+    assert dd.cot_dieu_hanh(c(trang_thai="da_huy"), []) == "da_xong"
+
+
+def test_quay_huy_hoan_loi_nha_xe_can_du_2_tieng_ke_ca_khach_tren_xe():
+    from app.services import quay_ve_service as qv
+    v = {"trang_thai": "da_len_xe", "trang_thai_chuyen": "gap_su_co", "loai_su_co": "loi_nha_xe", "dang_hoan": False,
+         "gio_bat_dau_su_co": datetime.datetime.now(UTC) - datetime.timedelta(minutes=90)}
+    assert not qv._duoc_huy_hoan(v)
+    v["gio_bat_dau_su_co"] = datetime.datetime.now(UTC) - datetime.timedelta(hours=2, minutes=1)
+    assert qv._duoc_huy_hoan(v)
+    assert qv._duoc_huy_hoan({**v, "trang_thai": "da_thanh_toan"})
+    assert not qv._duoc_huy_hoan({**v, "trang_thai": "da_xuong_xe"})
+    assert not qv._duoc_huy_hoan({**v, "loai_su_co": "loi_khach_quan"})
+    # chuyến hoãn: như cũ, chỉ vé chưa lên xe
+    assert qv._duoc_huy_hoan({"trang_thai": "da_thanh_toan", "trang_thai_chuyen": "chua_khoi_hanh", "dang_hoan": True})
+    assert not qv._duoc_huy_hoan({"trang_thai": "da_thanh_toan", "trang_thai_chuyen": "chua_khoi_hanh", "dang_hoan": False})
 
 
 def test_danh_gia_xe_thay_khac_loai_chi_canh_bao_xe_ban_va_trung_lich_bi_chan(gia, monkeypatch):

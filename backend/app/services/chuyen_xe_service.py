@@ -157,6 +157,9 @@ def chi_tiet_cho_phu_xe(chuyen_id: str, nguoi_dung_id: str) -> dict:
         "gio_dieu_xe_thay": chuyen.get("gio_dieu_xe_thay"),
         "xe_chay_thay": bool(chuyen["xe_thuc_te_id"]),
         "bien_so_xe_goc": chuyen_xe_repo.lay_ten_tuyen_va_bien_so(chuyen["tuyen_id"], chuyen["xe_id"])["bien_so"] if chuyen["xe_thuc_te_id"] else None,
+        "quay_ve_tu_luc": chuyen.get("quay_ve_tu_luc"),
+        "quay_ve_xong_luc": chuyen.get("quay_ve_xong_luc"),
+        "du_gio_huy_hoan": _du_gio_huy_hoan(chuyen),
     }
 
 
@@ -248,6 +251,11 @@ def kiem_tra_ben_da_mo(chuyen: dict) -> None:
         raise GiaTriLoi(f"Bến chưa mở — từ {gio_vn} ({PHUT_MO_BEN_TRUOC_GIO} phút trước giờ chạy) mới cho khách lên xe và chất hàng")
 
 
+def _du_gio_huy_hoan(chuyen: dict) -> bool:
+    from app.services import su_co_giua_duong_service  # import muộn: tránh vòng import
+    return chuyen["trang_thai"] == "gap_su_co" and su_co_giua_duong_service.du_gio_hoan(chuyen)
+
+
 def xe_dang_ban(chuyen: dict) -> dict | None:
     """Chuyến khác đang giữ xe chạy chuyến này (đang chạy / gặp sự cố), None nếu xe rảnh."""
     xe = chuyen.get("xe_thuc_te_id") or chuyen.get("xe_id")
@@ -261,6 +269,8 @@ def cau_xe_dang_ban(ban: dict) -> str:
     gio = ban["gio_khoi_hanh"].astimezone(GIO_VIET_NAM).strftime("%H:%M %d/%m")
     if ban["trang_thai"] == "gap_su_co":
         return f"Xe đang gặp sự cố ở chuyến {ban['ma']} ({gio}) — chưa xuất phát được, chờ điều độ viên xử lý"
+    if ban["trang_thai"] == "dang_quay_ve":
+        return f"Xe đang quay về trả khách / hàng của chuyến đã hủy {ban['ma']} ({gio}) — chưa xuất phát được chuyến này"
     return f"Xe đang chạy chuyến {ban['ma']} ({gio}), chưa hoàn thành — chưa xuất phát được chuyến này"
 
 

@@ -32,6 +32,14 @@ const DdChuyen = (() => {
   const NHAN_TRANG_THAI = { chua_khoi_hanh: "Chưa xuất phát", dang_chay: "Đang chạy", gap_su_co: "Gặp sự cố", hoan_thanh: "Hoàn thành", da_huy: "Đã hủy" };
   const LOP_TRANG_THAI = { chua_khoi_hanh: "pill--gia-thoi-han", dang_chay: "pill--success", gap_su_co: "pill--do", hoan_thanh: "pill--gia-vinh-vien", da_huy: "pill--xam" };
 
+  // Chuyến đã hủy (sự cố khách quan) mà xe còn đang quay về trả khách / hàng (chốt 07/12/2026)
+  const dangQuayVe = (c) => c.trang_thai === "da_huy" && c.quay_ve_tu_luc && !c.quay_ve_xong_luc;
+  function nhanTrangThai(c) {
+    if (dangQuayVe(c)) return ["Đang quay về", "pill--do"];
+    if (c.trang_thai === "gap_su_co" && c.gio_dieu_xe_thay) return ["Chờ xe thay", LOP_TRANG_THAI.gap_su_co];
+    return [NHAN_TRANG_THAI[c.trang_thai], LOP_TRANG_THAI[c.trang_thai]];
+  }
+
   // Xe thay thế (xe gốc hỏng) luôn có nhãn cam nổi bật; đang gặp sự cố mà đã điều xe thay thì ghi "đang tới"
   function xeHienThi(c) {
     if (c.xe_thuc_te_id) {
@@ -48,6 +56,9 @@ const DdChuyen = (() => {
       const p = phutTu(c.gio_khoi_hanh);
       if (c.dang_hoan) return `<span class="dd-tre">Đang hoãn · quá giờ ${khoangPhut(p)}</span>`;
       return p > 0 ? `<span class="dd-tre">Trễ ${khoangPhut(p)} chưa xuất phát</span>` : `<span>Còn ${khoangPhut(-p)} tới giờ chạy</span>`;
+    }
+    if (dangQuayVe(c)) {
+      return `<span class="dd-tre">Đã hủy lúc ${gioPhut(c.quay_ve_tu_luc)} · xe đang quay về trả khách, hàng</span>`;
     }
     if (c.trang_thai === "dang_chay" || c.trang_thai === "gap_su_co") {
       if (c.diem_cuoi) return `<span>${c.dang_di_chuyen ? "Đã rời" : "Đang ở"} ${esc(c.diem_cuoi.ten)} (${gioPhut(c.diem_cuoi.gio_thuc_te)})</span>`;
@@ -71,8 +82,7 @@ const DdChuyen = (() => {
         ["tinh_hinh", "Cập nhật tình hình", "nv-btn-secondary"],
         ["nguyen_nhan", nhaXe ? "Đổi sang lỗi khách quan" : "Đổi sang lỗi nhà xe", "nv-btn-secondary"],
       );
-      if (nhaXe) ds.push(["hoan_3h", "Hoàn 100% (chờ quá 3 tiếng)", "nv-btn-secondary", c.du_gio_hoan ? "" : "Chưa đủ 3 tiếng kể từ lúc xe dừng"]);
-      else ds.push(["huy_con_lai", "Hủy phần còn lại", "nv-btn-secondary dd-nut--nguy"]);
+      if (!nhaXe) ds.push(["huy_quay_ve", "Hủy chuyến, quay về", "nv-btn-secondary dd-nut--nguy"]);
       return ds;
     }
     if (c.trang_thai !== "chua_khoi_hanh") return [];
@@ -123,14 +133,14 @@ const DdChuyen = (() => {
         <header class="dd-the__dau">
           <span class="dd-gio">${gioNgay(c.gio_khoi_hanh)}</span>
           <span class="dd-chieu dd-chieu--${c.chieu}">${c.chieu === "xuoi" ? "Đi" : "Về"}</span>
-          <span class="pill pill--nho ${LOP_TRANG_THAI[c.trang_thai]}">${c.trang_thai === "gap_su_co" && c.gio_dieu_xe_thay ? "Chờ xe thay" : NHAN_TRANG_THAI[c.trang_thai]}</span>
+          <span class="pill pill--nho ${nhanTrangThai(c)[1]}">${nhanTrangThai(c)[0]}</span>
         </header>
         <div class="dd-the__tuyen"><strong>${esc(c.ten_diem_di)} → ${esc(c.ten_diem_den)}</strong><span class="dd-ma">${esc(c.ma)}</span></div>
         <div class="dd-the__xe">${xeHienThi(c)}</div>
         <div class="dd-the__tinh-hinh">${tinhHinh(c)}</div>
         ${htmlVanDe(c)}
         <footer class="dd-the__chan">
-          <span class="dd-phu">${c.so_ve} vé${c.trang_thai === "dang_chay" ? ` · ${c.so_khach_tren_xe} trên xe` : ""}</span>
+          <span class="dd-phu">${c.so_ve} vé${c.trang_thai === "dang_chay" || dangQuayVe(c) ? ` · ${c.so_khach_tren_xe} trên xe` : ""}</span>
           ${htmlPhuXe(c)}
         </footer>
         ${hd.length ? `<div class="dd-the__nut">${htmlNut(c, hd.slice(0, 2))}</div>` : ""}
@@ -170,10 +180,16 @@ const DdChuyen = (() => {
     }).join("")}</ol>`;
   }
 
-  async function moChiTiet(chuyenId) {
+  let dangMoId = null; // chuyến đang mở trong hộp chi tiết (để làm mới khi có tín hiệu real-time)
+  function lamMoiNeuDangMo(chuyenId) {
+    if (hop && !hop.hidden && dangMoId && String(dangMoId) === String(chuyenId)) moChiTiet(chuyenId, true);
+  }
+
+  async function moChiTiet(chuyenId, imLang = false) {
+    dangMoId = chuyenId;
     const h = dungHop();
     const than = h.querySelector("#dd-hop-than");
-    than.innerHTML = '<div class="dd-trong">Đang tải...</div>';
+    if (!imLang) than.innerHTML = '<div class="dd-trong">Đang tải...</div>';
     h.hidden = false;
     try {
       const c = await apiGet(`/dieu-do/chuyen/${encodeURIComponent(chuyenId)}/hanh-trinh`);
@@ -184,14 +200,14 @@ const DdChuyen = (() => {
         <div class="dd-ct__dau">
           <span class="dd-gio dd-gio--lon">${gioNgay(c.gio_khoi_hanh)}</span>
           <div><strong>${esc(c.ten_diem_di)} → ${esc(c.ten_diem_den)}</strong><div class="dd-phu">${esc(c.ma_tuyen)} · ${esc(c.ten_tuyen)} · ${esc(c.ten_loai_xe)}</div></div>
-          <span class="pill pill--nho ${LOP_TRANG_THAI[c.trang_thai]}">${NHAN_TRANG_THAI[c.trang_thai]}</span>
+          <span class="pill pill--nho ${nhanTrangThai(c)[1]}">${nhanTrangThai(c)[0]}</span>
           ${c.dang_hoan ? '<span class="pill pill--nho pill--do">Đang hoãn</span>' : ""}
         </div>
         ${htmlVanDe(c)}
         <dl class="dd-ct__kv">
           <dt>Xe</dt><dd>${xeHienThi(c)}</dd>
           <dt>Phụ xe</dt><dd>${htmlPhuXe(c) || '<span class="dd-phu">—</span>'}</dd>
-          <dt>Vé</dt><dd>${c.so_ve} vé còn hiệu lực${c.trang_thai === "dang_chay" ? ` · ${c.so_khach_tren_xe} khách đang trên xe` : ""}</dd>
+          <dt>Vé</dt><dd>${c.so_ve} vé còn hiệu lực${c.trang_thai === "dang_chay" || dangQuayVe(c) ? ` · ${c.so_khach_tren_xe} khách đang trên xe` : ""}</dd>
           <dt>Tình hình</dt><dd>${tinhHinh(c)}</dd>
         </dl>
         ${htmlDienBien(c)}
@@ -325,19 +341,15 @@ const DdChuyen = (() => {
       }
       if (hd === "nguyen_nhan") {
         const moi = c.loai_su_co === "loi_nha_xe" ? "loi_khach_quan" : "loi_nha_xe";
-        if (!confirm(`Đổi nguyên nhân sự cố chuyến ${c.ma} sang ${moi === "loi_nha_xe" ? "LỖI NHÀ XE (khách được hủy vé hoàn 100%, chờ quá 3 tiếng được hoàn)" : "LỖI KHÁCH QUAN (bất khả kháng, khách không được hoàn khi chờ)"}?`)) return;
+        if (!confirm(`Đổi nguyên nhân sự cố chuyến ${c.ma} sang ${moi === "loi_nha_xe" ? "LỖI NHÀ XE (xe dừng đủ 2 tiếng thì khách được hủy vé hoàn 100%)" : "LỖI KHÁCH QUAN (bất khả kháng, khách không được hoàn)"}?`)) return;
         return khiThayDoi((await apiPut(`${duong}/nguyen-nhan`, { loai_su_co: moi })).thong_bao);
       }
-      if (hd === "hoan_3h") {
-        if (!confirm(`Hoàn 100% tiền vé cho khách chuyến ${c.ma} vì chờ quá 3 tiếng do lỗi nhà xe?\nVé vẫn còn hiệu lực — khách vẫn được chở tiếp miễn phí khi xe chạy lại.`)) return;
-        return khiThayDoi((await apiPost(`${duong}/hoan-tien-cho-lau`, {})).thong_bao);
-      }
-      if (hd === "huy_con_lai") {
-        const lyDo = prompt(`HỦY PHẦN CÒN LẠI của chuyến ${c.ma}?\nChỉ khi thật sự không thể đi tiếp (sạt lở, chặn đường...). Khách chưa xuống xe được hoàn 100%.\nLý do (bắt buộc):`, "");
+      if (hd === "huy_quay_ve") {
+        const lyDo = prompt(`HỦY CHUYẾN ${c.ma} VÀ CHO XE QUAY VỀ?\nChỉ khi thật sự không thể đi tiếp (sạt lở, chặn đường...).\n- Vé chưa tới nơi được hoàn 100% ngay.\n- Xe chạy ngược lộ trình trả khách về đúng điểm đã lên, trả hàng gửi về văn phòng gửi.\nLý do (bắt buộc):`, "");
         if (lyDo === null) return;
         if (!lyDo.trim()) return alert("Cần ghi lý do");
-        if (!confirm(`Xác nhận hủy phần còn lại của chuyến ${c.ma}? Không hoàn tác được.`)) return;
-        return khiThayDoi((await apiPost(`${duong}/huy-phan-con-lai`, { ly_do: lyDo.trim() })).thong_bao);
+        if (!confirm(`Xác nhận hủy chuyến ${c.ma}? Không hoàn tác được.`)) return;
+        return khiThayDoi((await apiPost(`${duong}/huy-chuyen-quay-ve`, { ly_do: lyDo.trim() })).thong_bao);
       }
       if (hd === "bo_hoan") {
         if (!confirm(`Bỏ hoãn chuyến ${c.ma}? Phụ xe sẽ cho xe xuất phát được, khách có vé được báo.`)) return;
@@ -358,5 +370,5 @@ const DdChuyen = (() => {
     }));
   }
 
-  return { htmlThe, moChiTiet, ganNut, gioNgay, khoangPhut, NHAN_TRANG_THAI, LOP_TRANG_THAI, xeHienThi, datKhiThayDoi: (fn) => { khiThayDoi = fn; } };
+  return { htmlThe, moChiTiet, lamMoiNeuDangMo, ganNut, gioNgay, khoangPhut, NHAN_TRANG_THAI, LOP_TRANG_THAI, xeHienThi, datKhiThayDoi: (fn) => { khiThayDoi = fn; } };
 })();

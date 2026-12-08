@@ -38,8 +38,23 @@ class WebSocketManager:
         if websocket is not None:
             await websocket.send_json({"noi_dung": noi_dung})
 
+    async def gui_su_kien(self, nguoi_dung_id: str, du_lieu: dict) -> None:
+        """Gửi 1 TÍN HIỆU (không phải thông báo, không lưu thong_bao) cho giao diện đang mở — VD "chuyến vừa đổi" để trang Điều hành
+        tải lại ngay. Có khóa "loai" để giao diện phân biệt với thông báo ({"noi_dung": ...})."""
+        websocket = self.active_connections.get(nguoi_dung_id)
+        if websocket is not None:
+            await websocket.send_json(du_lieu)
+
 
 manager = WebSocketManager()
+
+
+def gui_su_kien_sync(nguoi_dung_id: str, du_lieu: dict) -> None:
+    """Bản đồng bộ của gui_su_kien() — cùng lý do như broadcast_sync bên dưới."""
+    try:
+        asyncio.run(manager.gui_su_kien(nguoi_dung_id, du_lieu))
+    except RuntimeError:
+        pass
 
 
 def broadcast_sync(nguoi_dung_id: str, noi_dung: str) -> None:

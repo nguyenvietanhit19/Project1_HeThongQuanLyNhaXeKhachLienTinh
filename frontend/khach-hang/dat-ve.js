@@ -68,6 +68,30 @@ function hienXacNhanThoat() {
   lop.querySelector("#btn-xn-quay-lai").focus();
 }
 
+// Hộp thông báo trong cửa sổ đặt vé: nút phụ luôn là "Quay lại" (đóng hộp), nút chính tùy trường hợp
+function hienHopThongBao(tieuDe, noiDung, nhanNutChinh, xuLyNutChinh) {
+  xoaHopXacNhanThoat();
+  const lop = document.createElement("div");
+  lop.className = "tc-xn";
+  lop.setAttribute("role", "alertdialog");
+  lop.innerHTML = `
+    <div class="tc-xn__hop">
+      <h3>${tieuDe}</h3>
+      ${noiDung}
+      <div class="tc-xn__nut">
+        <button type="button" class="tc-btn tc-btn--phu" id="btn-xn-quay-lai">Quay lại</button>
+        <button type="button" class="tc-btn tc-btn--chinh" id="btn-xn-dong-y">${nhanNutChinh}</button>
+      </div>
+    </div>`;
+  modalSoDo.appendChild(lop);
+  lop.querySelector("#btn-xn-quay-lai").addEventListener("click", () => lop.remove());
+  lop.querySelector("#btn-xn-dong-y").addEventListener("click", () => {
+    lop.remove();
+    xuLyNutChinh();
+  });
+  lop.querySelector("#btn-xn-quay-lai").focus();
+}
+
 document.getElementById("btn-dong-so-do").addEventListener("click", dongSoDo);
 modalSoDo.addEventListener("click", (e) => {
   if (e.target === modalSoDo) dongSoDo();
@@ -535,14 +559,19 @@ function veBuocThanhToan(loi = "") {
   document.getElementById("btn-thanh-toan").addEventListener("click", thanhToan);
 }
 
-// Tính lại tổng tiền, diện đặt cọc, loại hình được phép — theo đúng các ghế đang tích
-function capNhatThanhToan() {
+// Ghế đang tích (theo thứ tự ghế), tổng tiền và số vé phải cọc nếu trả tại quầy (≥2 vé, tổng vượt ngưỡng)
+function tinhThanhToan() {
   const d = datCho;
-  const ve = veConGiu();
-  const chon = ve.filter((v) => gheThanhToan.has(v.so_ghe));
+  const chon = veConGiu().filter((v) => gheThanhToan.has(v.so_ghe));
   const tong = chon.reduce((t, v) => t + v.gia, 0);
   const soCoc = chon.length >= 2 && tong > d.nguong_dat_coc ? Math.floor(chon.length * d.ty_le_dat_coc) : 0;
-  const khongTraSau = !d.duoc_chon_thanh_toan_tai_quay;
+  return { chon, tong, soCoc };
+}
+
+// Tính lại tổng tiền theo đúng các ghế đang tích
+function capNhatThanhToan() {
+  const ve = veConGiu();
+  const { chon, tong } = tinhThanhToan();
   const khongChon = ve.length - chon.length;
 
   noiDungSoDo.querySelectorAll("[data-ghe-tt]").forEach((o) => (o.checked = gheThanhToan.has(o.dataset.gheTt)));
@@ -550,16 +579,8 @@ function capNhatThanhToan() {
   document.getElementById("tc-tt-dem-ghe").textContent = `${chon.length}/${ve.length} ghế`;
 
   const dong = [`<div class="tc-tt-tom-tat__tong"><span>Tổng thanh toán</span><b>${tien(tong)}</b></div>`];
-  if (soCoc) dong.push(`<p>Cần đặt cọc: thanh toán VNPay cho <b>${soCoc}</b> vé, <b>${chon.length - soCoc}</b> vé còn lại thanh toán tại quầy.</p>`);
-  if (khongTraSau) dong.push("<p>Tài khoản của bạn chỉ được thanh toán ngay do đã vi phạm không đến nhiều lần.</p>");
   if (khongChon) dong.push(`<p class="tc-tt-tom-tat__nha">${khongChon} ghế không được tích sẽ được nhả, không đặt.</p>`);
   document.getElementById("tc-tt-tom-tat").innerHTML = dong.join("");
-
-  // Diện đặt cọc hoặc bị hạn chế: không được chọn "tại quầy" cho cả đơn — VNPay là lối duy nhất
-  const chonLoai = document.getElementById("loai-hinh");
-  const batBuocVnpay = soCoc > 0 || khongTraSau;
-  chonLoai.querySelector('[value="thanh_toan_tai_quay"]').disabled = batBuocVnpay;
-  if (batBuocVnpay) chonLoai.value = "vnpay_qr";
   document.getElementById("btn-thanh-toan").disabled = chon.length === 0;
 }
 
@@ -585,13 +606,44 @@ async function boGhe(soGhe) {
   veBuocThanhToan();
 }
 
-async function thanhToan() {
+// Bấm "Thanh toán": chọn tại quầy mà tài khoản bị hạn chế hoặc đơn phải đặt cọc thì báo cho khách trước,
+// khách đồng ý mới gửi (lúc đó mới bắt đầu đếm ngược 5 phút trả VNPay)
+function thanhToan() {
+  const chonLoai = document.getElementById("loai-hinh");
+  if (chonLoai.value !== "thanh_toan_tai_quay") return guiThanhToan("vnpay_qr");
+  if (!datCho.duoc_chon_thanh_toan_tai_quay) {
+    return hienHopThongBao(
+      "Không thể thanh toán tại quầy",
+      "<p>Tài khoản của bạn đã vi phạm không đến nhiều lần nên chỉ được thanh toán ngay qua VNPay.</p>",
+      "Thanh toán VNPay",
+      () => {
+        chonLoai.value = "vnpay_qr";
+        guiThanhToan("vnpay_qr");
+      }
+    );
+  }
+  const { chon, tong, soCoc } = tinhThanhToan();
+  if (!soCoc) return guiThanhToan("thanh_toan_tai_quay");
+  const gheCoc = chon.slice(0, soCoc).map((v) => esc(v.so_ghe)).join(", ");
+  const gheQuay = chon.slice(soCoc).map((v) => esc(v.so_ghe)).join(", ");
+  const tienCoc = chon.slice(0, soCoc).reduce((t, v) => t + v.gia, 0);
+  hienHopThongBao(
+    "Đơn cần đặt cọc",
+    `<p>Đơn ${chon.length} vé, tổng ${tien(tong)} (trên ${tien(datCho.nguong_dat_coc)}) nên cần thanh toán VNPay trước cho
+     <b>${soCoc} vé</b> (ghế ${gheCoc}, ${tien(tienCoc)}) trong 5 phút.</p>
+     <p>${chon.length - soCoc} vé còn lại (ghế ${gheQuay}) thanh toán tại quầy.</p>`,
+    "Đồng ý đặt cọc",
+    () => guiThanhToan("thanh_toan_tai_quay")
+  );
+}
+
+async function guiThanhToan(loaiHinh) {
   const nut = document.getElementById("btn-thanh-toan");
   nut.disabled = true;
   try {
     datCho = await apiPost(`/ve/dat-cho/${datCho.ma_dat_cho}/thanh-toan`, {
       danh_sach_ghe: [...gheThanhToan],
-      loai_hinh: document.getElementById("loai-hinh").value,
+      loai_hinh: loaiHinh,
     });
   } catch (err) {
     nut.disabled = false;

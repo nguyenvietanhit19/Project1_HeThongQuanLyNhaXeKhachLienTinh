@@ -7,7 +7,7 @@ chuyen_xe_service/ve_service/gui_hang_service).
 from datetime import date, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 
 from app.middleware.auth_middleware import NguoiDungHienTai, yeu_cau_vai_tro
 from app.schemas.chuyen_xe_schema import (
@@ -33,9 +33,27 @@ from app.schemas.don_hang_schema import (
     DonHangHoanTacResponse,
     XacNhanChatHangRequest,
 )
-from app.services import chuyen_xe_service, di_chuyen_service, gui_hang_service, phu_xe_chi_tiet_service, su_co_giua_duong_service, ve_service
+from app.services import (
+    cap_nhat_truc_tiep_service,
+    chuyen_xe_service,
+    di_chuyen_service,
+    gui_hang_service,
+    phu_xe_chi_tiet_service,
+    su_co_giua_duong_service,
+    ve_service,
+)
 
-router = APIRouter(prefix="/phu-xe", tags=["phu_xe"])
+
+def _bao_dieu_do_khi_chuyen_doi(request: Request):
+    """Sau MỌI thao tác ghi thành công trên 1 chuyến (route có {chuyen_id}, không phải GET) → báo trang Điều hành của điều độ viên tải lại
+    ngay (chốt 07/12/2026). Thao tác lỗi thì ngoại lệ đi qua `yield` nên không báo."""
+    yield
+    chuyen_id = request.path_params.get("chuyen_id")
+    if chuyen_id and request.method != "GET":
+        cap_nhat_truc_tiep_service.bao_chuyen_thay_doi(chuyen_id)
+
+
+router = APIRouter(prefix="/phu-xe", tags=["phu_xe"], dependencies=[Depends(_bao_dieu_do_khi_chuyen_doi)])
 
 _phu_xe = Annotated[NguoiDungHienTai, Depends(yeu_cau_vai_tro("phu_xe"))]
 
@@ -114,6 +132,35 @@ def phu_xe_bao_tinh_hinh(chuyen_id: str, du_lieu: TinhHinhPhuXeRequest, nguoi_du
     """Đang gặp sự cố: gửi thêm tin từ hiện trường cho điều độ viên."""
     su_co_giua_duong_service.phu_xe_bao_tinh_hinh(chuyen_id, du_lieu.noi_dung, nguoi_dung.id)
     return {"thong_bao": "Đã gửi tình hình cho điều độ viên"}
+
+
+@router.post("/chuyen/{chuyen_id}/ve/{ve_id}/xuong-giua-duong")
+def khach_xuong_giua_duong(chuyen_id: str, ve_id: str, nguoi_dung: _phu_xe):
+    """Đang gặp sự cố: khách tự xuống (không hoàn tiền)."""
+    return su_co_giua_duong_service.phu_xe_khach_xuong_giua_duong(chuyen_id, ve_id, nguoi_dung.id)
+
+
+@router.post("/chuyen/{chuyen_id}/ve/{ve_id}/huy-hoan-tien")
+def khach_huy_hoan_tien(chuyen_id: str, ve_id: str, nguoi_dung: _phu_xe):
+    """Lỗi nhà xe, xe dừng đủ 2 tiếng: hủy vé tại chỗ, hoàn 100%."""
+    return su_co_giua_duong_service.phu_xe_huy_ve_hoan_tien(chuyen_id, ve_id, nguoi_dung.id)
+
+
+@router.post("/chuyen/{chuyen_id}/ve/{ve_id}/tra-khach-quay-ve")
+def tra_khach_quay_ve(chuyen_id: str, ve_id: str, nguoi_dung: _phu_xe):
+    """Chuyến đã hủy, xe quay về: trả khách tại điểm đã lên."""
+    return su_co_giua_duong_service.phu_xe_tra_khach_quay_ve(chuyen_id, ve_id, nguoi_dung.id)
+
+
+@router.post("/chuyen/{chuyen_id}/don-hang/{don_hang_id}/tra-hang-quay-ve")
+def tra_hang_quay_ve(chuyen_id: str, don_hang_id: str, nguoi_dung: _phu_xe):
+    """Chuyến đã hủy, xe quay về: trả hàng gửi về văn phòng gửi."""
+    return su_co_giua_duong_service.phu_xe_tra_hang_quay_ve(chuyen_id, don_hang_id, nguoi_dung.id)
+
+
+@router.post("/chuyen/{chuyen_id}/quay-ve-xong")
+def quay_ve_xong(chuyen_id: str, nguoi_dung: _phu_xe):
+    return su_co_giua_duong_service.phu_xe_quay_ve_xong(chuyen_id, nguoi_dung.id)
 
 
 @router.post("/chuyen/{chuyen_id}/bao-tre")

@@ -748,7 +748,7 @@ def van_de_chuyen(c: dict, bay_gio: datetime.datetime, nhan_su_xe: dict[str, tup
 def cot_dieu_hanh(c: dict, van_de: list[dict]) -> str:
     if c["trang_thai"] == "gap_su_co":
         return "can_xu_ly"
-    if c["trang_thai"] == "dang_chay":
+    if c["trang_thai"] == "dang_chay" or su_co_giua_duong_service.dang_quay_ve(c):
         return "dang_chay"
     if c["trang_thai"] in ("hoan_thanh", "da_huy"):
         return "da_xong"
@@ -768,7 +768,11 @@ def _the_chuyen(c: dict, bay_gio, nhan_su_xe: dict, them: dict) -> dict:
             van_de.append({"ma": "cho_xe_thay", "muc_do": "canh_bao",
                            "noi_dung": f"Xe thay {c['bien_so_xe_thuc_te'] or c['bien_so_xe']} đang tới (điều lúc {_gio_vn(c['gio_dieu_xe_thay'])}) — tới nơi thì cho chạy tiếp"})
         if su_co_giua_duong_service.du_gio_hoan(c, bay_gio):
-            van_de.append({"ma": "du_3_tieng", "muc_do": "khan", "noi_dung": "Khách đã chờ quá 3 tiếng do lỗi nhà xe — có thể hoàn 100%"})
+            van_de.append({"ma": "du_2_tieng", "muc_do": "khan",
+                           "noi_dung": f"Xe dừng đủ {su_co_giua_duong_service.SO_GIO_DUOC_HUY_HOAN} tiếng do lỗi nhà xe — khách được hủy vé nhận hoàn 100%"})
+    elif su_co_giua_duong_service.dang_quay_ve(c):
+        van_de = [{"ma": "dang_quay_ve", "muc_do": "canh_bao",
+                   "noi_dung": f"Đã hủy chuyến lúc {_gio_vn(c['quay_ve_tu_luc'])} — xe đang quay về trả khách / hàng"}]
     xe_chay = c["xe_thuc_te_id"] or c["xe_id"]
     cid = str(c["id"])
     return {
@@ -780,6 +784,8 @@ def _the_chuyen(c: dict, bay_gio, nhan_su_xe: dict, them: dict) -> dict:
         "gio_bat_dau_su_co": c.get("gio_bat_dau_su_co"),
         "gio_dieu_xe_thay": c.get("gio_dieu_xe_thay"),
         "du_gio_hoan": su_co_giua_duong_service.du_gio_hoan(c, bay_gio) if c["trang_thai"] == "gap_su_co" else False,
+        "quay_ve_tu_luc": c.get("quay_ve_tu_luc"),
+        "quay_ve_xong_luc": c.get("quay_ve_xong_luc"),
         "bao_xe_hong_luc": c.get("bao_xe_hong_luc"),
         "bao_xe_hong_mo_ta": c.get("bao_xe_hong_mo_ta"),
         "cot": cot_dieu_hanh(c, van_de),

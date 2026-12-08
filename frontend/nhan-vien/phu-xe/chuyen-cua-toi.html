@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="/shared/design-tokens.css?v=2" />
 <link rel="stylesheet" href="phu-xe.css?v=32" />
 <link rel="stylesheet" href="phu-xe-pro.css?v=17" />
-<link rel="stylesheet" href="phu-xe-moi.css?v=5" />
+<link rel="stylesheet" href="phu-xe-moi.css?v=6" />
 <link rel="manifest" href="manifest.webmanifest" />
 <script src="phu-xe-theme.js?v=1"></script>
 </head>
@@ -87,7 +87,9 @@
     function trangThaiChang(c) {
       if (c.trang_thai === "dang_chay") return [c.dang_di_chuyen ? "Đang di chuyển" : "Xe đang dừng", "dang-chay", ""];
       if (c.trang_thai === "gap_su_co") return ["Gặp sự cố", "chan", ""];
+      if (c.trang_thai === "da_huy" && c.quay_ve_tu_luc) return ["Đã hủy — đang quay về", "chan", "Trả khách, trả hàng theo lộ trình rồi xác nhận quay về xong"];
       if (c.xe_dang_ban) {
+        if (c.xe_dang_ban.trang_thai === "dang_quay_ve") return ["Chờ xe quay về", "chan", `Xe đang quay về trả khách, hàng của chuyến đã hủy ${c.xe_dang_ban.ma}`];
         return c.xe_dang_ban.trang_thai === "gap_su_co"
           ? ["Chờ xử lý sự cố", "chan", `Xe đang gặp sự cố ở chuyến ${c.xe_dang_ban.ma} — chưa xuất phát được`]
           : ["Chờ xe về", "cho", `Xe đang chạy chuyến ${c.xe_dang_ban.ma}`];

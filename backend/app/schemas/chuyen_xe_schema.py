@@ -39,6 +39,7 @@ class ChuyenPhuXeResponse(BaseModel):
     xe_chay_thay: bool = False
     bao_xe_hong_luc: datetime | None = None
     xe_dang_ban: XeDangBan | None = None
+    quay_ve_tu_luc: datetime | None = None  # chuyến đã hủy, xe đang quay về trả khách / hàng (chốt 07/12/2026)
     tuyen_ten: str
     bien_so: str
     gio_khoi_hanh: datetime
@@ -76,6 +77,8 @@ class ChiTietChuyenPhuXeResponse(ChuyenPhuXeResponse):
     gio_dieu_xe_thay: datetime | None = None  # đã điều xe thay lúc (xe thay đang tới)
     xe_chay_thay: bool = False  # biển số đầu trang là xe thay thế, không phải xe gốc
     bien_so_xe_goc: str | None = None
+    quay_ve_xong_luc: datetime | None = None  # phụ xe đã xác nhận trả hết khách / hàng khi quay về
+    du_gio_huy_hoan: bool = False  # lỗi nhà xe, xe dừng đủ 2 tiếng → khách được hủy vé nhận hoàn 100%
     dieu_do_vien: list[DieuDoVienLienHe] = []
     dien_bien: list[DienBienChuyen] = []
 
@@ -178,6 +181,7 @@ class HangHoaResponse(BaseModel):
     ten_diem_nhan: str
     ten_loai_hang: str | None = None
     ngay_tao: datetime | None = None
+    diem_gui_id: str | None = None
     diem_nhan_id: str | None = None
     so_bao_cao_su_co: int = 0
     so_bao_hu_hong: int = 0

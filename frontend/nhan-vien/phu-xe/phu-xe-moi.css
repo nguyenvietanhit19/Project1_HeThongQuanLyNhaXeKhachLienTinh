@@ -213,3 +213,13 @@ body.phu-xe-page { background: var(--color-bg-canvas); }
 .sc-tinh-hinh textarea { flex: 1 1 260px; margin: 0; resize: vertical; min-height: 48px; }
 .sc-tinh-hinh .btn-confirm { flex: 0 0 auto; }
 .sc-chay-tiep { min-height: 54px; font-size: 16.5px; font-weight: 800; }
+
+/* ---------- Sự cố: nút hủy hoàn tiền + bảng "Xe quay về" (chốt 07/12/2026) ---------- */
+.phu-xe-page .btn-confirm--nguy { background: var(--color-danger); border-color: var(--color-danger); color: #fff; }
+.qv-bang { border-left-color: #7C3AED; border-color: #D9CCF5; }
+.qv-bang .sc-bang__nhan { color: var(--mx-tim-dam); }
+.qv-diem { display: grid; gap: 6px; padding-top: 4px; }
+.qv-diem h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.qv-diem h3 small { font-size: 12.5px; font-weight: 600; color: var(--color-text-muted); }
+.qv-muc { cursor: default; flex-wrap: wrap; }
+.qv-muc .btn-confirm { flex: 0 0 auto; }

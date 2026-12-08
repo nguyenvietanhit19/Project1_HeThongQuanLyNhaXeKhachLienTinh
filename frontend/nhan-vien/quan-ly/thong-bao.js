@@ -389,7 +389,16 @@
       if (soLanThu > 0) tai();
       soLanThu = 0;
     };
-    ket.onmessage = () => tai();
+    // Tin có "loai" là TÍN HIỆU cho trang đang mở (VD "chuyen_cap_nhat" → trang Điều hành tải lại), không phải thông báo mới
+    ket.onmessage = (e) => {
+      let tin = null;
+      try { tin = JSON.parse(e.data); } catch (_) { /* tin cũ dạng chữ */ }
+      if (tin && tin.loai) {
+        window.dispatchEvent(new CustomEvent("nv-tin-hieu", { detail: tin }));
+        return;
+      }
+      tai();
+    };
     ket.onclose = (e) => {
       if (ws === ket) ws = null;
       if (dangDong || e.code === 1008) return; // rời trang, hoặc token sai/hết hạn — không nối lại

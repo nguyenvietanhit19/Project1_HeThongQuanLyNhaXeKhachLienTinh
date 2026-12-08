@@ -433,41 +433,30 @@ def bo_ghe(nguoi_dung_id: str, ma_dat_cho: str, so_ghe: str) -> dict:
 def thanh_toan(nguoi_dung_id: str, ma_dat_cho: str, danh_sach_ghe: list[str], loai_hinh: str) -> dict:
     """Mục 3.4 bước 6-7: thanh toán CHỈ cho các ghế khách đã tích. Ghế không tích coi như không đặt — được nhả ngay.
 
-    - `thanh_toan_tai_quay`: đặt vé thành công ngay (không hạn). Nếu các ghế được chọn rơi vào diện đặt cọc (≥2 vé, tổng
-      > 600.000đ) thì bắt buộc trả VNPay trước cho một nửa số vé (làm tròn xuống) — nửa còn lại mới trả tại quầy.
-    - `vnpay_qr` (thanh toán ngay): ĐẶT VÉ THÀNH CÔNG ở trạng thái chờ thanh toán, khách có 5 phút để trả VNPay (không
-      trả/thoát thì ghế mở lại). Lô không cọc: mọi ghế được tích trả VNPay. Lô cọc: chỉ `so_coc` ghế ĐẦU TIÊN (theo thứ
-      tự ghế) trả VNPay, các ghế còn lại trả tại quầy và được chốt khi phần cọc thanh toán xong. Đường dẫn sang cổng
-      tạo riêng ở tao_duong_dan_thanh_toan (để khách quay lại trả tiếp trong hạn); kết quả do IPN quyết định.
+    - `vnpay_qr` (thanh toán ngay): ĐẶT VÉ THÀNH CÔNG ở trạng thái chờ thanh toán, khách có 5 phút để trả VNPay cho
+      TOÀN BỘ ghế được tích (không trả/thoát thì ghế mở lại). Không bao giờ thành đặt cọc.
+    - `thanh_toan_tai_quay`: lô không cọc → đặt vé thành công ngay (không hạn). Lô rơi vào diện đặt cọc (≥2 vé, tổng
+      > 600.000đ, mục 3.4 nhánh B) → `so_coc` ghế ĐẦU TIÊN (theo thứ tự ghế) phải trả VNPay trong 5 phút, các ghế còn
+      lại trả tại quầy và chỉ được chốt khi phần cọc thanh toán xong.
+    Đường dẫn sang cổng tạo riêng ở tao_duong_dan_thanh_toan (để khách quay lại trả tiếp trong hạn); kết quả do IPN quyết định.
     """
     cac_ve = ve_con_giu(_lay_dat_cho_con_giu(nguoi_dung_id, ma_dat_cho), _bay_gio())
     chon = chuan_hoa_danh_sach_ghe(danh_sach_ghe)
     if not set(chon) <= {v["so_ghe"] for v in cac_ve}:
         raise GiaTriLoi("Có ghế không còn trong lượt đặt chỗ này")
-    tong_tien = sum(int(v["gia"]) for v in cac_ve if v["so_ghe"] in chon)
-    so_coc = so_ve_phai_dat_coc(len(chon), tong_tien)
+    ve_chon = [v for v in cac_ve if v["so_ghe"] in chon]  # cac_ve đã sắp theo số ghế
+    tong_tien = sum(int(v["gia"]) for v in ve_chon)
 
     if loai_hinh == "vnpay_qr":
-        ve_chon = [v for v in cac_ve if v["so_ghe"] in chon]  # cac_ve đã sắp theo số ghế
-        so_online = so_coc or len(ve_chon)
-        ve_online, ve_quay = ve_chon[:so_online], ve_chon[so_online:]
-        # Vé giữ lâu hơn hạn của cổng một chút (HAN_DE_DUNG_TRE_IPN_PHUT) để IPN tới sau vẫn còn vé
-        if not thanh_toan_repo.bat_dau_thanh_toan_ngay(
-            ma_dat_cho, nguoi_dung_id, [v["so_ghe"] for v in ve_online], [v["so_ghe"] for v in ve_quay],
-            len(cac_ve), HAN_THANH_TOAN_NGAY_PHUT + HAN_DE_DUNG_TRE_IPN_PHUT, so_coc > 0,
-        ):
-            raise GiaTriLoi("Lượt đặt chỗ đã hết hạn — vui lòng chọn ghế lại")
-        return xem_dat_cho(nguoi_dung_id, ma_dat_cho)
+        return _bat_dau_tra_vnpay(nguoi_dung_id, ma_dat_cho, ve_chon, [], len(cac_ve))
 
     if loai_hinh != "thanh_toan_tai_quay":
         raise GiaTriLoi("Loại hình thanh toán không hợp lệ")
     if ho_so_repo.lay_theo_id(nguoi_dung_id)["khoa_thanh_toan_tai_quay"]:
         raise GiaTriLoi("Tài khoản của bạn chỉ được thanh toán ngay (đã vi phạm không đến nhiều lần)")
+    so_coc = so_ve_phai_dat_coc(len(chon), tong_tien)
     if so_coc:
-        raise GiaTriLoi(
-            f"Đơn này cần đặt cọc: phải thanh toán VNPay trước cho {so_coc} vé, "
-            "các vé còn lại mới được thanh toán tại quầy"
-        )
+        return _bat_dau_tra_vnpay(nguoi_dung_id, ma_dat_cho, ve_chon[:so_coc], ve_chon[so_coc:], len(cac_ve))
     if not lock_repo.chot_thanh_toan_tai_quay(ma_dat_cho, nguoi_dung_id, chon, len(cac_ve)):
         raise GiaTriLoi("Lượt đặt chỗ đã hết hạn — vui lòng chọn ghế lại")
     dat_cho = xem_dat_cho(nguoi_dung_id, ma_dat_cho)
@@ -478,6 +467,17 @@ def thanh_toan(nguoi_dung_id: str, ma_dat_cho: str, danh_sach_ghe: list[str], lo
         ve_id=next((v["id"] for v in dat_cho["ve"] if v["so_ghe"] in chon), None),
     )
     return dat_cho
+
+
+def _bat_dau_tra_vnpay(nguoi_dung_id: str, ma_dat_cho: str, ve_online: list[dict], ve_quay: list[dict], so_con_giu: int) -> dict:
+    """Chuyển lô sang chờ thanh toán VNPay: `ve_online` trả VNPay, `ve_quay` (chỉ có khi đặt cọc) trả tại quầy sau.
+    Vé giữ lâu hơn hạn của cổng một chút (HAN_DE_DUNG_TRE_IPN_PHUT) để IPN tới sau vẫn còn vé."""
+    if not thanh_toan_repo.bat_dau_thanh_toan_ngay(
+        ma_dat_cho, nguoi_dung_id, [v["so_ghe"] for v in ve_online], [v["so_ghe"] for v in ve_quay],
+        so_con_giu, HAN_THANH_TOAN_NGAY_PHUT + HAN_DE_DUNG_TRE_IPN_PHUT, bool(ve_quay),
+    ):
+        raise GiaTriLoi("Lượt đặt chỗ đã hết hạn — vui lòng chọn ghế lại")
+    return xem_dat_cho(nguoi_dung_id, ma_dat_cho)
 
 
 def tao_duong_dan_thanh_toan(nguoi_dung_id: str, ma_dat_cho: str, frontend_origin: str, ip_khach: str = "127.0.0.1") -> str:

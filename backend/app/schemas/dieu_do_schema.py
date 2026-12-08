@@ -271,7 +271,9 @@ class TheChuyenDieuHanh(BaseModel):
     ly_do_hoan: str | None = None
     gio_bat_dau_su_co: datetime | None = None  # gặp sự cố: xe dừng từ lúc
     gio_dieu_xe_thay: datetime | None = None  # gặp sự cố: đã điều xe thay lúc (xe thay đang tới) — không điều thêm
-    du_gio_hoan: bool = False  # lỗi nhà xe, xe dừng ≥ 3 tiếng → điều độ viên được bấm hoàn 100%
+    du_gio_hoan: bool = False  # lỗi nhà xe, xe dừng ≥ 2 tiếng → khách được hủy vé nhận hoàn 100%
+    quay_ve_tu_luc: datetime | None = None  # chuyến đã hủy (khách quan), xe đang quay về trả khách / hàng
+    quay_ve_xong_luc: datetime | None = None
     bao_xe_hong_luc: datetime | None = None  # phụ xe đang báo xe hỏng (chưa xuất phát)
     bao_xe_hong_mo_ta: str | None = None
     cot: Literal["can_xu_ly", "cho_xuat_phat", "dang_chay", "da_xong"]
@@ -328,7 +330,7 @@ class XeThayGiuaDuongRequest(BaseModel):
     ly_do: str | None = Field(default=None, max_length=200)
 
 
-class HuyPhanConLaiRequest(BaseModel):
+class HuyChuyenQuayVeRequest(BaseModel):
     ly_do: str = Field(min_length=1, max_length=300)
 
 
