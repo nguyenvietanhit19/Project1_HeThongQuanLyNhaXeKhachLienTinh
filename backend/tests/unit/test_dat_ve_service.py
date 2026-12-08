@@ -259,10 +259,30 @@ def test_thanh_toan_ghe_khong_thuoc_luot_dat(monkeypatch, gia_lap):
 
 
 def test_thanh_toan_tai_quay_chon_2_ghe_tren_600k_van_phai_coc(monkeypatch, gia_lap):
-    # đặt 5 ghế nhưng chỉ tích 2 ghế, tổng 700.000đ > 600.000đ → vẫn phải cọc 1 vé
+    # đặt 5 ghế nhưng chỉ tích 2 ghế, tổng 700.000đ > 600.000đ → vẫn phải cọc 1 vé: ghế đầu VNPay, ghế kia tại quầy
     _chuan_bi_dat_cho(monkeypatch, _live(("1", 350000), ("2", 350000), ("3", 350000), ("4", 350000), ("5", 350000)))
     monkeypatch.setattr(svc.lock_repo, "chot_thanh_toan_tai_quay", lambda *a: pytest.fail("không được chốt khi cần cọc"))
-    with pytest.raises(GiaTriLoi, match="cần đặt cọc.*1 vé"):
+    goi = _vnpay_gia_lap(monkeypatch)
+    svc.thanh_toan("kh1", "DCAB12", ["2", "1"], "thanh_toan_tai_quay")
+    ma, nid, online, quay, con_giu, han, la_coc = goi["args"]
+    assert online == ["1"] and quay == ["2"] and con_giu == 5 and la_coc is True
+    assert han == 5 + 2
+
+
+def test_thanh_toan_tai_quay_lo_coc_4_ghe_2_ghe_dau_tra_vnpay(monkeypatch, gia_lap):
+    # 4 ghế × 200.000đ = 800.000đ > 600.000đ → cọc 2 vé: 2 ghế đầu VNPay, 2 ghế sau tại quầy
+    _chuan_bi_dat_cho(monkeypatch, _live(("1", 200000), ("2", 200000), ("3", 200000), ("4", 200000)))
+    goi = _vnpay_gia_lap(monkeypatch)
+    svc.thanh_toan("kh1", "DCAB12", ["4", "2", "1", "3"], "thanh_toan_tai_quay")
+    ma, nid, online, quay, con_giu, han, la_coc = goi["args"]
+    assert online == ["1", "2"] and quay == ["3", "4"] and la_coc is True
+
+
+def test_thanh_toan_tai_quay_lo_coc_nhung_khach_bi_han_che(monkeypatch, gia_lap):
+    _chuan_bi_dat_cho(monkeypatch, _live(("1", 400000), ("2", 400000)))
+    gia_lap["khoa_thanh_toan_tai_quay"] = True
+    monkeypatch.setattr(svc.thanh_toan_repo, "bat_dau_thanh_toan_ngay", lambda *a: pytest.fail("không được bắt đầu cọc"))
+    with pytest.raises(GiaTriLoi, match="chỉ được thanh toán ngay"):
         svc.thanh_toan("kh1", "DCAB12", ["1", "2"], "thanh_toan_tai_quay")
 
 
@@ -288,22 +308,22 @@ def test_thanh_toan_vnpay_lo_khong_coc_moi_ghe_duoc_tich_deu_tra_vnpay(monkeypat
     assert han == 5 + 2  # hạn cổng 5 phút + 2 phút đệm cho IPN
 
 
-def test_thanh_toan_vnpay_lo_coc_chi_n_ghe_dau_tra_vnpay_con_lai_tai_quay(monkeypatch, gia_lap):
-    # 4 ghế × 200.000đ = 800.000đ > 600.000đ → cọc 2 vé: 2 ghế đầu VNPay, 2 ghế sau tại quầy
+def test_thanh_toan_vnpay_lo_tren_600k_tra_het_khong_coc(monkeypatch, gia_lap):
+    # 4 ghế × 200.000đ = 800.000đ > 600.000đ nhưng chọn VNPay → trả hết cả 4 ghế, không phải đặt cọc
     _chuan_bi_dat_cho(monkeypatch, _live(("1", 200000), ("2", 200000), ("3", 200000), ("4", 200000)))
     goi = _vnpay_gia_lap(monkeypatch)
     svc.thanh_toan("kh1", "DCAB12", ["4", "2", "1", "3"], "vnpay_qr")
     ma, nid, online, quay, con_giu, han, la_coc = goi["args"]
-    assert online == ["1", "2"] and quay == ["3", "4"] and la_coc is True
+    assert online == ["1", "2", "3", "4"] and quay == [] and la_coc is False
 
 
 def test_thanh_toan_vnpay_chi_tinh_tren_ghe_duoc_tich(monkeypatch, gia_lap):
-    # đặt 5 ghế, tích 2 ghế tổng 700.000đ > 600.000đ → cọc 1 vé (ghế đầu của 2 ghế được tích), ghế kia tại quầy
+    # đặt 5 ghế, tích 2 ghế → chỉ 2 ghế đó trả VNPay (hết), 3 ghế còn lại bị nhả
     _chuan_bi_dat_cho(monkeypatch, _live(("1", 350000), ("2", 350000), ("3", 350000), ("4", 350000), ("5", 350000)))
     goi = _vnpay_gia_lap(monkeypatch)
     svc.thanh_toan("kh1", "DCAB12", ["3", "5"], "vnpay_qr")
     ma, nid, online, quay, con_giu, han, la_coc = goi["args"]
-    assert online == ["3"] and quay == ["5"] and con_giu == 5 and la_coc is True
+    assert online == ["3", "5"] and quay == [] and con_giu == 5 and la_coc is False
 
 
 def test_thanh_toan_vnpay_lo_het_han_giua_chung(monkeypatch, gia_lap):
