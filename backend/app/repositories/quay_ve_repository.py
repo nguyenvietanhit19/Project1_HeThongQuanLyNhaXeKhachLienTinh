@@ -195,7 +195,7 @@ def tra_cuu(van_phong_id: str, ma_dat_cho: str | None = None, sdt: str | None = 
                           nv.ho_ten AS nhan_vien_ban, nv.ma AS ma_nhan_vien_ban,
                           vp_ban.ten AS van_phong_nhan_vien_ban,
                           c.id AS chuyen_id, c.ma AS ma_chuyen, c.gio_khoi_hanh,
-                          c.trang_thai AS trang_thai_chuyen, c.dang_hoan, c.loai_su_co,
+                          c.trang_thai AS trang_thai_chuyen, c.dang_hoan, c.loai_su_co, c.gio_bat_dau_su_co,
                           tu.ten AS ten_tuyen, lx.ten AS ten_loai_xe, x.bien_so,
                           dd.ten AS ten_diem_don, dt.ten AS ten_diem_tra,
                           c.gio_khoi_hanh + make_interval(mins =>
@@ -499,7 +499,7 @@ def ve_va_chuyen(ve_id: str, van_phong_id: str) -> dict | None:
                           nv.ho_ten AS nhan_vien_ban, nv.ma AS ma_nhan_vien_ban,
                           vp_ban.ten AS van_phong_nhan_vien_ban,
                           c.ma AS ma_chuyen, c.gio_khoi_hanh, c.trang_thai AS trang_thai_chuyen,
-                          c.dang_hoan, c.loai_su_co, tu.ten AS ten_tuyen,
+                          c.dang_hoan, c.loai_su_co, c.gio_bat_dau_su_co, tu.ten AS ten_tuyen,
                           lx.ten AS ten_loai_xe, x.bien_so, dd.ten AS ten_diem_don, dt.ten AS ten_diem_tra,
                           c.gio_khoi_hanh + make_interval(mins =>
                               CASE WHEN c.chieu = 'xuoi' THEN a.thoi_gian_du_kien_phut

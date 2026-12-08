@@ -858,7 +858,7 @@ def tim_hang_hoa_cua_chuyen(chuyen_id: str) -> list[dict]:
             cur.execute(
                 """
                 SELECT d.id, d.ma_van_don, d.trang_thai, d.can_nang_kg, d.ngay_tao, d.diem_nhan_id::text AS diem_nhan_id,
-                       d.ten_nguoi_gui, d.sdt_nguoi_gui, d.ten_nguoi_nhan, d.sdt_nguoi_nhan,
+                       d.diem_gui_id::text AS diem_gui_id, d.ten_nguoi_gui, d.sdt_nguoi_gui, d.ten_nguoi_nhan, d.sdt_nguoi_nhan,
                        dg.ten AS ten_diem_gui, dn.ten AS ten_diem_nhan, lh.ten AS ten_loai_hang,
                        (SELECT count(*) FROM bao_cao_su_co_hang bc WHERE bc.don_hang_id = d.id)::int AS so_bao_cao_su_co,
                        (SELECT count(*) FROM bao_cao_su_co_hang bc WHERE bc.don_hang_id = d.id AND bc.loai = 'hu_hong')::int AS so_bao_hu_hong,

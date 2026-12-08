@@ -87,7 +87,8 @@ def huy_ve_quay_va_tao_hoan_tien(ve_id: str, ly_do: str) -> dict:
     try:
         with conn.cursor() as cur:
             cur.execute(
-                """SELECT v.id, v.gia, v.trang_thai, c.dang_hoan, c.trang_thai, c.loai_su_co
+                """SELECT v.id, v.gia, v.trang_thai, c.dang_hoan, c.trang_thai, c.loai_su_co,
+                          c.gio_bat_dau_su_co <= now() - interval '2 hours'
                    FROM ve v JOIN chuyen_xe c ON c.id = v.chuyen_id
                    WHERE v.id = %s FOR UPDATE OF v""",
                 (ve_id,),
@@ -95,9 +96,13 @@ def huy_ve_quay_va_tao_hoan_tien(ve_id: str, ly_do: str) -> dict:
             row = cur.fetchone()
             if not row:
                 raise GiaTriLoi("Không tìm thấy vé")
-            _, gia, trang_thai_ve, dang_hoan, trang_thai_chuyen, loai_su_co = row
-            du_dieu_kien = bool(dang_hoan) or (trang_thai_chuyen == "gap_su_co" and loai_su_co == "loi_nha_xe")
-            if trang_thai_ve != "da_thanh_toan" or not du_dieu_kien:
+            _, gia, trang_thai_ve, dang_hoan, trang_thai_chuyen, loai_su_co, du_2_tieng = row
+            # Chốt 07/12/2026: sự cố lỗi nhà xe phải đủ 2 tiếng kể từ lúc xe dừng; khách đang trên xe cũng được hủy
+            if trang_thai_chuyen == "gap_su_co":
+                du_dieu_kien = loai_su_co == "loi_nha_xe" and bool(du_2_tieng) and trang_thai_ve in ("da_thanh_toan", "da_len_xe")
+            else:
+                du_dieu_kien = bool(dang_hoan) and trang_thai_ve == "da_thanh_toan"
+            if not du_dieu_kien:
                 raise GiaTriLoi("Vé không còn đủ điều kiện hủy nhận hoàn tiền")
             cur.execute(
                 """INSERT INTO lich_su_hoan_tien (ve_id, ly_do, so_tien, trang_thai)
@@ -106,7 +111,7 @@ def huy_ve_quay_va_tao_hoan_tien(ve_id: str, ly_do: str) -> dict:
                 (ve_id, ly_do, int(gia)),
             )
             cur.execute(
-                "UPDATE ve SET trang_thai = 'da_huy', gio_huy = now() WHERE id = %s AND trang_thai = 'da_thanh_toan'",
+                "UPDATE ve SET trang_thai = 'da_huy', gio_huy = now() WHERE id = %s AND trang_thai IN ('da_thanh_toan', 'da_len_xe')",
                 (ve_id,),
             )
             if cur.rowcount != 1:

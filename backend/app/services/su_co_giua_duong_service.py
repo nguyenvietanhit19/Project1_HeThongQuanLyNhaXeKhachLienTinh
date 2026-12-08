@@ -1,12 +1,14 @@
-"""Xử lý sự cố GIỮA ĐƯỜNG — UC-19 (chốt 30/11/2026, NGHIEP_VU.md mục 8.6 điểm 4, mục 8.2 điểm 7).
+"""Xử lý sự cố GIỮA ĐƯỜNG — UC-19 (chốt 30/11/2026, sửa 07/12/2026; NGHIEP_VU.md mục 7, mục 8.2 điểm 7, mục 8.6 điểm 4).
 
 Nguyên tắc đã chốt với Vanh:
 - Phụ xe CHỈ báo sự cố khi xe không tự đi tiếp được (cần điều độ viên); sự cố nhỏ sửa được tại chỗ thì không báo, có thể "Báo trễ".
-- Khi báo, phụ xe nhập "xe dừng từ lúc" (mặc định lúc báo) — mốc tính 3 tiếng.
-- Mốc 3 tiếng chỉ là điều kiện nghiệp vụ; HOÀN TIỀN do điều độ viên quyết định bấm (không có job tự động).
+- Khi báo, phụ xe nhập "xe dừng từ lúc" (mặc định lúc báo) — mốc tính 2 tiếng.
+- LỖI NHÀ XE: xe dừng đủ 2 tiếng → khách (đang trên xe hoặc đang chờ ở điểm sau) được HỦY vé nhận hoàn 100% — phụ xe thao tác tại chỗ
+  (hoặc quầy). Chưa đủ 2 tiếng, khách muốn xuống là quyền của họ nhưng KHÔNG hoàn. Khách chờ tiếp thì không hoàn gì (bỏ hoàn 3 tiếng).
+- KHÁCH QUAN: không hoàn; khách tự xuống là quyền của họ. Không thể đi tiếp → điều độ viên "Hủy chuyến, quay về": hoàn 100% vé chưa tới
+  nơi ngay; xe chạy ngược lộ trình trả khách về đúng điểm đã lên, trả hàng gửi về đúng văn phòng gửi; phụ xe xác nhận quay về xong.
 - Xe thay giữa đường: hệ thống KHÔNG chặn khác loại xe (điều độ viên tự quyết, giao diện cảnh báo); xe hỏng tự chuyển "bảo trì";
   xe thay nhận chuyến đang sự cố + các chuyến chưa chạy của xe hỏng. Khách, hàng gửi và phụ xe chuyển sang xe mới (đơn vẫn thuộc chuyến).
-- Chỉ sự cố KHÁCH QUAN mới được hủy phần còn lại (lỗi nhà xe luôn phải tìm xe thay).
 Mọi thao tác ghi diễn biến (su_kien_chuyen) và báo những người liên quan; lỗi gửi thông báo chỉ ghi log.
 """
 
@@ -26,7 +28,7 @@ from app.utils.loi import GiaTriLoi, KhongTimThay
 
 logger = logging.getLogger(__name__)
 
-SO_GIO_CHO_DUOC_HOAN = 3  # lỗi nhà xe: xe dừng từ ngần này giờ trở lên thì điều độ viên được bấm hoàn 100% (vé vẫn được chở tiếp)
+SO_GIO_DUOC_HUY_HOAN = 2  # lỗi nhà xe: xe dừng từ ngần này giờ trở lên thì khách được hủy vé nhận hoàn 100%
 LOAI_SU_CO = {"loi_nha_xe": "lỗi nhà xe", "loi_khach_quan": "lỗi khách quan"}
 DUONG_DAN_DIEU_HANH = "/nhan-vien/dieu-do/dieu-hanh.html"
 DUONG_DAN_PHU_XE = "/nhan-vien/phu-xe/chuyen-dang-chay.html"
@@ -112,8 +114,14 @@ def gio_dung(c: dict) -> datetime.datetime | None:
 
 
 def du_gio_hoan(c: dict, bay_gio: datetime.datetime | None = None) -> bool:
+    """Lỗi nhà xe và xe đã dừng đủ 2 tiếng → khách được hủy vé nhận hoàn 100%."""
     moc = c.get("gio_bat_dau_su_co")
-    return bool(moc) and c.get("loai_su_co") == "loi_nha_xe" and (bay_gio or _bay_gio()) - moc >= datetime.timedelta(hours=SO_GIO_CHO_DUOC_HOAN)
+    return bool(moc) and c.get("loai_su_co") == "loi_nha_xe" and (bay_gio or _bay_gio()) - moc >= datetime.timedelta(hours=SO_GIO_DUOC_HUY_HOAN)
+
+
+def dang_quay_ve(c: dict) -> bool:
+    """Chuyến đã hủy vì sự cố khách quan, xe đang chạy ngược lộ trình trả khách / hàng (chưa xác nhận quay về xong)."""
+    return c.get("trang_thai") == "da_huy" and bool(c.get("quay_ve_tu_luc")) and not c.get("quay_ve_xong_luc")
 
 
 def _chuyen_su_co(nguoi_dung: NguoiDungHienTai, chuyen_id: str) -> dict:
@@ -188,8 +196,8 @@ def doi_nguyen_nhan(nguoi_dung: NguoiDungHienTai, chuyen_id: str, loai_su_co: st
     c = _chuyen_su_co(nguoi_dung, chuyen_id)
     if c["loai_su_co"] == loai_su_co:
         raise GiaTriLoi(f"Sự cố đã là {LOAI_SU_CO[loai_su_co]}")
-    if repo.so_ve_da_hoan_cho_lau(chuyen_id):
-        raise GiaTriLoi("Đã hoàn tiền cho khách vì chờ quá lâu — không đổi nguyên nhân được nữa")
+    if repo.so_ve_da_hoan_vi_su_co(chuyen_id):
+        raise GiaTriLoi("Đã có khách được hủy vé hoàn tiền vì sự cố này — không đổi nguyên nhân được nữa")
     if not repo.doi_nguyen_nhan(chuyen_id, loai_su_co):
         raise GiaTriLoi("Chuyến vừa thay đổi, vui lòng tải lại")
     nd = f"Đổi nguyên nhân sự cố: {LOAI_SU_CO.get(c['loai_su_co'], 'chưa rõ')} → {LOAI_SU_CO[loai_su_co]}"
@@ -308,38 +316,112 @@ def thay_xe_giua_duong(nguoi_dung: NguoiDungHienTai, chuyen_id: str, xe_id: str,
                          + (f"; {len(tuong_lai)} chuyến sau của xe hỏng cũng chuyển sang xe {xe['bien_so']}" if tuong_lai else "") + "."}
 
 
-def huy_phan_con_lai(nguoi_dung: NguoiDungHienTai, chuyen_id: str, ly_do: str) -> dict:
+def huy_chuyen_quay_ve(nguoi_dung: NguoiDungHienTai, chuyen_id: str, ly_do: str) -> dict:
+    """Sự cố khách quan không thể đi tiếp: hủy chuyến, hoàn 100% vé chưa tới nơi ngay, xe quay về theo lộ trình trả khách / hàng."""
     c = _chuyen_su_co(nguoi_dung, chuyen_id)
     if c["loai_su_co"] != "loi_khach_quan":
-        raise GiaTriLoi("Chỉ hủy phần còn lại được khi sự cố do khách quan — lỗi nhà xe phải điều xe thay thế")
+        raise GiaTriLoi("Chỉ hủy chuyến quay về khi sự cố do khách quan — lỗi nhà xe phải điều xe thay thế")
     ly_do = (ly_do or "").strip()[:300]
     if not ly_do:
-        raise GiaTriLoi("Vui lòng ghi lý do không thể hoàn thành chuyến")
-    hoan, so_ve_huy = repo.huy_phan_con_lai(chuyen_id)
+        raise GiaTriLoi("Vui lòng ghi lý do không thể tiếp tục chuyến")
+    hoan, so_ve_huy, so_tren_xe = repo.huy_chuyen_quay_ve(chuyen_id)
     so_vnpay = _thu_hoan_vnpay(hoan, nguoi_dung.id)
-    da_hoan_truoc = so_ve_huy - len(hoan)
-    tom_tat = f"{so_ve_huy} vé chưa xuống xe bị hủy, hoàn 100%" + (f" ({da_hoan_truoc} vé đã được hoàn từ trước vì chờ lâu)" if da_hoan_truoc else "")
-    _ghi([chuyen_id], "huy_phan_con_lai", f"Hủy phần còn lại của chuyến: {ly_do}. {tom_tat}", nguoi_dung.id)
+    tom_tat = (f"hoàn 100% cho {len(hoan)} vé chưa tới nơi; {so_ve_huy} vé chưa lên xe bị hủy"
+               + (f"; {so_tren_xe} khách trên xe được chở về đúng điểm đã lên" if so_tren_xe else ""))
+    _ghi([chuyen_id], "huy_chuyen_quay_ve", f"Hủy chuyến, xe quay về: {ly_do}. {tom_tat[0].upper() + tom_tat[1:]}", nguoi_dung.id)
     for v in hoan:
         if v.get("khach_hang_id"):
-            thong_bao.gui(v["khach_hang_id"], f"{_ten(c)} không thể tiếp tục do {ly_do}. Vé {v['ma_ve']} được hoàn 100% ({_tien(v['gia'])}).")
-    _bao_phu_xe([c["xe_id"]], chuyen_id, f"Điều độ viên — {_ten(c)}: hủy phần còn lại ({ly_do}).")
-    return {"thong_bao": f"Đã hủy phần còn lại; {tom_tat}" + (f"; {so_vnpay}/{len(hoan)} vé hoàn ngay qua VNPay, còn lại kế toán xử lý" if hoan else "") + "."}
+            thong_bao.gui(v["khach_hang_id"], f"{_ten(c)} không thể tiếp tục do {ly_do} và đã bị hủy. Vé {v['ma_ve']} được hoàn 100% "
+                          f"({_tien(v['gia'])}). Quý khách đang trên xe sẽ được đưa về đúng điểm đã lên.")
+    _bao_phu_xe([c["xe_id"], c.get("xe_thuc_te_id")], chuyen_id,
+                f"Điều độ viên — {_ten(c)}: HỦY CHUYẾN ({ly_do}). Cho xe quay về theo lộ trình, trả khách về đúng điểm đã lên, "
+                "trả hàng gửi về văn phòng gửi, xong thì bấm \"Đã quay về xong\".")
+    return {"thong_bao": f"Đã hủy chuyến {c['ma']}; {tom_tat}"
+                         + (f"; {so_vnpay}/{len(hoan)} vé hoàn ngay qua VNPay, còn lại kế toán xử lý" if hoan else "") + "."}
 
 
-def hoan_tien_cho_lau(nguoi_dung: NguoiDungHienTai, chuyen_id: str) -> dict:
-    c = _chuyen_su_co(nguoi_dung, chuyen_id)
-    if c["loai_su_co"] != "loi_nha_xe":
-        raise GiaTriLoi("Chỉ hoàn vì chờ lâu khi sự cố do lỗi nhà xe")
+# ---------------------------------------------------------------- phụ xe: khách xuống / hủy nhận hoàn khi đang sự cố
+def _chuyen_su_co_cua_phu_xe(chuyen_id: str, nguoi_dung_id: str) -> dict:
+    from app.services.chuyen_xe_service import lay_chuyen_cua_phu_xe
+    c = lay_chuyen_cua_phu_xe(chuyen_id, nguoi_dung_id)
+    if c["trang_thai"] != "gap_su_co":
+        raise GiaTriLoi("Chuyến không ở trạng thái gặp sự cố")
+    return c
+
+
+def _chuyen_day_du(c: dict) -> dict:
+    """Bản ghi chuyến có mã / tuyến / giờ để soạn thông báo."""
+    return dieu_do_repo.lay_chuyen(str(c["id"])) or c
+
+
+def phu_xe_khach_xuong_giua_duong(chuyen_id: str, ve_id: str, nguoi_dung_id: str) -> dict:
+    """Khách tự xuống khi xe đang dừng vì sự cố — quyền của khách, KHÔNG hoàn tiền. Lỗi nhà xe đã đủ 2 tiếng thì khách được hủy nhận
+    hoàn 100% nên không cho ghi "xuống không hoàn" (tránh thiệt cho khách) — dùng "Khách hủy, hoàn 100%"."""
+    c = _chuyen_su_co_cua_phu_xe(chuyen_id, nguoi_dung_id)
+    if du_gio_hoan(c):
+        raise GiaTriLoi(f"Xe đã dừng đủ {SO_GIO_DUOC_HUY_HOAN} tiếng do lỗi nhà xe — khách được hủy vé nhận hoàn 100%, "
+                        "hãy dùng \"Khách hủy, hoàn 100%\"")
+    v = repo.khach_xuong_giua_duong(chuyen_id, ve_id)
+    if v is None:
+        raise GiaTriLoi("Khách không còn ở trên xe, vui lòng tải lại")
+    _ghi([chuyen_id], "khach_xuong_giua_duong", f"Khách vé {v['ma_ve']} (ghế {v['so_ghe']}) tự xuống giữa đường khi xe dừng vì sự cố — không hoàn tiền",
+         nguoi_dung_id)
+    return {"thong_bao": f"Đã ghi nhận khách ghế {v['so_ghe']} xuống giữa đường (không hoàn tiền)."}
+
+
+def phu_xe_huy_ve_hoan_tien(chuyen_id: str, ve_id: str, nguoi_dung_id: str) -> dict:
+    """Lỗi nhà xe, xe dừng đủ 2 tiếng: khách (đang trên xe hoặc đang chờ ở điểm sau) không muốn chờ → phụ xe hủy vé tại chỗ, hoàn 100%."""
+    c = _chuyen_su_co_cua_phu_xe(chuyen_id, nguoi_dung_id)
+    if c.get("loai_su_co") != "loi_nha_xe":
+        raise GiaTriLoi("Sự cố khách quan không hoàn tiền — khách muốn xuống thì ghi \"Khách xuống giữa đường\"")
     if not du_gio_hoan(c):
-        raise GiaTriLoi(f"Chưa đủ {SO_GIO_CHO_DUOC_HOAN} tiếng kể từ lúc xe dừng")
-    hoan = repo.hoan_tien_cho_lau(chuyen_id)
-    if not hoan:
-        raise GiaTriLoi("Không còn vé nào cần hoàn (đã hoàn hết hoặc chuyến không có vé)")
-    so_vnpay = _thu_hoan_vnpay(hoan, nguoi_dung.id)
-    _ghi([chuyen_id], "hoan_tien_cho_lau", f"Hoàn 100% cho {len(hoan)} vé vì chờ quá {SO_GIO_CHO_DUOC_HOAN} tiếng (vé vẫn được chở tiếp)", nguoi_dung.id)
-    for v in hoan:
-        if v.get("khach_hang_id"):
-            thong_bao.gui(v["khach_hang_id"], f"{_ten(c)} chờ xử lý sự cố quá lâu: nhà xe hoàn 100% vé {v['ma_ve']} ({_tien(v['gia'])}). "
-                          "Quý khách vẫn được chở tiếp miễn phí khi xe chạy lại.")
-    return {"thong_bao": f"Đã hoàn 100% cho {len(hoan)} vé ({so_vnpay} vé hoàn ngay qua VNPay, còn lại kế toán xử lý); khách vẫn được chở tiếp."}
+        raise GiaTriLoi(f"Chưa đủ {SO_GIO_DUOC_HUY_HOAN} tiếng kể từ lúc xe dừng — khách chưa được hủy nhận hoàn")
+    v = repo.huy_ve_hoan_tien_su_co(chuyen_id, ve_id, SO_GIO_DUOC_HUY_HOAN)
+    so_vnpay = _thu_hoan_vnpay([v], nguoi_dung_id)
+    _ghi([chuyen_id], "khach_huy_hoan_tien",
+         f"Khách vé {v['ma_ve']} (ghế {v['so_ghe']}) hủy vé vì xe dừng quá {SO_GIO_DUOC_HUY_HOAN} tiếng — hoàn 100% ({_tien(v['gia'])})", nguoi_dung_id)
+    cd = _chuyen_day_du(c)
+    if v.get("khach_hang_id"):
+        thong_bao.gui(v["khach_hang_id"], f"{_ten(cd)}: vé {v['ma_ve']} đã được hủy theo yêu cầu, nhà xe hoàn 100% ({_tien(v['gia'])}).")
+    _bao_dieu_do(cd, f"{_ten(cd)}: khách ghế {v['so_ghe']} hủy vé nhận hoàn 100% (xe dừng quá {SO_GIO_DUOC_HUY_HOAN} tiếng).")
+    return {"thong_bao": f"Đã hủy vé ghế {v['so_ghe']}, hoàn 100% {_tien(v['gia'])}"
+                         + (" — đã hoàn ngay qua VNPay." if so_vnpay else " — kế toán sẽ hoàn cho khách.")}
+
+
+# ---------------------------------------------------------------- phụ xe: quay về sau khi hủy chuyến
+def _chuyen_quay_ve_cua_phu_xe(chuyen_id: str, nguoi_dung_id: str) -> dict:
+    from app.services.chuyen_xe_service import lay_chuyen_cua_phu_xe
+    c = lay_chuyen_cua_phu_xe(chuyen_id, nguoi_dung_id)
+    if not dang_quay_ve(c):
+        raise GiaTriLoi("Chuyến không ở trạng thái đang quay về")
+    return c
+
+
+def phu_xe_tra_khach_quay_ve(chuyen_id: str, ve_id: str, nguoi_dung_id: str) -> dict:
+    _chuyen_quay_ve_cua_phu_xe(chuyen_id, nguoi_dung_id)
+    v = repo.tra_khach_quay_ve(chuyen_id, ve_id)
+    if v is None:
+        raise GiaTriLoi("Khách không còn ở trên xe, vui lòng tải lại")
+    _ghi([chuyen_id], "tra_khach_quay_ve", f"Trả khách vé {v['ma_ve']} (ghế {v['so_ghe']}) khi xe quay về", nguoi_dung_id)
+    return {"thong_bao": f"Đã trả khách ghế {v['so_ghe']}."}
+
+
+def phu_xe_tra_hang_quay_ve(chuyen_id: str, don_hang_id: str, nguoi_dung_id: str) -> dict:
+    _chuyen_quay_ve_cua_phu_xe(chuyen_id, nguoi_dung_id)
+    ma = repo.tra_hang_quay_ve(chuyen_id, don_hang_id, nguoi_dung_id)
+    if ma is None:
+        raise GiaTriLoi("Đơn không còn ở trên xe, vui lòng tải lại")
+    _ghi([chuyen_id], "tra_hang_quay_ve", f"Trả đơn {ma} về văn phòng gửi khi xe quay về", nguoi_dung_id)
+    return {"thong_bao": f"Đã trả đơn {ma} về văn phòng gửi."}
+
+
+def phu_xe_quay_ve_xong(chuyen_id: str, nguoi_dung_id: str) -> dict:
+    c = _chuyen_quay_ve_cua_phu_xe(chuyen_id, nguoi_dung_id)
+    xong, so_khach, so_don = repo.quay_ve_xong(chuyen_id)
+    if not xong:
+        con = ", ".join(x for x in (f"{so_khach} khách" if so_khach else "", f"{so_don} đơn hàng" if so_don else "") if x)
+        raise GiaTriLoi(f"Còn {con} trên xe — trả hết rồi mới xác nhận quay về xong")
+    _ghi([chuyen_id], "quay_ve_xong", "Phụ xe xác nhận đã quay về xong, trả hết khách và hàng", nguoi_dung_id)
+    cd = _chuyen_day_du(c)
+    _bao_dieu_do(cd, f"{_ten(cd)} (đã hủy): phụ xe xác nhận đã quay về xong, trả hết khách và hàng.")
+    return {"thong_bao": "Đã xác nhận quay về xong."}

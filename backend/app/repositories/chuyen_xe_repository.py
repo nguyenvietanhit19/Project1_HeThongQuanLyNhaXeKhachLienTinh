@@ -35,7 +35,8 @@ def tim_theo_id(chuyen_id: str) -> dict | None:
                 SELECT id, ma, tuyen_id, chieu, xe_id, loai_xe_id, xe_thuc_te_id, gio_khoi_hanh,
                        trang_thai, dang_hoan, gio_xac_nhan_xuat_phat, gio_hoan_thanh,
                        loai_su_co, ly_do_su_co, co_canh_bao_xung_dot_vi_tri, dang_di_chuyen, gio_roi_diem,
-                       ly_do_hoan, bao_xe_hong_luc, bao_xe_hong_mo_ta, gio_bat_dau_su_co, gio_dieu_xe_thay
+                       ly_do_hoan, bao_xe_hong_luc, bao_xe_hong_mo_ta, gio_bat_dau_su_co, gio_dieu_xe_thay,
+                       quay_ve_tu_luc, quay_ve_xong_luc
                 FROM chuyen_xe WHERE id = %s
                 """,
                 (chuyen_id,),
@@ -47,7 +48,7 @@ def tim_theo_id(chuyen_id: str) -> dict | None:
 
 def tim_chuyen_cua_xe(xe_id: str) -> list[dict]:
     """Chuyến đang/sắp chạy của 1 xe — dùng để suy ra 'chuyến của tôi' của
-    phụ xe (NGHIEP_VU.md mục 3.2/8.2 điểm 1). Bỏ qua chuyến đã hoan_thanh/da_huy."""
+    phụ xe (NGHIEP_VU.md mục 3.2/8.2 điểm 1). Bỏ qua chuyến đã hoan_thanh/da_huy — trừ chuyến đã hủy mà xe ĐANG QUAY VỀ trả khách/hàng."""
     conn = get_connection()
     try:
         with conn.cursor() as cur:
@@ -55,7 +56,7 @@ def tim_chuyen_cua_xe(xe_id: str) -> list[dict]:
                 """
                 SELECT cx.id, cx.ma, cx.chu_trinh_id, cx.chieu, cx.tuyen_id, t.ma AS ma_tuyen, t.ten AS tuyen_ten, x.bien_so,
                        COALESCE(cx.xe_thuc_te_id, cx.xe_id) AS xe_chay_id, (cx.xe_thuc_te_id IS NOT NULL) AS xe_chay_thay,
-                       cx.gio_khoi_hanh, cx.trang_thai, cx.dang_hoan, cx.dang_di_chuyen, cx.bao_xe_hong_luc,
+                       cx.gio_khoi_hanh, cx.trang_thai, cx.dang_hoan, cx.dang_di_chuyen, cx.bao_xe_hong_luc, cx.quay_ve_tu_luc,
                        CASE WHEN cx.chieu = 'xuoi' THEN dau.ten ELSE cuoi.ten END AS ten_diem_di,
                        CASE WHEN cx.chieu = 'xuoi' THEN cuoi.ten ELSE dau.ten END AS ten_diem_den
                 FROM chuyen_xe cx
@@ -65,7 +66,8 @@ def tim_chuyen_cua_xe(xe_id: str) -> list[dict]:
                               WHERE d.tuyen_id = cx.tuyen_id ORDER BY d.thu_tu ASC LIMIT 1) dau ON true
                 JOIN LATERAL (SELECT dd.ten FROM tuyen_diem_don_tra d JOIN diem_don_tra dd ON dd.id = d.diem_don_tra_id
                               WHERE d.tuyen_id = cx.tuyen_id ORDER BY d.thu_tu DESC LIMIT 1) cuoi ON true
-                WHERE cx.xe_id = %s AND cx.trang_thai IN ('chua_khoi_hanh', 'dang_chay', 'gap_su_co')
+                WHERE cx.xe_id = %s AND (cx.trang_thai IN ('chua_khoi_hanh', 'dang_chay', 'gap_su_co')
+                                         OR (cx.trang_thai = 'da_huy' AND cx.quay_ve_tu_luc IS NOT NULL AND cx.quay_ve_xong_luc IS NULL))
                 ORDER BY cx.gio_khoi_hanh ASC
                 """,
                 (xe_id,),
@@ -533,8 +535,9 @@ def sua_gio_chuyen(chuyen_id: str, gio_khoi_hanh) -> None:
 
 
 def chuyen_khac_dang_giu_xe(xe_ids: list[str], bo_qua_chuyen_id: str | None = None) -> list[dict]:
-    """Chuyến KHÁC đang chiếm xe (xe chạy thực tế = xe_thuc_te_id nếu có, không thì xe_id): đang chạy hoặc đang gặp sự cố. Xe còn
-    ở chuyến đó thì không thể xuất phát chuyến khác (chốt 30/11/2026). Gặp sự cố trước (nặng hơn), rồi theo giờ khởi hành."""
+    """Chuyến KHÁC đang chiếm xe (xe chạy thực tế = xe_thuc_te_id nếu có, không thì xe_id): đang chạy, đang gặp sự cố, hoặc đã hủy mà
+    xe đang quay về (trang_thai trả về 'dang_quay_ve'). Xe còn ở chuyến đó thì không thể xuất phát chuyến khác (chốt 30/11/2026).
+    Gặp sự cố trước (nặng hơn), rồi theo giờ khởi hành."""
     if not xe_ids:
         return []
     conn = get_connection()
@@ -542,9 +545,12 @@ def chuyen_khac_dang_giu_xe(xe_ids: list[str], bo_qua_chuyen_id: str | None = No
         with conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT COALESCE(xe_thuc_te_id, xe_id) AS xe_chay_id, id, ma, trang_thai, gio_khoi_hanh
+                SELECT COALESCE(xe_thuc_te_id, xe_id) AS xe_chay_id, id, ma,
+                       CASE WHEN trang_thai = 'da_huy' THEN 'dang_quay_ve' ELSE trang_thai END AS trang_thai, gio_khoi_hanh
                 FROM chuyen_xe
-                WHERE COALESCE(xe_thuc_te_id, xe_id) = ANY(%s::uuid[]) AND trang_thai IN ('dang_chay', 'gap_su_co')
+                WHERE COALESCE(xe_thuc_te_id, xe_id) = ANY(%s::uuid[])
+                  AND (trang_thai IN ('dang_chay', 'gap_su_co')
+                       OR (trang_thai = 'da_huy' AND quay_ve_tu_luc IS NOT NULL AND quay_ve_xong_luc IS NULL))
                   AND (%s::uuid IS NULL OR id <> %s::uuid)
                 ORDER BY (trang_thai = 'gap_su_co') DESC, gio_khoi_hanh
                 """,

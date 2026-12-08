@@ -14,6 +14,7 @@ _SELECT_CHUYEN = """
            xt.bien_so AS bien_so_xe_thuc_te, xt.trang_thai AS trang_thai_xe_thuc_te,
            c.co_canh_bao_xung_dot_vi_tri, c.loai_su_co, c.ly_do_su_co, c.ly_do_hoan, c.bao_xe_hong_luc, c.bao_xe_hong_mo_ta,
            c.gio_xac_nhan_xuat_phat, c.gio_hoan_thanh, c.dang_di_chuyen, c.gio_bat_dau_su_co, c.gio_dieu_xe_thay,
+           c.quay_ve_tu_luc, c.quay_ve_xong_luc,
            CASE WHEN c.trang_thai = 'chua_khoi_hanh' THEN (
                SELECT c2.ma FROM chuyen_xe c2
                WHERE c2.trang_thai = 'gap_su_co' AND c2.id <> c.id
@@ -428,6 +429,7 @@ def danh_sach_dieu_hanh(bay_gio, den_sap_toi, tu_qua_gio, dau_ngay, tuyen_ids: l
             cur.execute(
                 _SELECT_CHUYEN + """
                 WHERE (c.trang_thai IN ('dang_chay', 'gap_su_co')
+                   OR (c.trang_thai = 'da_huy' AND c.quay_ve_tu_luc IS NOT NULL AND c.quay_ve_xong_luc IS NULL)
                    OR (c.trang_thai = 'chua_khoi_hanh' AND (c.dang_hoan OR (c.gio_khoi_hanh >= %(tu_qua)s AND c.gio_khoi_hanh < %(den)s)))
                    OR (c.trang_thai IN ('hoan_thanh', 'da_huy') AND COALESCE(c.gio_hoan_thanh, c.gio_khoi_hanh) >= %(dau_ngay)s
                        AND c.gio_khoi_hanh <= %(bay_gio)s))""" + loc + " ORDER BY c.gio_khoi_hanh",

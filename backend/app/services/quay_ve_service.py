@@ -152,6 +152,15 @@ def ban_ve(nguoi_dung, du_lieu) -> dict:
     }
 
 
+def _duoc_huy_hoan(v: dict) -> bool:
+    """UC-41 hủy vé nhận hoàn 100%: chuyến đang hoãn (vé chưa lên xe), hoặc sự cố giữa đường do LỖI NHÀ XE mà xe đã dừng đủ 2 tiếng
+    (vé chưa lên xe hoặc khách đang trên xe) — chốt 07/12/2026, NGHIEP_VU.md mục 7."""
+    from app.services import su_co_giua_duong_service
+    if v["trang_thai_chuyen"] == "gap_su_co":
+        return v["trang_thai"] in ("da_thanh_toan", "da_len_xe") and su_co_giua_duong_service.du_gio_hoan(v)
+    return v["trang_thai"] == "da_thanh_toan" and bool(v["dang_hoan"])
+
+
 def _dung_ve(v: dict, dang_cho_dat_coc: bool = False, luot_co_dat_coc: bool = False,
              dat_coc_da_thanh_toan: bool = False) -> dict:
     now = datetime.datetime.now(MUI_GIO)
@@ -159,9 +168,7 @@ def _dung_ve(v: dict, dang_cho_dat_coc: bool = False, luot_co_dat_coc: bool = Fa
     before_cutoff = dat_ve_service.con_truoc_moc_chot(gio_don, now)
     unpaid_hold = (v["trang_thai"] == "giu_cho" and v["gio_khoi_hanh"] > now
                    and (v.get("han_giu_cho_den") is None or v["han_giu_cho_den"] > now))
-    refund_allowed = v["trang_thai"] == "da_thanh_toan" and (
-        v["dang_hoan"] or (v["trang_thai_chuyen"] == "gap_su_co" and v.get("loai_su_co") == "loi_nha_xe")
-    )
+    refund_allowed = _duoc_huy_hoan(v)
     # Thu tiền mặt không phụ thuộc giờ trên lịch (xe trễ / hoãn): chỉ cần vé còn giữ chỗ và chuyến chưa kết thúc
     con_thu_duoc = (v["trang_thai"] == "giu_cho" and v.get("trang_thai_chuyen") not in ("hoan_thanh", "da_huy")
                     and (v.get("han_giu_cho_den") is None or v["han_giu_cho_den"] > now))
@@ -328,9 +335,7 @@ def huy_ve_hoan_tien(nguoi_dung, ve_id: str, ly_do: str | None = None) -> dict:
     v = repo.ve_va_chuyen(ve_id, str(vp["id"]))
     if not v:
         raise KhongTimThay("Không tìm thấy vé thuộc văn phòng này")
-    if v["trang_thai"] != "da_thanh_toan" or not (
-        v["dang_hoan"] or (v["trang_thai_chuyen"] == "gap_su_co" and v.get("loai_su_co") == "loi_nha_xe")
-    ):
+    if not _duoc_huy_hoan(v):
         raise GiaTriLoi("Vé không đủ điều kiện hủy nhận hoàn tiền")
     reason = "loi_nha_xe_giua_duong" if v["trang_thai_chuyen"] == "gap_su_co" else "hoan_truoc_gio_chay"
     refund = hoan_tien_repo.huy_ve_quay_va_tao_hoan_tien(str(v["id"]), reason)

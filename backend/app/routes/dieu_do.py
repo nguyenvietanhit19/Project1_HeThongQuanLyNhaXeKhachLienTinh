@@ -13,7 +13,7 @@ from app.schemas.dieu_do_schema import (
     BaoHoanRequest,
     DoiNguyenNhanRequest,
     DsXeThayGiuaDuongResponse,
-    HuyPhanConLaiRequest,
+    HuyChuyenQuayVeRequest,
     TinhHinhRequest,
     XeThayGiuaDuongRequest,
     ChuTrinhResponse,
@@ -154,14 +154,10 @@ def thay_xe_giua_duong(chuyen_id: UUID, du_lieu: XeThayGiuaDuongRequest, nguoi_d
     return su_co_giua_duong_service.thay_xe_giua_duong(nguoi_dung, str(chuyen_id), str(du_lieu.xe_id), du_lieu.ly_do)
 
 
-@router.post("/chuyen/{chuyen_id}/huy-phan-con-lai")
-def huy_phan_con_lai(chuyen_id: UUID, du_lieu: HuyPhanConLaiRequest, nguoi_dung: NguoiGan):
-    return su_co_giua_duong_service.huy_phan_con_lai(nguoi_dung, str(chuyen_id), du_lieu.ly_do)
-
-
-@router.post("/chuyen/{chuyen_id}/hoan-tien-cho-lau")
-def hoan_tien_cho_lau(chuyen_id: UUID, nguoi_dung: NguoiGan):
-    return su_co_giua_duong_service.hoan_tien_cho_lau(nguoi_dung, str(chuyen_id))
+@router.post("/chuyen/{chuyen_id}/huy-chuyen-quay-ve")
+def huy_chuyen_quay_ve(chuyen_id: UUID, du_lieu: HuyChuyenQuayVeRequest, nguoi_dung: NguoiGan):
+    """Sự cố khách quan không thể đi tiếp: hủy chuyến (hoàn 100% vé chưa tới nơi), xe quay về trả khách / hàng."""
+    return su_co_giua_duong_service.huy_chuyen_quay_ve(nguoi_dung, str(chuyen_id), du_lieu.ly_do)
 
 
 @router.delete("/chuyen/{chuyen_id}/bao-xe-hong")
