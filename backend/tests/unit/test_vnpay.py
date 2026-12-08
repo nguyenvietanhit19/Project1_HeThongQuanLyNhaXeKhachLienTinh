@@ -71,8 +71,9 @@ def test_tao_url_thanh_toan_dung_tham_so_va_chu_ky(monkeypatch):
 
 def test_tao_url_thanh_toan_che_do_that_tro_ve_cong_vnpay(monkeypatch):
     monkeypatch.setattr(vp, "VNPAY_CHE_DO", "sandbox")
+    monkeypatch.setattr(vp, "VNPAY_URL", "https://sandbox.vnpaytest.vn/paymentv2/vpcpay.html")
     url = vp.tao_url_thanh_toan("DCAB12", 1000, BAY_GIO + datetime.timedelta(minutes=5), "http://localhost:5500", "1.2.3.4", BAY_GIO)
-    assert url.startswith("https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?")
+    assert url.startswith("https://sandbox.vnpaytest.vn/paymentv2/vpcpay.html?")
 
 
 @pytest.mark.parametrize("origin", [None, "", "https://trang-la.example", "http://localhost:9999"])
