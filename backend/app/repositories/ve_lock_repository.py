@@ -12,11 +12,10 @@ services/dat_ve_service.py.
 
 import datetime
 
-from app.config import HAN_THANH_TOAN_NGAY_PHUT
 from app.db import get_connection, release_connection
 from app.repositories import ma_repository
 from app.utils import ma_tu_sinh
-from app.utils.loi import GiaTriLoi
+from app.utils.loi import GiaTriLoi, KhongTimThay
 
 # Vé đang chiếm ghế: đã trả tiền, hoặc đang giữ chỗ mà chưa hết hạn (hạn NULL = "thanh toán tại quầy", không hạn).
 _DANG_CHIEM_GHE = """(v.trang_thai = 'da_thanh_toan'
@@ -143,25 +142,19 @@ def tao_ve_quay(
     sdt_khach: str,
     kenh_ban: str,
     phuong_thuc: str,
-    ghe_dat_coc: list[str] | None = None,
 ) -> list[dict]:
     """Tạo vé qua quầy, dùng chung transaction khóa/kiểm tra ghế.
 
-    Tiền mặt tại quầy được ghi nhận cùng transaction tạo vé. Vé hotline chưa thu tiền
-    giữ chỗ tới giờ khởi hành; đơn QR giữ chỗ 5 phút và hoàn tất theo cả mã đặt chỗ.
+    Bán tại quầy (tiền mặt / chuyển khoản đã nhận) ghi nhận thanh toán cùng transaction tạo vé. Vé hotline chưa thu
+    tiền: đặt thành công trả tại quầy, không hạn — giữ tới khi xe rời điểm đón như vé khách đặt online trả tại quầy.
     """
     if not danh_sach_ghe or len(set(danh_sach_ghe)) != len(danh_sach_ghe):
         raise GiaTriLoi("Danh sách ghế không hợp lệ")
     if kenh_ban not in ("tai_quay", "hotline"):
         raise GiaTriLoi("Kênh bán không hợp lệ")
-    if phuong_thuc not in ("tien_mat", "chuyen_khoan", "thanh_toan_tai_quay"):
+    if (kenh_ban, phuong_thuc) not in (("tai_quay", "tien_mat"), ("tai_quay", "chuyen_khoan"),
+                                       ("hotline", "thanh_toan_tai_quay")):
         raise GiaTriLoi("Phương thức thanh toán không hợp lệ")
-    ghe_dat_coc = ghe_dat_coc or []
-    if ghe_dat_coc and (
-        kenh_ban != "hotline" or phuong_thuc != "thanh_toan_tai_quay"
-        or not set(ghe_dat_coc) <= set(danh_sach_ghe)
-    ):
-        raise GiaTriLoi("Danh sách ghế đặt cọc không hợp lệ")
 
     conn = get_connection()
     try:
@@ -218,32 +211,27 @@ def tao_ve_quay(
                     ten_khach = khach_cu[0]
 
             ve_tao = []
-            da_thanh_toan = phuong_thuc == "tien_mat" and kenh_ban == "tai_quay"
-            co_han_thanh_toan = phuong_thuc == "chuyen_khoan" or bool(ghe_dat_coc)
+            da_thanh_toan = kenh_ban == "tai_quay"
             for so_ghe in danh_sach_ghe:
-                la_ve_dat_coc = so_ghe in ghe_dat_coc
-                loai_hinh = "thanh_toan_ngay" if phuong_thuc == "chuyen_khoan" or la_ve_dat_coc else "thanh_toan_tai_quay"
                 cur.execute(
                     """INSERT INTO ve (
                            ma_ve, chuyen_id, so_ghe, diem_don_id, diem_tra_id, khach_hang_id, gia, ma_dat_cho,
-                           loai_hinh_thanh_toan, la_ve_dat_coc, trang_thai, han_giu_cho_den, gio_bat_dau_dem_han,
+                           loai_hinh_thanh_toan, la_ve_dat_coc, trang_thai,
                            ten_khach_vang_lai, sdt_khach_vang_lai, nhan_vien_ban_id,
-                           nhan_vien_thu_id, kenh_ban, phuong_thuc_thanh_toan, gio_thanh_toan
+                           nhan_vien_thu_id, kenh_ban, phuong_thuc_thanh_toan, gio_thanh_toan, van_phong_thu_id
                        ) VALUES (
-                           %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
-                           CASE WHEN %s THEN LEAST(now() + make_interval(mins => %s), %s) ELSE NULL END,
-                           CASE WHEN %s THEN now() ELSE NULL END,
-                           %s, %s, %s, %s, %s, %s, CASE WHEN %s THEN now() ELSE NULL END
+                           %s, %s, %s, %s, %s, %s, %s, %s, 'thanh_toan_tai_quay', false, %s,
+                           %s, %s, %s, %s, %s, %s, CASE WHEN %s THEN now() ELSE NULL END, %s
                        ) RETURNING id, ma_ve, ma_dat_cho, so_ghe, gia, trang_thai, han_giu_cho_den,
                                  ten_khach_vang_lai, la_ve_dat_coc, loai_hinh_thanh_toan""",
                     (
                         ma_tu_sinh.ma_ve(ma_repository.so_tiep_theo(cur, "ve")), chuyen_id, so_ghe,
-                        diem_don_id, diem_tra_id, khach_hang_id, gia_theo_ghe[so_ghe], ma_dat_cho, loai_hinh,
-                        la_ve_dat_coc, "da_thanh_toan" if da_thanh_toan else "giu_cho",
-                        co_han_thanh_toan, HAN_THANH_TOAN_NGAY_PHUT, chuyen[1], co_han_thanh_toan,
+                        diem_don_id, diem_tra_id, khach_hang_id, gia_theo_ghe[so_ghe], ma_dat_cho,
+                        "da_thanh_toan" if da_thanh_toan else "giu_cho",
                         ten_khach, sdt_khach,
                         nhan_vien_id, nhan_vien_id if da_thanh_toan else None, kenh_ban,
-                        "tien_mat" if da_thanh_toan else None, da_thanh_toan,
+                        phuong_thuc if da_thanh_toan else None, da_thanh_toan,
+                        diem_don_id if da_thanh_toan else None,  # bán tại quầy: tiền vào két văn phòng đón (= văn phòng bán)
                     ),
                 )
                 ve_tao.append(_thanh_list(cur, [cur.fetchone()])[0])
@@ -257,13 +245,14 @@ def tao_ve_quay(
 
 
 def thanh_toan_ve_quay(ma_dat_cho: str, van_phong_id: str, nhan_vien_id: str, phuong_thuc: str, so_ve_ky_vong: int) -> int:
-    """Thu tiền mặt tại quầy cho các vé giữ chỗ, chỉ tại văn phòng điểm đón."""
+    """Thu tiền tại quầy (tiền mặt / chuyển khoản) cho các vé giữ chỗ trả tại quầy, chỉ tại văn phòng điểm đón."""
     conn = get_connection()
     try:
         with conn.cursor() as cur:
             cur.execute(
                 """UPDATE ve v SET trang_thai = 'da_thanh_toan', phuong_thuc_thanh_toan = %s,
-                           nhan_vien_thu_id = %s, gio_thanh_toan = now(), han_giu_cho_den = NULL
+                           nhan_vien_thu_id = %s, gio_thanh_toan = now(), han_giu_cho_den = NULL,
+                           van_phong_thu_id = d.id
                    FROM diem_don_tra d
                    WHERE v.diem_don_id = d.id AND d.id = %s AND v.ma_dat_cho = %s
                      AND v.trang_thai = 'giu_cho' AND v.loai_hinh_thanh_toan = 'thanh_toan_tai_quay'
@@ -291,16 +280,18 @@ def thanh_toan_ve_quay(ma_dat_cho: str, van_phong_id: str, nhan_vien_id: str, ph
         release_connection(conn)
 
 
-def huy_ve_quay(ma_dat_cho: str, van_phong_id: str, so_ve_ky_vong: int) -> int:
+def huy_ve_quay(ma_dat_cho: str, van_phong_id: str | None, so_ve_ky_vong: int, ve_ids: list[str] | None = None) -> int:
+    """Hủy các vé giữ chỗ trả tại quầy của lượt (chỉ các vé trong ve_ids nếu có). Số vé đổi khác kỳ vọng thì không hủy gì."""
     conn = get_connection()
     try:
         with conn.cursor() as cur:
             cur.execute(
                 """UPDATE ve v SET trang_thai = 'da_huy', gio_huy = now()
-                   FROM diem_don_tra d WHERE v.diem_don_id = d.id AND d.id = %s
+                   WHERE (%s::uuid IS NULL OR v.diem_don_id = %s::uuid)
                      AND v.ma_dat_cho = %s AND v.trang_thai = 'giu_cho'
-                     AND v.loai_hinh_thanh_toan = 'thanh_toan_tai_quay'""",
-                (van_phong_id, ma_dat_cho),
+                     AND v.loai_hinh_thanh_toan = 'thanh_toan_tai_quay'
+                     AND (%s::uuid[] IS NULL OR v.id = ANY(%s::uuid[]))""",
+                (van_phong_id, van_phong_id, ma_dat_cho, ve_ids, ve_ids),
             )
             so_ve = cur.rowcount
             if so_ve != so_ve_ky_vong:
@@ -491,3 +482,81 @@ def danh_dau_het_han_qua_han() -> list[dict]:
     finally:
         release_connection(conn)
 
+
+def doi_diem_ve(ve_id: str, van_phong_id: str | None, nhan_vien_id: str, diem_don_moi: str, diem_tra_moi: str) -> dict:
+    """Quầy đổi điểm đón / điểm trả của 1 vé (các vé khác cùng lượt giữ nguyên). Chỉ trong cùng khu vực (giá không đổi),
+    vé còn giữ chỗ / đã thanh toán, chuyến chưa khởi hành; ghế phải trống trên đoạn mới. Ghi lịch sử đổi điểm."""
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """SELECT v.id::text, v.chuyen_id::text, v.so_ghe, v.trang_thai, v.han_giu_cho_den, v.kenh_ban,
+                          v.diem_don_id::text, v.diem_tra_id::text, c.trang_thai
+                   FROM ve v JOIN chuyen_xe c ON c.id = v.chuyen_id
+                   WHERE v.id = %s AND (%s::uuid IS NULL OR v.diem_don_id = %s::uuid)
+                   FOR UPDATE OF c, v""",
+                (ve_id, van_phong_id, van_phong_id),
+            )
+            row = cur.fetchone()
+            if row is None:
+                raise KhongTimThay("Không tìm thấy vé")
+            _, chuyen_id, so_ghe, trang_thai, han, kenh_ban, don_cu, tra_cu, tt_chuyen = row
+            now = datetime.datetime.now(datetime.timezone.utc)
+            con_giu = trang_thai == "giu_cho" and (han is None or han > now)
+            if trang_thai != "da_thanh_toan" and not con_giu:
+                raise GiaTriLoi("Chỉ đổi điểm cho vé đang giữ chỗ hoặc đã thanh toán")
+            if han is not None and kenh_ban is None:
+                raise GiaTriLoi("Khách đang thao tác đặt vé trực tuyến, chưa đổi điểm được")
+            if tt_chuyen != "chua_khoi_hanh":
+                raise GiaTriLoi("Chuyến đã khởi hành hoặc đã kết thúc, không đổi điểm đón/trả được")
+            if (diem_don_moi, diem_tra_moi) == (don_cu, tra_cu):
+                raise GiaTriLoi("Điểm đón và điểm trả không thay đổi")
+
+            cur.execute(
+                "SELECT id::text, khu_vuc_id::text, loai, ten FROM diem_don_tra WHERE id = ANY(%s::uuid[])",
+                ([don_cu, tra_cu, diem_don_moi, diem_tra_moi],),
+            )
+            diem = {r[0]: {"khu_vuc": r[1], "loai": r[2], "ten": r[3]} for r in cur.fetchall()}
+            if diem_don_moi not in diem or diem_tra_moi not in diem:
+                raise GiaTriLoi("Điểm đón/trả không tồn tại")
+            if diem[diem_don_moi]["khu_vuc"] != diem[don_cu]["khu_vuc"] or diem[diem_don_moi]["loai"] != "van_phong":
+                raise GiaTriLoi("Điểm đón mới phải là văn phòng cùng khu vực với điểm đón cũ")
+            if diem[diem_tra_moi]["khu_vuc"] != diem[tra_cu]["khu_vuc"]:
+                raise GiaTriLoi("Điểm trả mới phải cùng khu vực với điểm trả cũ (đổi khu vực thì giá vé khác)")
+            hl = _hl_cua_diem(cur, chuyen_id, [diem_don_moi, diem_tra_moi])
+            if diem_don_moi not in hl or diem_tra_moi not in hl or hl[diem_don_moi] >= hl[diem_tra_moi]:
+                raise GiaTriLoi("Điểm đón/trả không hợp lệ với lộ trình chuyến")
+
+            cur.execute(
+                f"""SELECT v.ma_ve FROM ve v
+                    JOIN chuyen_xe c ON c.id = v.chuyen_id
+                    JOIN tuyen_diem_don_tra a ON a.tuyen_id = c.tuyen_id AND a.diem_don_tra_id = v.diem_don_id
+                    JOIN tuyen_diem_don_tra b ON b.tuyen_id = c.tuyen_id AND b.diem_don_tra_id = v.diem_tra_id
+                    WHERE v.chuyen_id = %(chuyen)s AND v.so_ghe = %(ghe)s AND v.id <> %(ve)s AND {_DANG_CHIEM_GHE}
+                      AND (CASE WHEN c.chieu = 'xuoi' THEN a.thu_tu ELSE -a.thu_tu END) < %(tra)s
+                      AND %(don)s < (CASE WHEN c.chieu = 'xuoi' THEN b.thu_tu ELSE -b.thu_tu END)
+                    FOR UPDATE OF v""",
+                {"chuyen": chuyen_id, "ghe": so_ghe, "ve": ve_id, "don": hl[diem_don_moi], "tra": hl[diem_tra_moi]},
+            )
+            if cur.fetchone():
+                raise GiaTriLoi(f"Ghế {so_ghe} đã có khách khác trên đoạn mới, không đổi được")
+
+            cur.execute("UPDATE ve SET diem_don_id = %s, diem_tra_id = %s WHERE id = %s",
+                        (diem_don_moi, diem_tra_moi, ve_id))
+            cur.execute(
+                """INSERT INTO lich_su_doi_diem_ve (ve_id, diem_don_cu_id, diem_tra_cu_id, diem_don_moi_id, diem_tra_moi_id, nhan_vien_id)
+                   VALUES (%s, %s, %s, %s, %s, %s)""",
+                (ve_id, don_cu, tra_cu, diem_don_moi, diem_tra_moi, nhan_vien_id),
+            )
+        conn.commit()
+        return {
+            "ve_id": ve_id, "so_ghe": so_ghe,
+            "diem_don_cu": diem[don_cu]["ten"], "diem_tra_cu": diem[tra_cu]["ten"],
+            "diem_don_moi": diem[diem_don_moi]["ten"], "diem_tra_moi": diem[diem_tra_moi]["ten"],
+            "doi_van_phong": diem_don_moi != don_cu,
+        }
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        release_connection(conn)

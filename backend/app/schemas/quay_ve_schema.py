@@ -27,6 +27,16 @@ class HuyVeRequest(BaseModel):
     ly_do: str | None = Field(default=None, max_length=300)
 
 
+class HuyGiuChoRequest(BaseModel):
+    # Các vé giữ chỗ muốn hủy trong lượt; bỏ trống = mọi vé giữ chỗ còn hủy được của lượt
+    ve_ids: list[UUID] | None = Field(default=None, min_length=1, max_length=60)
+
+
+class DoiDiemVeRequest(BaseModel):
+    diem_don_id: UUID
+    diem_tra_id: UUID
+
+
 class ThongKeQuery(BaseModel):
     tu_ngay: date
     den_ngay: date
