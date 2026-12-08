@@ -5,8 +5,9 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Request
 
 from app.middleware.auth_middleware import NguoiDungHienTai, yeu_cau_vai_tro
-from app.schemas.quay_ve_schema import BanVeRequest, HuyVeRequest, TaoLinkThanhToanRequest, ThanhToanQuayRequest, XacNhanKetQuaVnpayQuayRequest
+from app.schemas.quay_ve_schema import BanVeRequest, DoiDiemVeRequest, HuyGiuChoRequest, HuyVeRequest, TaoLinkThanhToanRequest, ThanhToanQuayRequest, XacNhanKetQuaVnpayQuayRequest
 from app.services import quay_ve_service as service
+from app.services import thong_ke_quay_service
 
 router = APIRouter(prefix="/quay-ve", tags=["quay-ve"])
 NhanVienQuayVe = Annotated[NguoiDungHienTai, Depends(yeu_cau_vai_tro("nhan_vien_quay_ve"))]
@@ -18,10 +19,10 @@ def van_phong_cua_toi(nguoi_dung: NhanVienQuayVe):
 
 
 @router.get("/khu-vuc")
-def khu_vuc(nguoi_dung: NhanVienQuayVe):
+def khu_vuc(nguoi_dung: NhanVienQuayVe, kenh: Literal["tai_quay", "hotline"] = "tai_quay"):
     vp = service.lay_van_phong(nguoi_dung)
     from app.repositories import quay_ve_repository as repo
-    return repo.khu_vuc_co_van_phong(str(vp["id"]))
+    return repo.khu_vuc_tat_ca_van_phong() if kenh == "hotline" else repo.khu_vuc_co_van_phong(str(vp["id"]))
 
 
 @router.get("/tim-chuyen")
@@ -30,18 +31,27 @@ def tim_chuyen(
     diem_di_id: UUID,
     diem_den_id: UUID,
     ngay: date,
+    kenh: Literal["tai_quay", "hotline"] = "tai_quay",
 ):
-    return service.tim_chuyen(nguoi_dung, str(diem_di_id), str(diem_den_id), ngay)
+    return service.tim_chuyen(nguoi_dung, str(diem_di_id), str(diem_den_id), ngay, kenh)
 
 
 @router.get("/chuyen/{chuyen_id}/so-do-ghe")
-def so_do_ghe(chuyen_id: UUID, diem_den_id: UUID, diem_tra_id: UUID, nguoi_dung: NhanVienQuayVe):
-    return service.so_do_ghe(nguoi_dung, str(chuyen_id), str(diem_den_id), str(diem_tra_id))
+def so_do_ghe(chuyen_id: UUID, diem_den_id: UUID, diem_tra_id: UUID, nguoi_dung: NhanVienQuayVe,
+              kenh: Literal["tai_quay", "hotline"] = "tai_quay", diem_don_id: UUID | None = None):
+    return service.so_do_ghe(nguoi_dung, str(chuyen_id), str(diem_den_id), str(diem_tra_id), kenh,
+                             str(diem_don_id) if diem_don_id else None)
 
 
 @router.get("/chuyen/{chuyen_id}/diem-tra")
-def diem_tra(chuyen_id: UUID, diem_den_id: UUID, nguoi_dung: NhanVienQuayVe):
-    return service.diem_tra(nguoi_dung, str(chuyen_id), str(diem_den_id))
+def diem_tra(chuyen_id: UUID, diem_den_id: UUID, nguoi_dung: NhanVienQuayVe,
+             kenh: Literal["tai_quay", "hotline"] = "tai_quay", diem_don_id: UUID | None = None):
+    return service.diem_tra(nguoi_dung, str(chuyen_id), str(diem_den_id), kenh, str(diem_don_id) if diem_don_id else None)
+
+
+@router.get("/chuyen/{chuyen_id}/diem-don")
+def diem_don_hotline(chuyen_id: UUID, diem_di_id: UUID, diem_den_id: UUID, nguoi_dung: NhanVienQuayVe):
+    return service.diem_don_hotline(nguoi_dung, str(chuyen_id), str(diem_di_id), str(diem_den_id))
 
 
 @router.post("/ban-ve", status_code=201)
@@ -63,23 +73,48 @@ def tra_cuu(
     return service.tra_cuu(nguoi_dung, ma_dat_cho, sdt)
 
 
-@router.get("/ve-cho-thanh-toan")
-def ve_cho_thanh_toan(
+@router.get("/luot-ve")
+def danh_sach_luot(
     nguoi_dung: NhanVienQuayVe,
+    tu_khoa: str | None = Query(None, max_length=60),
+    loai_ngay: Literal["dat", "khoi_hanh"] = "dat",
+    tu_ngay: date | None = None,
+    den_ngay: date | None = None,
+    trang_thai: Literal["cho_thanh_toan", "da_thanh_toan", "da_di", "khong_den", "da_huy", "het_han"] | None = None,
+    kenh: Literal["online", "tai_quay", "hotline"] | None = None,
+    phuong_thuc: Literal["tien_mat", "chuyen_khoan", "vnpay"] | None = None,
     trang: int = Query(1, ge=1),
-    kich_thuoc_trang: int = Query(20, ge=1, le=50),
+    kich_thuoc_trang: int = Query(10, ge=1, le=50),
+    pham_vi: Literal["van_phong", "tat_ca"] = "van_phong",
 ):
-    return service.ve_cho_thanh_toan(nguoi_dung, trang, kich_thuoc_trang)
+    return service.danh_sach_luot(nguoi_dung, tu_khoa, loai_ngay, tu_ngay, den_ngay, trang_thai, kenh, phuong_thuc,
+                                  trang, kich_thuoc_trang, pham_vi)
 
 
-@router.get("/ve-da-huy")
-def ve_da_huy(
+# Thống kê quầy vé (chốt 08/12/2026): /thong-ke/khoan-thu khai báo trước /thong-ke/{tab}
+@router.get("/thong-ke/khoan-thu")
+def thong_ke_khoan_thu(
     nguoi_dung: NhanVienQuayVe,
-    ngay: date,
+    tu_ngay: date,
+    den_ngay: date,
     trang: int = Query(1, ge=1),
-    kich_thuoc_trang: int = Query(20, ge=1, le=50),
+    kich_thuoc_trang: int = Query(20, ge=1, le=5000),
+    pham_vi: Literal["van_phong", "cua_toi"] = "van_phong",
 ):
-    return service.ve_da_huy(nguoi_dung, ngay, trang, kich_thuoc_trang)
+    return thong_ke_quay_service.khoan_thu(nguoi_dung, tu_ngay, den_ngay, trang, kich_thuoc_trang, pham_vi)
+
+
+@router.get("/thong-ke/{tab}")
+def thong_ke(
+    tab: Literal["tong-quan", "thu-tien", "ban-ve"],
+    nguoi_dung: NhanVienQuayVe,
+    tu_ngay: date,
+    den_ngay: date,
+    so_sanh_tu: date | None = None,
+    so_sanh_den: date | None = None,
+    pham_vi: Literal["van_phong", "cua_toi"] = "van_phong",
+):
+    return thong_ke_quay_service.thong_ke(nguoi_dung, tab, tu_ngay, den_ngay, so_sanh_tu, so_sanh_den, pham_vi)
 
 
 @router.post("/dat-cho/{ma_dat_cho}/thanh-toan")
@@ -107,8 +142,23 @@ def xac_nhan_vnpay_sandbox(body: XacNhanKetQuaVnpayQuayRequest, nguoi_dung: Nhan
 
 
 @router.post("/dat-cho/{ma_dat_cho}/huy")
-def huy_dat_cho(ma_dat_cho: str, nguoi_dung: NhanVienQuayVe):
-    return service.huy_dat_cho(nguoi_dung, ma_dat_cho)
+def huy_dat_cho(ma_dat_cho: str, nguoi_dung: NhanVienQuayVe, body: HuyGiuChoRequest | None = None):
+    return service.huy_dat_cho(nguoi_dung, ma_dat_cho, [str(x) for x in body.ve_ids] if body and body.ve_ids else None)
+
+
+@router.get("/ve/{ve_id}/diem-co-the-doi")
+def diem_co_the_doi(ve_id: UUID, nguoi_dung: NhanVienQuayVe):
+    return service.diem_co_the_doi(nguoi_dung, ve_id)
+
+
+@router.post("/ve/{ve_id}/doi-diem")
+def doi_diem_ve(ve_id: UUID, body: DoiDiemVeRequest, nguoi_dung: NhanVienQuayVe):
+    return service.doi_diem_ve(nguoi_dung, ve_id, body.diem_don_id, body.diem_tra_id)
+
+
+@router.get("/ve/{ve_id}/lich-su-doi-diem")
+def lich_su_doi_diem(ve_id: UUID, nguoi_dung: NhanVienQuayVe):
+    return service.lich_su_doi_diem(nguoi_dung, ve_id)
 
 
 @router.post("/ve/{ve_id}/huy-hoan-tien")
@@ -123,52 +173,6 @@ def tra_cuu_hoan_tien(
     sdt: str | None = Query(None, min_length=10, max_length=16),
 ):
     return service.tra_cuu_hoan_tien(nguoi_dung, ma_dat_cho, sdt)
-
-
-@router.get("/thong-ke")
-def thong_ke(
-    nguoi_dung: NhanVienQuayVe,
-    tu_ngay: date,
-    den_ngay: date,
-    ma_ve: str | None = Query(None, max_length=32),
-):
-    return service.thong_ke(nguoi_dung, tu_ngay, den_ngay, ma_ve)
-
-
-@router.get("/lich-su-ban-ve")
-def lich_su_ban_ve(
-    nguoi_dung: NhanVienQuayVe,
-    tu_ngay: date,
-    den_ngay: date,
-    trang: int = Query(1, ge=1),
-    kich_thuoc_trang: int = Query(20, ge=1, le=50),
-    ma_ve: str | None = Query(None, max_length=32),
-):
-    return service.lich_su_ban_ve(nguoi_dung, tu_ngay, den_ngay, trang, kich_thuoc_trang, ma_ve)
-
-
-@router.get("/ve-theo-trang-thai")
-def ve_theo_trang_thai(
-    nguoi_dung: NhanVienQuayVe,
-    trang_thai: Literal["giu_cho", "da_huy"],
-    tu_ngay: date,
-    den_ngay: date,
-    trang: int = Query(1, ge=1),
-    kich_thuoc_trang: int = Query(20, ge=1, le=50),
-    ma_ve: str | None = Query(None, max_length=32),
-):
-    return service.ve_theo_trang_thai(nguoi_dung, trang_thai, tu_ngay, den_ngay,
-                                     trang, kich_thuoc_trang, ma_ve)
-
-
-@router.get("/bieu-do-doanh-thu")
-def bieu_do_doanh_thu(
-    nguoi_dung: NhanVienQuayVe,
-    tu_ngay: date,
-    den_ngay: date,
-    ma_ve: str | None = Query(None, max_length=32),
-):
-    return service.bieu_do_doanh_thu(nguoi_dung, tu_ngay, den_ngay, ma_ve)
 
 
 @router.get("/ve/{ve_id}/in")

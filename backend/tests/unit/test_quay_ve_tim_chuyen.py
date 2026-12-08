@@ -26,6 +26,11 @@ def test_tim_chuyen_dung_gio_va_so_ghe_tai_van_phong(monkeypatch):
         {"chuyen_id": "trip-1", "so_ghe": "A2", "hl_don": 2, "hl_tra": 4},
     ])
 
+    monkeypatch.setattr(service.lock_repo, "tim_diem_cua_chuyen", lambda chuyen_id: [
+        {"diem_id": "office-1", "ten": "VP Hà Nội", "loai": "van_phong", "khu_vuc_id": "area-1", "hl": 2},
+        {"diem_id": "drop-1", "ten": "VP điểm cuối", "loai": "van_phong", "khu_vuc_id": "area-2", "hl": 4},
+    ] if chuyen_id == "trip-1" else [])
+
     trips = service.tim_chuyen(user, "area-1", "area-2", None)
 
     assert len(trips) == 1

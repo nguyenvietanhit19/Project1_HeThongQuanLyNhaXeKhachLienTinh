@@ -1,6 +1,12 @@
 from app.db import get_connection, release_connection
 
 
+# Vé đã CHỐT mới hiện ở quầy: đã trả tiền / đặt thành công trả tại quầy (hệ thống xóa hạn giữ khi chốt), hoặc vé do
+# nhân viên lập (kenh_ban). Vé khách đang thao tác online (giữ ghế, chờ trả VNPay, chờ cọc) còn hạn giữ — kể cả khi đã
+# bị hủy / hết hạn giữa chừng (khách bấm ✕, ghế không tích bị nhả, hết 5 phút) — không phải việc của quầy.
+VE_DA_CHOT = "(v.han_giu_cho_den IS NULL OR v.kenh_ban IS NOT NULL)"
+
+
 def _rows(cur, rows=None):
     cols = [d[0] for d in cur.description]
     return [dict(zip(cols, r)) for r in (rows if rows is not None else cur.fetchall())]
@@ -37,6 +43,23 @@ def khu_vuc_co_van_phong(van_phong_id: str) -> list[dict]:
                    )
                    ORDER BY kv.tinh_thanh, kv.ten""",
                 (van_phong_id,),
+            )
+            return _rows(cur)
+    finally:
+        release_connection(conn)
+
+
+def khu_vuc_tat_ca_van_phong() -> list[dict]:
+    """Hotline: mọi khu vực có văn phòng nằm trên ít nhất 1 tuyến (điểm đi / điểm đến bất kỳ)."""
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """SELECT DISTINCT kv.id, kv.ten, kv.tinh_thanh
+                   FROM khu_vuc kv
+                   JOIN diem_don_tra d ON d.khu_vuc_id = kv.id AND d.loai = 'van_phong'
+                   JOIN tuyen_diem_don_tra td ON td.diem_don_tra_id = d.id
+                   ORDER BY kv.tinh_thanh, kv.ten"""
             )
             return _rows(cur)
     finally:
@@ -180,12 +203,8 @@ def diem_tra_thuoc_khu_vuc(diem_tra_id: str, khu_vuc_id: str) -> bool:
         release_connection(conn)
 
 
-def tra_cuu(van_phong_id: str, ma_dat_cho: str | None = None, sdt: str | None = None) -> list[dict]:
-    conn = get_connection()
-    try:
-        with conn.cursor() as cur:
-            cur.execute(
-                """SELECT v.id, v.ma_ve, v.ma_dat_cho, v.so_ghe, v.gia, v.trang_thai, v.gio_huy,
+# Phần SELECT ... FROM ... JOIN dùng chung cho tra cứu theo mã / SĐT và danh sách lượt vé.
+_CHON_VE_QUAY = """SELECT v.id, v.ma_ve, v.ma_dat_cho, v.diem_don_id, v.so_ghe, v.gia, v.trang_thai, v.gio_huy,
                           v.ngay_tao, v.gio_thanh_toan,
                           v.phuong_thuc_thanh_toan, v.loai_hinh_thanh_toan, v.la_ve_dat_coc,
                           v.han_giu_cho_den, v.kenh_ban,
@@ -193,9 +212,11 @@ def tra_cuu(van_phong_id: str, ma_dat_cho: str | None = None, sdt: str | None = 
                           COALESCE(nd.ho_ten, v.ten_khach_vang_lai, '') AS ten_khach,
                           COALESCE(nd.so_dien_thoai, v.sdt_khach_vang_lai, '') AS sdt_khach,
                           nv.ho_ten AS nhan_vien_ban, nv.ma AS ma_nhan_vien_ban,
+                          nv_thu.ho_ten AS nhan_vien_thu, nv_thu.ma AS ma_nhan_vien_thu,
                           vp_ban.ten AS van_phong_nhan_vien_ban,
                           c.id AS chuyen_id, c.ma AS ma_chuyen, c.gio_khoi_hanh,
                           c.trang_thai AS trang_thai_chuyen, c.dang_hoan, c.loai_su_co, c.gio_bat_dau_su_co,
+                          c.chieu, tu.ma AS ma_tuyen,
                           tu.ten AS ten_tuyen, lx.ten AS ten_loai_xe, x.bien_so,
                           dd.ten AS ten_diem_don, dt.ten AS ten_diem_tra,
                           c.gio_khoi_hanh + make_interval(mins =>
@@ -210,6 +231,7 @@ def tra_cuu(van_phong_id: str, ma_dat_cho: str | None = None, sdt: str | None = 
                    FROM ve v
                    LEFT JOIN nguoi_dung nd ON nd.id = v.khach_hang_id
                    LEFT JOIN nguoi_dung nv ON nv.id = v.nhan_vien_ban_id
+                   LEFT JOIN nguoi_dung nv_thu ON nv_thu.id = v.nhan_vien_thu_id
                    LEFT JOIN ho_so_can_bo_diem hs_ban ON hs_ban.nguoi_dung_id = nv.id
                    LEFT JOIN diem_don_tra vp_ban ON vp_ban.id = hs_ban.van_phong_id
                    JOIN chuyen_xe c ON c.id = v.chuyen_id
@@ -223,48 +245,140 @@ def tra_cuu(van_phong_id: str, ma_dat_cho: str | None = None, sdt: str | None = 
                    JOIN (SELECT tuyen_id, MAX(thoi_gian_du_kien_phut) AS tong_phut
                          FROM tuyen_diem_don_tra GROUP BY tuyen_id) tong ON tong.tuyen_id = c.tuyen_id
                    LEFT JOIN lich_su_hoan_tien ht ON ht.ve_id = v.id
-                   WHERE v.diem_don_id = %s
+"""
+
+
+def tra_cuu(van_phong_id: str | None, ma_dat_cho: str | None = None, sdt: str | None = None) -> list[dict]:
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                _CHON_VE_QUAY + f"""                   WHERE (%s::uuid IS NULL OR v.diem_don_id = %s::uuid) AND {VE_DA_CHOT}
                      AND (%s IS NULL OR v.ma_dat_cho = %s)
                      AND (%s IS NULL OR COALESCE(nd.so_dien_thoai, v.sdt_khach_vang_lai) = %s)
                    ORDER BY v.ngay_tao DESC, v.so_ghe
                    LIMIT 100""",
-                (van_phong_id, ma_dat_cho, ma_dat_cho, sdt, sdt),
+                (van_phong_id, van_phong_id, ma_dat_cho, ma_dat_cho, sdt, sdt),
             )
             return _rows(cur)
     finally:
         release_connection(conn)
 
 
-def ve_cho_thanh_toan(van_phong_id: str, trang: int, kich_thuoc_trang: int) -> dict:
-    """Liệt kê từng vé còn ở trạng thái giữ chỗ của văn phòng, không giới hạn theo ngày lập vé."""
+def ve_cua_cac_luot(van_phong_id: str | None, cac_ma_dat_cho: list[str]) -> list[dict]:
+    """Mọi vé đã chốt (đón tại văn phòng) của các mã đặt chỗ cho trước."""
+    if not cac_ma_dat_cho:
+        return []
     conn = get_connection()
     try:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT COUNT(*) FROM ve WHERE diem_don_id = %s AND trang_thai = 'giu_cho'",
-                (van_phong_id,),
+                _CHON_VE_QUAY + f"""                   WHERE (%s::uuid IS NULL OR v.diem_don_id = %s::uuid) AND {VE_DA_CHOT} AND v.ma_dat_cho = ANY(%s)
+                   ORDER BY v.ngay_tao DESC, v.so_ghe""",
+                (van_phong_id, van_phong_id, list(cac_ma_dat_cho)),
             )
-            tong_so = cur.fetchone()[0]
-            cur.execute(
-                """SELECT v.id, v.ma_ve, v.ma_dat_cho, v.so_ghe, v.gia, v.ngay_tao,
-                          v.han_giu_cho_den, v.loai_hinh_thanh_toan,
-                          COALESCE(kh.ho_ten, v.ten_khach_vang_lai, '') AS ten_khach,
-                          COALESCE(kh.so_dien_thoai, v.sdt_khach_vang_lai, '') AS sdt_khach,
-                          c.ma AS ma_chuyen, c.gio_khoi_hanh,
-                          don.ten AS ten_diem_don, tra.ten AS ten_diem_tra
-                   FROM ve v
-                   JOIN chuyen_xe c ON c.id = v.chuyen_id
-                   JOIN diem_don_tra don ON don.id = v.diem_don_id
-                   JOIN diem_don_tra tra ON tra.id = v.diem_tra_id
-                   LEFT JOIN nguoi_dung kh ON kh.id = v.khach_hang_id
-                   WHERE v.diem_don_id = %s AND v.trang_thai = 'giu_cho'
-                   ORDER BY v.ngay_tao DESC, v.id DESC
-                   LIMIT %s OFFSET %s""",
-                (van_phong_id, kich_thuoc_trang, (trang - 1) * kich_thuoc_trang),
-            )
-            return {"tong_so": tong_so, "trang": trang, "kich_thuoc_trang": kich_thuoc_trang, "ve": _rows(cur)}
+            return _rows(cur)
     finally:
         release_connection(conn)
+
+
+# Bỏ dấu tiếng Việt trong SQL (DB không có extension unaccent) để tìm tên gõ không dấu.
+_CO_DAU = "àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ"
+_KHONG_DAU = "a" * 17 + "e" * 11 + "i" * 5 + "o" * 17 + "u" * 11 + "y" * 5 + "d"
+assert len(_CO_DAU) == len(_KHONG_DAU)
+
+
+def bo_dau(chuoi: str) -> str:
+    return chuoi.lower().translate(str.maketrans(_CO_DAU, _KHONG_DAU))
+
+
+TRANG_THAI_LUOT = {
+    "cho_thanh_toan": "co_cho",
+    "da_thanh_toan": "co_da_tt",
+    "da_di": "co_da_di",
+    "khong_den": "co_khong_den",
+    "da_huy": "co_huy",
+    "het_han": "co_het_han",
+}
+
+
+def danh_sach_luot(van_phong_id: str | None, tu_khoa: str | None, loai_ngay: str, tu_ngay, den_ngay,
+                   trang_thai: str | None, kenh: str | None, phuong_thuc: str | None,
+                   trang: int, kich_thuoc_trang: int) -> dict:
+    """Lượt vé (mã đặt chỗ) đón tại văn phòng, mới đặt nhất trước. Lọc theo lượt: lượt khớp nếu có ít nhất 1 vé khớp
+    điều kiện (tìm theo tên / SĐT / mã đặt chỗ / mã vé / mã chuyến, ngày đặt hoặc ngày khởi hành, kênh, phương thức). Trả kèm số
+    lượt theo từng trạng thái (cùng bộ lọc, chưa lọc trạng thái) để làm các tab."""
+    p = {"vp": van_phong_id, "tu": tu_ngay, "den": den_ngay, "limit": kich_thuoc_trang,
+         "offset": (trang - 1) * kich_thuoc_trang}
+    dk_ve = []
+    if tu_khoa:
+        p["kw_ma"] = f"%{tu_khoa.upper()}%"
+        p["kw_ten"] = f"%{bo_dau(tu_khoa)}%"
+        so = "".join(ch for ch in tu_khoa if ch.isdigit())
+        p["kw_sdt"] = f"%{so}%" if len(so) >= 3 else None
+        dk_ve.append("(UPPER(v.ma_dat_cho) LIKE %(kw_ma)s OR UPPER(v.ma_ve) LIKE %(kw_ma)s OR UPPER(c.ma) LIKE %(kw_ma)s"
+                     f" OR translate(lower(COALESCE(nd.ho_ten, v.ten_khach_vang_lai, '')), '{_CO_DAU}', '{_KHONG_DAU}') LIKE %(kw_ten)s"
+                     " OR (%(kw_sdt)s IS NOT NULL AND COALESCE(nd.so_dien_thoai, v.sdt_khach_vang_lai, '') LIKE %(kw_sdt)s))")
+    cot_ngay = "c.gio_khoi_hanh" if loai_ngay == "khoi_hanh" else "v.ngay_tao"
+    if tu_ngay:
+        dk_ve.append(f"({cot_ngay} AT TIME ZONE 'Asia/Ho_Chi_Minh')::date >= %(tu)s")
+    if den_ngay:
+        dk_ve.append(f"({cot_ngay} AT TIME ZONE 'Asia/Ho_Chi_Minh')::date <= %(den)s")
+    if kenh == "online":
+        dk_ve.append("v.kenh_ban IS NULL")
+    elif kenh in ("tai_quay", "hotline"):
+        p["kenh"] = kenh
+        dk_ve.append("v.kenh_ban = %(kenh)s")
+    if phuong_thuc == "tien_mat":
+        dk_ve.append("v.phuong_thuc_thanh_toan = 'tien_mat'")
+    elif phuong_thuc == "chuyen_khoan":
+        dk_ve.append("v.phuong_thuc_thanh_toan = 'chuyen_khoan' AND v.ma_giao_dich_cong_thanh_toan IS NULL")
+    elif phuong_thuc == "vnpay":
+        dk_ve.append("v.ma_giao_dich_cong_thanh_toan IS NOT NULL")
+    khop = " AND ".join(dk_ve) or "true"
+    cte = f"""WITH luot AS (
+                SELECT v.ma_dat_cho, MIN(v.ngay_tao) AS dat_luc,
+                       bool_or({khop}) AS khop,
+                       bool_or(v.trang_thai = 'giu_cho') AS co_cho,
+                       bool_or(v.trang_thai = 'da_thanh_toan') AS co_da_tt,
+                       bool_or(v.trang_thai IN ('da_len_xe', 'da_xuong_xe')) AS co_da_di,
+                       bool_or(v.trang_thai = 'khong_den') AS co_khong_den,
+                       bool_or(v.trang_thai = 'da_huy') AS co_huy,
+                       bool_or(v.trang_thai = 'het_han') AS co_het_han
+                FROM ve v
+                LEFT JOIN nguoi_dung nd ON nd.id = v.khach_hang_id
+                JOIN chuyen_xe c ON c.id = v.chuyen_id
+                WHERE (%(vp)s::uuid IS NULL OR v.diem_don_id = %(vp)s::uuid) AND {VE_DA_CHOT}
+                GROUP BY v.ma_dat_cho
+             )"""
+    cot_trang_thai = TRANG_THAI_LUOT.get(trang_thai or "")
+    loc_trang_thai = f" AND {cot_trang_thai}" if cot_trang_thai else ""
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                cte + """SELECT COUNT(*)::int AS tat_ca,
+                       COUNT(*) FILTER (WHERE co_cho)::int AS cho_thanh_toan,
+                       COUNT(*) FILTER (WHERE co_da_tt)::int AS da_thanh_toan,
+                       COUNT(*) FILTER (WHERE co_da_di)::int AS da_di,
+                       COUNT(*) FILTER (WHERE co_khong_den)::int AS khong_den,
+                       COUNT(*) FILTER (WHERE co_huy)::int AS da_huy,
+                       COUNT(*) FILTER (WHERE co_het_han)::int AS het_han
+                FROM luot WHERE khop""",
+                p,
+            )
+            dem = _rows(cur)[0]
+            cur.execute(
+                cte + f"""SELECT ma_dat_cho, dat_luc FROM luot WHERE khop{loc_trang_thai}
+                ORDER BY dat_luc DESC, ma_dat_cho DESC
+                LIMIT %(limit)s OFFSET %(offset)s""",
+                p,
+            )
+            cac_luot = _rows(cur)
+    finally:
+        release_connection(conn)
+    tong_so = dem[trang_thai] if cot_trang_thai else dem["tat_ca"]
+    return {"tong_so": tong_so, "dem_trang_thai": dem, "cac_luot": cac_luot}
 
 
 def cac_luot_tra_tai_quay_sap_chay() -> list[dict]:
@@ -302,169 +416,6 @@ def cac_luot_tra_tai_quay_sap_chay() -> list[dict]:
         release_connection(conn)
 
 
-def thong_ke(van_phong_id: str, tu_ngay, den_ngay, ma_ve: str | None = None) -> dict:
-    conn = get_connection()
-    try:
-        with conn.cursor() as cur:
-            cur.execute(
-                """SELECT COUNT(*) FILTER (WHERE (v.trang_thai IN ('da_thanh_toan', 'da_len_xe', 'da_xuong_xe') OR (v.trang_thai = 'khong_den' AND v.gio_thanh_toan IS NOT NULL)))::int AS so_ve_da_ban,
-                          COALESCE(SUM(v.gia) FILTER (WHERE (v.trang_thai IN ('da_thanh_toan', 'da_len_xe', 'da_xuong_xe') OR (v.trang_thai = 'khong_den' AND v.gio_thanh_toan IS NOT NULL))), 0)::bigint AS doanh_thu,
-                          COUNT(*) FILTER (WHERE v.trang_thai = 'giu_cho')::int AS so_ve_cho_thanh_toan,
-                          COUNT(*) FILTER (WHERE v.trang_thai = 'da_huy')::int AS so_ve_da_huy,
-                          COUNT(*) FILTER (WHERE (v.trang_thai IN ('da_thanh_toan', 'da_len_xe', 'da_xuong_xe') OR (v.trang_thai = 'khong_den' AND v.gio_thanh_toan IS NOT NULL)) AND v.phuong_thuc_thanh_toan = 'tien_mat')::int AS so_ve_tien_mat,
-                          COUNT(*) FILTER (WHERE (v.trang_thai IN ('da_thanh_toan', 'da_len_xe', 'da_xuong_xe') OR (v.trang_thai = 'khong_den' AND v.gio_thanh_toan IS NOT NULL)) AND v.phuong_thuc_thanh_toan = 'chuyen_khoan')::int AS so_ve_chuyen_khoan,
-                          COALESCE(SUM(v.gia) FILTER (WHERE (v.trang_thai IN ('da_thanh_toan', 'da_len_xe', 'da_xuong_xe') OR (v.trang_thai = 'khong_den' AND v.gio_thanh_toan IS NOT NULL)) AND v.phuong_thuc_thanh_toan = 'tien_mat'), 0)::bigint AS doanh_thu_tien_mat,
-                          COALESCE(SUM(v.gia) FILTER (WHERE (v.trang_thai IN ('da_thanh_toan', 'da_len_xe', 'da_xuong_xe') OR (v.trang_thai = 'khong_den' AND v.gio_thanh_toan IS NOT NULL)) AND v.phuong_thuc_thanh_toan = 'chuyen_khoan'), 0)::bigint AS doanh_thu_chuyen_khoan,
-                          COUNT(*) FILTER (WHERE (v.trang_thai IN ('da_thanh_toan', 'da_len_xe', 'da_xuong_xe') OR (v.trang_thai = 'khong_den' AND v.gio_thanh_toan IS NOT NULL)) AND v.kenh_ban = 'tai_quay')::int AS so_ve_tai_quay,
-                          COUNT(*) FILTER (WHERE (v.trang_thai IN ('da_thanh_toan', 'da_len_xe', 'da_xuong_xe') OR (v.trang_thai = 'khong_den' AND v.gio_thanh_toan IS NOT NULL)) AND v.kenh_ban = 'hotline')::int AS so_ve_hotline,
-                          COUNT(*) FILTER (WHERE (v.trang_thai IN ('da_thanh_toan', 'da_len_xe', 'da_xuong_xe') OR (v.trang_thai = 'khong_den' AND v.gio_thanh_toan IS NOT NULL)) AND v.kenh_ban IS NULL)::int AS so_ve_truc_tuyen,
-                          COALESCE(SUM(v.gia) FILTER (WHERE (v.trang_thai IN ('da_thanh_toan', 'da_len_xe', 'da_xuong_xe') OR (v.trang_thai = 'khong_den' AND v.gio_thanh_toan IS NOT NULL)) AND v.kenh_ban = 'tai_quay'), 0)::bigint AS doanh_thu_tai_quay,
-                          COALESCE(SUM(v.gia) FILTER (WHERE (v.trang_thai IN ('da_thanh_toan', 'da_len_xe', 'da_xuong_xe') OR (v.trang_thai = 'khong_den' AND v.gio_thanh_toan IS NOT NULL)) AND v.kenh_ban = 'hotline'), 0)::bigint AS doanh_thu_hotline,
-                          COALESCE(SUM(v.gia) FILTER (WHERE (v.trang_thai IN ('da_thanh_toan', 'da_len_xe', 'da_xuong_xe') OR (v.trang_thai = 'khong_den' AND v.gio_thanh_toan IS NOT NULL)) AND v.kenh_ban IS NULL), 0)::bigint AS doanh_thu_truc_tuyen
-                   FROM ve v
-                   WHERE v.diem_don_id = %s
-                     AND v.ngay_tao >= (%s::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')
-                     AND v.ngay_tao < ((%s::date + 1)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')
-                     AND (%s::text IS NULL OR v.ma_ve ILIKE %s::text)""",
-                (van_phong_id, tu_ngay, den_ngay, ma_ve, f"%{ma_ve}%" if ma_ve else None),
-            )
-            return _rows(cur)[0]
-    finally:
-        release_connection(conn)
-
-
-def lich_su_ban_ve(van_phong_id: str, tu_ngay, den_ngay, trang: int, kich_thuoc_trang: int, ma_ve: str | None = None) -> dict:
-    conn = get_connection()
-    try:
-        with conn.cursor() as cur:
-            dieu_kien = """v.diem_don_id = %s
-                AND (v.trang_thai IN ('da_thanh_toan', 'da_len_xe', 'da_xuong_xe') OR (v.trang_thai = 'khong_den' AND v.gio_thanh_toan IS NOT NULL))
-                AND v.ngay_tao >= (%s::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')
-                AND v.ngay_tao < ((%s::date + 1)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')
-                AND (%s::text IS NULL OR v.ma_ve ILIKE %s::text)"""
-            mau_ma_ve = f"%{ma_ve}%" if ma_ve else None
-            tham_so = (van_phong_id, tu_ngay, den_ngay, ma_ve, mau_ma_ve)
-            cur.execute(f"SELECT COUNT(*) FROM ve v WHERE {dieu_kien}", tham_so)
-            tong_so = cur.fetchone()[0]
-            cur.execute(
-                f"""SELECT v.id, v.ma_ve, v.ma_dat_cho, v.ngay_tao, v.gio_thanh_toan,
-                           v.so_ghe, v.gia, v.trang_thai, v.phuong_thuc_thanh_toan,
-                           v.kenh_ban, COALESCE(kh.ho_ten, v.ten_khach_vang_lai, '') AS ten_khach,
-                           COALESCE(kh.so_dien_thoai, v.sdt_khach_vang_lai, '') AS sdt_khach,
-                           nv.ho_ten AS nhan_vien_ban, c.ma AS ma_chuyen, c.gio_khoi_hanh,
-                           don.ten AS ten_diem_don, tra.ten AS ten_diem_tra
-                    FROM ve v
-                    JOIN chuyen_xe c ON c.id = v.chuyen_id
-                    JOIN diem_don_tra don ON don.id = v.diem_don_id
-                    JOIN diem_don_tra tra ON tra.id = v.diem_tra_id
-                    LEFT JOIN nguoi_dung kh ON kh.id = v.khach_hang_id
-                    LEFT JOIN nguoi_dung nv ON nv.id = v.nhan_vien_ban_id
-                    WHERE {dieu_kien}
-                    ORDER BY v.ngay_tao DESC, v.id DESC
-                    LIMIT %s OFFSET %s""",
-                (*tham_so, kich_thuoc_trang, (trang - 1) * kich_thuoc_trang),
-            )
-            return {"tong_so": tong_so, "trang": trang, "kich_thuoc_trang": kich_thuoc_trang, "ve": _rows(cur)}
-    finally:
-        release_connection(conn)
-
-
-def ve_da_huy(van_phong_id: str, ngay, trang: int, kich_thuoc_trang: int) -> dict:
-    """Chi tiết chỉ số vé lập trong ngày hiện đã hủy tại văn phòng này."""
-    conn = get_connection()
-    try:
-        with conn.cursor() as cur:
-            dieu_kien = """v.diem_don_id = %s AND v.trang_thai = 'da_huy'
-                AND v.ngay_tao >= (%s::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')
-                AND v.ngay_tao < ((%s::date + 1)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')"""
-            params = (van_phong_id, ngay, ngay)
-            cur.execute(f"SELECT COUNT(*) FROM ve v WHERE {dieu_kien}", params)
-            tong_so = int(cur.fetchone()[0])
-            cur.execute(
-                f"""SELECT v.id, v.ma_ve, v.ma_dat_cho, v.so_ghe, v.gia, v.ngay_tao, v.gio_huy,
-                           COALESCE(kh.ho_ten, v.ten_khach_vang_lai, '') AS ten_khach,
-                           COALESCE(kh.so_dien_thoai, v.sdt_khach_vang_lai, '') AS sdt_khach,
-                           c.ma AS ma_chuyen, c.gio_khoi_hanh,
-                           don.ten AS ten_diem_don, tra.ten AS ten_diem_tra
-                    FROM ve v
-                    JOIN chuyen_xe c ON c.id = v.chuyen_id
-                    JOIN diem_don_tra don ON don.id = v.diem_don_id
-                    JOIN diem_don_tra tra ON tra.id = v.diem_tra_id
-                    LEFT JOIN nguoi_dung kh ON kh.id = v.khach_hang_id
-                    WHERE {dieu_kien}
-                    ORDER BY v.gio_huy DESC NULLS LAST, v.ngay_tao DESC, v.id DESC
-                    LIMIT %s OFFSET %s""",
-                (*params, kich_thuoc_trang, (trang - 1) * kich_thuoc_trang),
-            )
-            return {"tong_so": tong_so, "trang": trang, "kich_thuoc_trang": kich_thuoc_trang, "ve": _rows(cur)}
-    finally:
-        release_connection(conn)
-
-
-def ve_theo_trang_thai(
-    van_phong_id: str, trang_thai: str, tu_ngay, den_ngay, trang: int, kich_thuoc_trang: int,
-    ma_ve: str | None = None,
-) -> dict:
-    """Chi tiết vé chờ/hủy khớp ngày lập vé, mã vé và văn phòng của thống kê."""
-    if trang_thai not in ("giu_cho", "da_huy"):
-        raise ValueError("Trạng thái vé không hợp lệ")
-    conn = get_connection()
-    try:
-        with conn.cursor() as cur:
-            dieu_kien = """v.diem_don_id = %s AND v.trang_thai = %s
-                AND v.ngay_tao >= (%s::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')
-                AND v.ngay_tao < ((%s::date + 1)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')
-                AND (%s::text IS NULL OR v.ma_ve ILIKE %s::text)"""
-            mau_ma_ve = f"%{ma_ve}%" if ma_ve else None
-            params = (van_phong_id, trang_thai, tu_ngay, den_ngay, ma_ve, mau_ma_ve)
-            cur.execute(f"SELECT COUNT(*) FROM ve v WHERE {dieu_kien}", params)
-            tong_so = int(cur.fetchone()[0])
-            cur.execute(
-                f"""SELECT v.id, v.ma_ve, v.ma_dat_cho, v.so_ghe, v.gia, v.ngay_tao,
-                           v.gio_huy, v.han_giu_cho_den, v.loai_hinh_thanh_toan,
-                           COALESCE(kh.ho_ten, v.ten_khach_vang_lai, '') AS ten_khach,
-                           COALESCE(kh.so_dien_thoai, v.sdt_khach_vang_lai, '') AS sdt_khach,
-                           c.ma AS ma_chuyen, c.gio_khoi_hanh,
-                           don.ten AS ten_diem_don, tra.ten AS ten_diem_tra
-                    FROM ve v
-                    JOIN chuyen_xe c ON c.id = v.chuyen_id
-                    JOIN diem_don_tra don ON don.id = v.diem_don_id
-                    JOIN diem_don_tra tra ON tra.id = v.diem_tra_id
-                    LEFT JOIN nguoi_dung kh ON kh.id = v.khach_hang_id
-                    WHERE {dieu_kien}
-                    ORDER BY v.ngay_tao DESC, v.id DESC
-                    LIMIT %s OFFSET %s""",
-                (*params, kich_thuoc_trang, (trang - 1) * kich_thuoc_trang),
-            )
-            return {"tong_so": tong_so, "trang": trang, "kich_thuoc_trang": kich_thuoc_trang, "ve": _rows(cur)}
-    finally:
-        release_connection(conn)
-
-
-def bieu_do_doanh_thu(van_phong_id: str, tu_ngay, den_ngay, ma_ve: str | None, nhom: str) -> list[dict]:
-    """Doanh thu và số vé đã bán theo ngày/tháng trong cùng phạm vi của thống kê."""
-    if nhom not in ("day", "month"):
-        raise ValueError("Nhóm thời gian không hợp lệ")
-    conn = get_connection()
-    try:
-        with conn.cursor() as cur:
-            cur.execute(
-                f"""SELECT date_trunc('{nhom}', v.ngay_tao AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS moc,
-                           COUNT(*)::int AS so_ve, COALESCE(SUM(v.gia), 0)::bigint AS doanh_thu
-                    FROM ve v
-                    WHERE v.diem_don_id = %s
-                      AND (v.trang_thai IN ('da_thanh_toan', 'da_len_xe', 'da_xuong_xe') OR (v.trang_thai = 'khong_den' AND v.gio_thanh_toan IS NOT NULL))
-                      AND v.ngay_tao >= (%s::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')
-                      AND v.ngay_tao < ((%s::date + 1)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')
-                      AND (%s::text IS NULL OR v.ma_ve ILIKE %s::text)
-                    GROUP BY 1 ORDER BY 1""",
-                (van_phong_id, tu_ngay, den_ngay, ma_ve, f"%{ma_ve}%" if ma_ve else None),
-            )
-            return _rows(cur)
-    finally:
-        release_connection(conn)
-
-
 def danh_sach_hoan_tien(van_phong_id: str, ma_dat_cho: str | None = None, sdt: str | None = None) -> list[dict]:
     conn = get_connection()
     try:
@@ -486,7 +437,8 @@ def danh_sach_hoan_tien(van_phong_id: str, ma_dat_cho: str | None = None, sdt: s
         release_connection(conn)
 
 
-def ve_va_chuyen(ve_id: str, van_phong_id: str) -> dict | None:
+def ve_va_chuyen(ve_id: str, van_phong_id: str | None) -> dict | None:
+    """van_phong_id = None: vé của mọi văn phòng (thao tác từ xa qua hotline)."""
     conn = get_connection()
     try:
         with conn.cursor() as cur:
@@ -523,10 +475,77 @@ def ve_va_chuyen(ve_id: str, van_phong_id: str) -> dict | None:
                    JOIN (SELECT tuyen_id, MAX(thoi_gian_du_kien_phut) AS tong_phut
                          FROM tuyen_diem_don_tra GROUP BY tuyen_id) tong ON tong.tuyen_id = c.tuyen_id
                    LEFT JOIN lich_su_hoan_tien ht ON ht.ve_id = v.id
-                   WHERE v.id = %s AND v.diem_don_id = %s""",
-                (ve_id, van_phong_id),
+                   WHERE v.id = %s AND (%s::uuid IS NULL OR v.diem_don_id = %s::uuid)""",
+                (ve_id, van_phong_id, van_phong_id),
             )
             result = _rows(cur)
             return result[0] if result else None
+    finally:
+        release_connection(conn)
+
+
+def diem_co_the_doi(ve_id: str, van_phong_id: str | None) -> dict | None:
+    """Vé (thuộc văn phòng) + các điểm đón (văn phòng cùng khu vực điểm đón cũ) và điểm trả (cùng khu vực điểm trả cũ)
+    trên lộ trình chuyến, theo thứ tự chạy, kèm giờ dự kiến."""
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """SELECT v.id, v.ma_ve, v.so_ghe, v.diem_don_id, v.diem_tra_id, c.id AS chuyen_id, c.chieu,
+                          dd.khu_vuc_id AS kv_don, dt.khu_vuc_id AS kv_tra
+                   FROM ve v JOIN chuyen_xe c ON c.id = v.chuyen_id
+                   JOIN diem_don_tra dd ON dd.id = v.diem_don_id
+                   JOIN diem_don_tra dt ON dt.id = v.diem_tra_id
+                   WHERE v.id = %s AND (%s::uuid IS NULL OR v.diem_don_id = %s::uuid)""",
+                (ve_id, van_phong_id, van_phong_id),
+            )
+            rows = _rows(cur)
+            if not rows:
+                return None
+            ve = rows[0]
+            cur.execute(
+                """SELECT d.id, d.ten, d.loai, d.khu_vuc_id,
+                          CASE WHEN c.chieu = 'xuoi' THEN tdt.thu_tu ELSE -tdt.thu_tu END AS hl,
+                          c.gio_khoi_hanh + make_interval(mins =>
+                              CASE WHEN c.chieu = 'xuoi' THEN tdt.thoi_gian_du_kien_phut
+                                   ELSE tong.tong_phut - tdt.thoi_gian_du_kien_phut END) AS gio_du_kien
+                   FROM chuyen_xe c
+                   JOIN tuyen_diem_don_tra tdt ON tdt.tuyen_id = c.tuyen_id
+                   JOIN diem_don_tra d ON d.id = tdt.diem_don_tra_id
+                   JOIN (SELECT tuyen_id, MAX(thoi_gian_du_kien_phut) AS tong_phut
+                         FROM tuyen_diem_don_tra GROUP BY tuyen_id) tong ON tong.tuyen_id = c.tuyen_id
+                   WHERE c.id = %s AND d.khu_vuc_id IN (%s, %s)
+                   ORDER BY hl""",
+                (ve["chuyen_id"], ve["kv_don"], ve["kv_tra"]),
+            )
+            diem = _rows(cur)
+            return {
+                **ve,
+                "diem_don": [d for d in diem if d["khu_vuc_id"] == ve["kv_don"] and d["loai"] == "van_phong"],
+                "diem_tra": [d for d in diem if d["khu_vuc_id"] == ve["kv_tra"]],
+            }
+    finally:
+        release_connection(conn)
+
+
+def lich_su_doi_diem(ve_id: str) -> list[dict]:
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """SELECT ls.thoi_diem, dd_cu.ten AS diem_don_cu, dt_cu.ten AS diem_tra_cu,
+                          dd_moi.ten AS diem_don_moi, dt_moi.ten AS diem_tra_moi,
+                          nv.ho_ten AS nhan_vien, nv.ma AS ma_nhan_vien
+                   FROM lich_su_doi_diem_ve ls
+                   JOIN diem_don_tra dd_cu ON dd_cu.id = ls.diem_don_cu_id
+                   JOIN diem_don_tra dt_cu ON dt_cu.id = ls.diem_tra_cu_id
+                   JOIN diem_don_tra dd_moi ON dd_moi.id = ls.diem_don_moi_id
+                   JOIN diem_don_tra dt_moi ON dt_moi.id = ls.diem_tra_moi_id
+                   JOIN nguoi_dung nv ON nv.id = ls.nhan_vien_id
+                   WHERE ls.ve_id = %s
+                   ORDER BY ls.thoi_diem DESC""",
+                (ve_id,),
+            )
+            return _rows(cur)
     finally:
         release_connection(conn)

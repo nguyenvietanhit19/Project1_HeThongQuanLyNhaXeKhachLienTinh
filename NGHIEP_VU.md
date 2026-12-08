@@ -253,7 +253,7 @@ da_thanh_toan   ← từ đây KHÔNG còn đường quay lại het_han/hủy do
 
 ## 7. Chính sách hoàn tiền
 
-**Không có cơ chế đổi vé.** Vé đã `da_thanh_toan` **không thể hủy hoặc đổi để lấy lại tiền**, bất kể còn bao lâu tới giờ khởi hành — khách đổi ý sau khi đã trả tiền coi như mất vé. **Chuyến đã lên lịch luôn chạy — không có khái niệm nhà xe chủ động hủy vì ít khách, và cũng không bao giờ hủy hẳn vì hết xe thay thế (trước giờ chạy lẫn giữa đường do lỗi nhà xe)** (mục 1, mục 3.3, mục 4) — hết xe chỉ khiến chuyến hoãn/chờ để tiếp tục tìm xe, luôn tìm được cuối cùng. Chỉ **sự cố khách quan giữa đường** (thiên tai, sạt lở, bão lũ, tai nạn gây tắc đường...) mới có khả năng thực sự không thể hoàn thành. Hệ thống có **3 trường hợp hoàn tiền**, đều đi kèm hủy vé (chốt lại 07/12/2026 — **bỏ** trường hợp "hoàn 100% khi chờ quá 3 tiếng mà vẫn chở tiếp"):
+**Không có cơ chế đổi vé** (đổi chuyến / đổi khu vực). Ngoại lệ duy nhất: quầy được **đổi điểm đón / điểm trả trong cùng khu vực** (mục 8.4 điểm 5) — giá không đổi nên không phải thu thêm / hoàn. Vé đã `da_thanh_toan` **không thể hủy hoặc đổi để lấy lại tiền**, bất kể còn bao lâu tới giờ khởi hành — khách đổi ý sau khi đã trả tiền coi như mất vé. **Chuyến đã lên lịch luôn chạy — không có khái niệm nhà xe chủ động hủy vì ít khách, và cũng không bao giờ hủy hẳn vì hết xe thay thế (trước giờ chạy lẫn giữa đường do lỗi nhà xe)** (mục 1, mục 3.3, mục 4) — hết xe chỉ khiến chuyến hoãn/chờ để tiếp tục tìm xe, luôn tìm được cuối cùng. Chỉ **sự cố khách quan giữa đường** (thiên tai, sạt lở, bão lũ, tai nạn gây tắc đường...) mới có khả năng thực sự không thể hoàn thành. Hệ thống có **3 trường hợp hoàn tiền**, đều đi kèm hủy vé (chốt lại 07/12/2026 — **bỏ** trường hợp "hoàn 100% khi chờ quá 3 tiếng mà vẫn chở tiếp"):
 
 | Trường hợp | Hoàn tiền | Vé có bị hủy không |
 |---|---|---|
@@ -336,12 +336,17 @@ Phụ xe là **người duy nhất trong đội vận hành thao tác trực ti�
 
 ### 8.4. Nhân viên quầy vé (`nhan_vien_quay_ve`)
 
-Chỉ thao tác trong phạm vi văn phòng mình được gán.
+**Phạm vi theo văn phòng** (chốt 08/12/2026): khách gọi hotline không biết máy đang nối tới văn phòng nào, nên các việc làm **từ xa** áp dụng cho vé của **mọi văn phòng** — tra cứu / xem chi tiết, đặt hotline cho chuyến và văn phòng đón bất kỳ, hủy giữ chỗ, đổi điểm đón / trả, hủy nhận hoàn. Các việc cần khách **có mặt** chỉ làm ở **văn phòng khách đã chọn làm điểm đón**: thu tiền và in vé cứng; bán tại quầy thì điểm đón luôn là văn phòng mình. Người tiếp nhận ghi trên vé luôn là nhân viên đã đặt (VD nhân viên văn phòng A đặt hộ, khách đón ở văn phòng B → vẫn ghi nhân viên A) để truy xuất.
 
 1. Bán vé trực tiếp cho khách vãng lai tại quầy (không cần tài khoản khách hàng) — nhập tên + SĐT, chọn ghế, thu tiền (tiền mặt hoặc chuyển khoản QR VNPay), tạo vé `da_thanh_toan` ngay, in vé cứng đưa khách luôn.
-2. **Bán vé qua hotline**: nhận cuộc gọi, thực hiện y hệt luồng bán tại quầy (điểm 1) thay khách qua điện thoại — khác biệt duy nhất là khách **chưa cầm vé cứng ngay** (họ sẽ ra đúng văn phòng đã chọn làm điểm đón để nhận trước giờ khởi hành, theo điểm 3 dưới).
-3. **In vé cứng cho khách đã đặt online/hotline khi họ ra văn phòng nhận** (mục 8.1 điểm 5) — tra theo mã đặt chỗ hoặc SĐT, xác minh đúng người. Nếu vé đang ở `giu_cho` (khách chọn "thanh toán tại quầy", mục 3.4/6) → **thu tiền trước** (tiền mặt hoặc chuyển khoản QR VNPay), chuyển `da_thanh_toan`, rồi mới in; nếu vé đã `da_thanh_toan` từ trước (thanh toán ngay online, hoặc đã thu qua hotline) → in thẳng. **Thu tiền mặt không chặn theo giờ** (chốt 27/11/2026): vé còn `giu_cho` và chuyến chưa `hoan_thanh`/`da_huy` là thu được — kể cả chuyến trễ/hoãn hay đã sát giờ — vì phụ xe linh động đợi khách; xe rời điểm đón và phụ xe tích khách không đến thì vé thành `khong_den`, không thu nữa. Vé `khong_den` chỉ in được nếu trước đó đã thu tiền. Đây là bước bắt buộc trước khi khách có thể lên xe (phụ xe chỉ xác nhận dựa trên vé cứng, mục 8.2).
+2. **Bán vé qua hotline**: nhận cuộc gọi, thực hiện y hệt luồng bán tại quầy (điểm 1) thay khách qua điện thoại — khác biệt là **hotline chỉ giữ chỗ, mọi vé thanh toán tại quầy** (không link VNPay, không đặt cọc; đặt 1 hay nhiều vé do nhân viên quyết định — chốt 08/12/2026) và khách **chưa cầm vé cứng ngay** (họ sẽ ra đúng văn phòng đã chọn làm điểm đón để nhận trước giờ khởi hành, theo điểm 3 dưới). Hotline chọn được **điểm đi bất kỳ** và **văn phòng đón bất kỳ** trên chuyến (thuộc khu vực điểm đi), không bị giới hạn ở văn phòng của nhân viên nghe máy.
+3. **In vé cứng cho khách đã đặt online/hotline khi họ ra văn phòng nhận** (mục 8.1 điểm 5) — tra theo mã đặt chỗ hoặc SĐT, xác minh đúng người. Nếu vé đang ở `giu_cho` (khách chọn "thanh toán tại quầy", mục 3.4/6) → **thu tiền trước** (tiền mặt hoặc chuyển khoản vào tài khoản nhà xe — khách quét QR ngân hàng ngoài hệ thống, nhân viên kiểm tra nhận đủ rồi xác nhận), chuyển `da_thanh_toan`, rồi mới in; nếu vé đã `da_thanh_toan` từ trước (thanh toán ngay online) → in thẳng. Quầy chỉ thấy vé đã chốt — vé khách đang thao tác dở trên web (chưa bấm thanh toán, hoặc đã bấm ✕ bỏ) không hiện khi tra SĐT. **Thu tiền (tiền mặt hay chuyển khoản) không chặn theo giờ** (chốt 27/11/2026): vé còn `giu_cho` và chuyến chưa `hoan_thanh`/`da_huy` là thu được — kể cả chuyến trễ/hoãn hay đã sát giờ — vì phụ xe linh động đợi khách; xe rời điểm đón và phụ xe tích khách không đến thì vé thành `khong_den`, không thu nữa. Vé `khong_den` chỉ in được nếu trước đó đã thu tiền. Đây là bước bắt buộc trước khi khách có thể lên xe (phụ xe chỉ xác nhận dựa trên vé cứng, mục 8.2).
 4. **Hỗ trợ đăng ký tài khoản cho khách tại quầy** (mục 2.1) — dành cho khách không rành thao tác email/OTP (VD người lớn tuổi): nhập giúp thông tin đăng ký, đọc/nhập hộ mã OTP nếu khách đọc được mã trên điện thoại/hộp thư của họ. Với khách hoàn toàn không muốn/không thể dùng email, vẫn luôn có lựa chọn **mua vé không cần tài khoản** (điểm 1) — không bắt buộc ai cũng phải có tài khoản mới mua được vé.
+5. **Đổi điểm đón / điểm trả cho từng vé** (chốt 08/12/2026) — khách ra quầy hoặc gọi hotline muốn lên / xuống ở điểm khác: nhân viên chọn **đúng vé cần đổi** (các vé khác cùng mã đặt chỗ giữ nguyên). Chỉ đổi **trong cùng khu vực** (điểm đón mới là văn phòng cùng khu vực điểm đón cũ, điểm trả mới cùng khu vực điểm trả cũ) nên giá vé không đổi, không thu thêm / hoàn; muốn sang khu vực khác thì hủy và đặt vé mới. Vé `giu_cho` hoặc `da_thanh_toan`, chuyến **chưa khởi hành** (xe đã chạy thì phụ xe xử lý ngoài hệ thống); ghế phải còn trống trên đoạn mới. Đổi điểm đón sang văn phòng khác thì vé chuyển sang quầy văn phòng đó. Mỗi lần đổi lưu lịch sử (ai đổi, lúc nào, điểm cũ → mới — `lich_su_doi_diem_ve`); khách đã cầm vé cứng thì in lại vé.
+6. **Trang Thống kê** (chốt 08/12/2026 — gộp trang Tổng quan + Thống kê cũ; đăng nhập vào tab Tổng quan). Thanh lọc chung: kỳ Ngày / Tuần / Tháng / Tùy chọn (so với kỳ trước cùng loại; kỳ đang dở so với cùng số ngày đã qua) + phạm vi **Cả văn phòng** / **Của tôi**; xuất Excel. Nhân viên cùng văn phòng xem được số của nhau (bảng chốt ca).
+   - **Tổng quan**: tiền quầy đã thu (tiền mặt / chuyển khoản), vé đã bán, đang chờ thu, hủy / hết hạn, không đến; khối **Cần xử lý** (lượt chờ thu đã quá giờ đón / đón trong 2 giờ tới / muộn hơn, chuyến hoãn hoặc gặp sự cố có khách đón tại văn phòng); biểu đồ tiền thu; danh sách lượt chờ thu và chuyến đón tại văn phòng từ 0h hôm nay tới hết hôm nay (hoặc 12 giờ tới nếu muộn hơn) — bấm mở Tra cứu đã lọc sẵn. Tự làm mới mỗi phút.
+   - **Thu tiền & đối soát**: tiền quầy tính theo **ngày thu** và **văn phòng đã thu** (`ve.van_phong_thu_id`), kể cả vé sau đó bị hủy (tiền đã vào két; hoàn do kế toán); khách trả online qua VNPay ghi riêng, không tính vào két. Bảng chốt ca theo nhân viên thu, chi tiết từng lượt thu (phân trang).
+   - **Bán vé**: theo **ngày đặt** trên vé đã chốt; phạm vi văn phòng = vé đón tại văn phòng (mọi kênh), "của tôi" = vé mình tiếp nhận kể cả đặt hộ văn phòng khác. Theo kênh, giờ cao điểm (0–23h), kết quả giữ chỗ hotline, tuyến bán chạy, theo nhân viên tiếp nhận (có cột đặt hộ văn phòng khác).
 
 **Không xử lý hoàn tiền** (kể cả khi khách ra quầy/gọi hotline hỏi) — vé trả qua chuyển khoản được hoàn tự động qua cổng, còn vé trả tiền mặt do `ke_toan` chủ động liên hệ và chuyển khoản (mục 7, UC-22, mục 8.8). Nhân viên quầy vé chỉ có quyền **tra cứu (xem, không sửa)** tình trạng hoàn tiền theo mã đặt chỗ/SĐT để trả lời khách khi được hỏi (VD "đang chờ kế toán xử lý" / "đã chuyển khoản ngày X") — không tự xử lý hay đổi trạng thái; nếu khách phàn nàn chờ quá lâu thì báo lên `quan_ly`.
 
@@ -695,7 +700,7 @@ Mỗi use case dưới đây viết theo cùng khuôn: **Actor / Tiền điều 
   3. Chọn chuyến, chọn ghế trên sơ đồ.
   4. Nhập tên + SĐT khách vãng lai (hoặc tra theo tài khoản nếu khách đã có).
   5. Chọn điểm đón + điểm trả cụ thể.
-  6. Hỏi khách trả bằng tiền mặt hay chuyển khoản QR (VNPay) — thu tiền, vé chuyển `da_thanh_toan` (`loai_hinh_thanh_toan = 'thanh_toan_tai_quay'`, `phuong_thuc_thanh_toan` ghi đúng lựa chọn của khách; nếu chuyển khoản thì đợi webhook VNPay xác nhận trước khi chuyển trạng thái, lưu `ma_giao_dich_cong_thanh_toan`).
+  6. Hỏi khách trả bằng tiền mặt hay chuyển khoản — thu tiền, vé chuyển `da_thanh_toan` ngay (`loai_hinh_thanh_toan = 'thanh_toan_tai_quay'`, `phuong_thuc_thanh_toan` ghi đúng lựa chọn). Chuyển khoản: khách quét mã QR tài khoản ngân hàng của nhà xe (ngoài hệ thống), nhân viên kiểm tra tài khoản đã nhận đủ rồi xác nhận (chốt 08/12/2026, bỏ QR VNPay tại quầy).
   7. In vé cứng, đưa cho khách (dẫn sang UC-12 khi khách lên xe).
 - **Hậu điều kiện**: Vé `da_thanh_toan`, khách cầm vé cứng ngay.
 
@@ -705,29 +710,27 @@ Mỗi use case dưới đây viết theo cùng khuôn: **Actor / Tiền điều 
 - **Tiền điều kiện**: Đã đăng nhập; khách gọi điện đặt vé, không có mặt trực tiếp.
 - **Luồng chính** (mục 8.4 điểm 2):
   1. Nhận cuộc gọi từ khách.
-  2. Tìm chuyến theo điểm đi/đến/ngày.
+  2. Chuyển sang chế độ "Đặt qua hotline", tìm chuyến theo điểm đi (khu vực bất kỳ) / điểm đến / ngày.
   3. Chọn chuyến, chọn ghế trên sơ đồ.
   4. Nhập tên + SĐT khách.
-  5. Chọn điểm đón + điểm trả cụ thể.
-  6. Thỏa thuận với khách qua điện thoại: trả ngay hay hẹn ra quầy trả sau — vé luôn tạo với `loai_hinh_thanh_toan = 'thanh_toan_tai_quay'` (kênh nhân viên hỗ trợ, không phải khách tự đặt online) bất kể chọn nhánh nào dưới đây.
-- **Luồng rẽ nhánh**:
-  - Khách đồng ý trả ngay qua điện thoại → nhân viên gửi link/mã QR thanh toán VNPay cho khách (SMS/Zalo) → khách tự bấm/quét từ xa → VNPay báo thành công (webhook) → vé `da_thanh_toan`, `phuong_thuc_thanh_toan = 'chuyen_khoan'`, lưu `ma_giao_dich_cong_thanh_toan` → kết thúc, dẫn sang UC-11.
-  - Khách hẹn trả tiền khi ra lấy vé → vé `giu_cho`, `phuong_thuc_thanh_toan` để trống (chọn lúc UC-11 khi thực sự thu tiền) → kết thúc, dẫn sang UC-11 (nơi thu tiền).
-- **Hậu điều kiện**: Vé được tạo (`giu_cho` hoặc `da_thanh_toan`), khách chưa cầm vé cứng.
+  5. Chọn văn phòng đón (văn phòng bất kỳ trên chuyến, thuộc khu vực điểm đi — khách sẽ ra đó trả tiền, nhận vé) + điểm trả cụ thể.
+  6. Giữ chỗ: vé tạo `giu_cho`, `loai_hinh_thanh_toan = 'thanh_toan_tai_quay'`, `phuong_thuc_thanh_toan` để trống (chọn lúc UC-11 khi thực sự thu tiền) → dẫn sang UC-11.
+- **Quy tắc (chốt 08/12/2026)**: hotline **chỉ giữ chỗ, mọi vé thanh toán tại quầy** — không gửi link VNPay, không đặt cọc, không giới hạn số vé hay tổng tiền trong hệ thống. Cho khách đặt 1 hay nhiều vé là do nhân viên quyết định theo nghiệp vụ bên ngoài (VD khách quen, gọi xác nhận lại).
+- **Hậu điều kiện**: Vé `giu_cho`, khách chưa cầm vé cứng; người tiếp nhận ghi là nhân viên đã đặt, kể cả khi văn phòng đón là văn phòng khác.
 
 ### UC-11. In vé cứng cho khách đặt online/hotline
 
 - **Actor**: Nhân viên quầy vé.
-- **Tiền điều kiện**: Vé đang `giu_cho` (từ UC-05 nhánh B hoặc UC-09, chưa thanh toán) hoặc `da_thanh_toan` (từ UC-05 nhánh A hoặc UC-09 đã trả qua điện thoại). Với vé `giu_cho`: chuyến chưa `hoan_thanh`/`da_huy` — **không chặn theo giờ khởi hành** (kể cả chuyến trễ/hoãn), chỉ hết thu được khi xe rời điểm đón và phụ xe tích khách không đến.
+- **Tiền điều kiện**: Vé đang `giu_cho` (từ UC-05 nhánh B hoặc UC-09, chưa thanh toán) hoặc `da_thanh_toan` (từ UC-05 nhánh A). Với vé `giu_cho`: chuyến chưa `hoan_thanh`/`da_huy` — **không chặn theo giờ khởi hành** (kể cả chuyến trễ/hoãn), chỉ hết thu được khi xe rời điểm đón và phụ xe tích khách không đến.
 - **Luồng chính** (mục 8.1 điểm 5, mục 8.4 điểm 3):
-  1. Khách ra đúng văn phòng điểm đón đã chọn, cung cấp mã đặt chỗ hoặc SĐT.
+  1. Khách ra đúng văn phòng điểm đón đã chọn, cung cấp mã đặt chỗ hoặc SĐT. Chỉ nhân viên văn phòng điểm đón mới thu tiền / in được vé (văn phòng khác chỉ xem).
   2. Nhân viên tra cứu vé.
   3. Xác minh đúng người (đối chiếu tên/SĐT).
   4. Kiểm tra trạng thái vé.
   5. In vé cứng, đưa cho khách.
 - **Luồng rẽ nhánh**:
   - Tại bước 2: không tìm thấy → xác minh lại thông tin → kết thúc/thử lại.
-  - Tại bước 4: vé đang `giu_cho` → hỏi khách trả bằng tiền mặt hay chuyển khoản QR, thu tiền → ghi nhận `phuong_thuc_thanh_toan` tương ứng (và `ma_giao_dich_cong_thanh_toan` nếu chuyển khoản) → chuyển `da_thanh_toan` → sang bước 5.
+  - Tại bước 4: vé đang `giu_cho` → hỏi khách trả bằng tiền mặt hay chuyển khoản (quét QR tài khoản nhà xe ngoài hệ thống, nhân viên kiểm tra đã nhận đủ), thu tiền → ghi nhận `phuong_thuc_thanh_toan` tương ứng → chuyển `da_thanh_toan` → sang bước 5. Lượt khách đang trả VNPay trực tuyến thì quầy không thu.
   - Tại bước 4: vé đã `da_thanh_toan` → sang thẳng bước 5.
   - Tại bước 4: vé đã `het_han`/`khong_den` → báo khách vé không còn hiệu lực, không thể lấy → kết thúc (khách phải đặt lại từ đầu).
 - **Hậu điều kiện**: Khách cầm vé cứng, đủ điều kiện lên xe (UC-12).
