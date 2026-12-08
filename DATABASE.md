@@ -365,6 +365,7 @@ Bảng trung tâm của toàn hệ thống — chịu trách nhiệm cho cơ ch�
 | `phuong_thuc_thanh_toan` | TEXT NULLABLE, CHECK IN (`tien_mat`, `chuyen_khoan`) | Mô tả **trả bằng gì** — chỉ có giá trị khi vé đã thực sự thu tiền (`gio_thanh_toan` được set). Với `loai_hinh_thanh_toan = 'thanh_toan_ngay'` luôn tự động `= 'chuyen_khoan'` (bản chất qua VNPay); với `'thanh_toan_tai_quay'` do nhân viên quầy chọn lúc thu tiền (tiền mặt hoặc đưa QR VNPay cho khách quét) |
 | `ma_giao_dich_cong_thanh_toan` | TEXT NULLABLE | Mã giao dịch phía VNPay, set ngay khi `phuong_thuc_thanh_toan = 'chuyen_khoan'` và thanh toán thành công (webhook trả về) — dùng để gọi API hoàn tiền của VNPay sau này (mục 7), kết hợp với `gio_thanh_toan` làm ngày giao dịch gốc. `NULL` nếu trả tiền mặt |
 | `ma_tham_chieu_vnpay` | TEXT NULLABLE | Mã giao dịch (`vnp_TxnRef`) của lần tạo đường dẫn thanh toán VNPay gần nhất cho vé trả ngay — để hệ thống tự hỏi VNPay (truy vấn giao dịch) kết quả của lượt đang chờ khi thông báo IPN không tới. Khác `ma_giao_dich_cong_thanh_toan` (mã do VNPay cấp sau khi trả tiền xong) |
+| `van_phong_thu_id` | UUID NULLABLE, FK → `diem_don_tra(id)` | Văn phòng **đã thu tiền** vé tại quầy (tiền mặt / chuyển khoản) — ghi lúc thu, không đổi khi vé đổi điểm đón sau đó; `NULL` nếu chưa thu hoặc khách trả online qua VNPay. Dùng cho thống kê tiền quầy / chốt ca (`NGHIEP_VU.md` mục 8.4 điểm 6). Migration `20261208_1100_ve_van_phong_thu.sql` (điền lại cho vé cũ theo điểm đón lúc thu, dựa vào `lich_su_doi_diem_ve`) |
 | `da_nhac_sap_di` | BOOLEAN NOT NULL DEFAULT false | Vé đã được nhắc "sắp đến giờ đi" (thông báo cho khách, job `quet_nhac_sap_di`) — để mỗi vé chỉ nhắc đúng 1 lần |
 | `trang_thai` | TEXT NOT NULL DEFAULT `'giu_cho'`, CHECK IN (`giu_cho`, `het_han`, `da_thanh_toan`, `da_len_xe`, `da_xuong_xe`, `khong_den`, `da_huy`) | Đúng vòng đời ở mục 5 |
 | `gio_bat_dau_dem_han` | TIMESTAMPTZ NULLABLE | Set khi khách **tới màn thanh toán** (mục 3.4 bước 6) — `NULL` nghĩa là ghế đã khóa nhưng chưa bắt đầu tính giờ |
@@ -403,6 +404,21 @@ Ghi lại **mỗi lần hoàn tiền thực sự xảy ra** — tách khỏi vò
 UNIQUE: (`ve_id`) — 1 vé chỉ hoàn tiền đúng 1 lần (không có cơ chế hoàn nhiều đợt). Ràng buộc này cũng là lưới an toàn khi bấm 2 lần (phụ xe / quầy hủy nhận hoàn, điều độ viên hủy chuyến quay về sau khi vài khách đã tự hủy nhận hoàn — `ON CONFLICT DO NOTHING`, không hoàn trùng).
 
 **Index nên đánh thêm**: `(trang_thai) WHERE trang_thai = 'cho_xu_ly'` — dùng cho màn hình "danh sách hoàn tiền đang chờ xử lý" của `ke_toan`, phạm vi toàn hệ thống (mục 8.8 `NGHIEP_VU.md`).
+
+### 4.2. `lich_su_doi_diem_ve`
+
+Mỗi lần `nhan_vien_quay_ve` đổi điểm đón / điểm trả của **1 vé** ghi 1 dòng (migration `20261208_1000_lich_su_doi_diem_ve.sql`, chốt 08/12/2026 — `NGHIEP_VU.md` mục 8.4 điểm 5). `ve.diem_don_id` / `ve.diem_tra_id` luôn là điểm hiện tại; bảng này giữ điểm cũ để đối soát khi khách phàn nàn.
+
+| Cột | Kiểu | Ghi chú |
+|---|---|---|
+| `id` | UUID PK | |
+| `ve_id` | UUID NOT NULL, FK → `ve(id)` | |
+| `diem_don_cu_id`, `diem_tra_cu_id` | UUID NOT NULL, FK → `diem_don_tra(id)` | Điểm trước khi đổi |
+| `diem_don_moi_id`, `diem_tra_moi_id` | UUID NOT NULL, FK → `diem_don_tra(id)` | Điểm sau khi đổi |
+| `nhan_vien_id` | UUID NOT NULL, FK → `nguoi_dung(id)` | Nhân viên quầy thực hiện |
+| `thoi_diem` | TIMESTAMPTZ NOT NULL DEFAULT now() | |
+
+Index: `(ve_id, thoi_diem)`. Ràng buộc nghiệp vụ kiểm ở tầng repository (cùng transaction khóa chuyến + ghế như bán vé): cùng khu vực với điểm cũ (giá theo cặp khu vực nên không đổi), điểm đón mới là văn phòng, đúng thứ tự lộ trình, ghế trống trên đoạn mới, vé `giu_cho` / `da_thanh_toan`, chuyến `chua_khoi_hanh`.
 
 ---
 
