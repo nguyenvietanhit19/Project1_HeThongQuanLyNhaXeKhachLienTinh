@@ -8,13 +8,44 @@ Nhật ký các nhánh do **Vanh** làm (cùng Claude Code): vấn đề, lý do
 
 | # | Nhánh | PR | Thời gian | Trạng thái | Nội dung chính |
 |---|---|---|---|---|---|
-| 1 | `feature/vanh-su-co-va-dieu-do` | — | 29/11 03:39 – 30/11 | **Đã push, chờ merge** | Điều độ viên 4 tab (Tổng quan, Điều hành, Gán xe, Tra cứu); gỡ xe; đổi xe khi đã quá giờ; báo / bỏ hoãn; phụ xe báo xe hỏng trước giờ chạy, gọi điều độ viên, xem diễn biến xử lý |
+| 0 | `feature/vanh-sua-loi-su-co` | — | 07/12 – nay | **Đang làm, chưa merge** | Sửa lỗi xử lý sự cố: trang Điều hành cập nhật real-time khi phụ xe đổi trạng thái hành trình; quy tắc sự cố giữa đường mới (hủy nhận hoàn từ 2 tiếng, bỏ hoàn 3 tiếng, hủy chuyến quay về) |
+| 1 | `feature/vanh-su-co-va-dieu-do` | #71 | 29/11 03:39 – 30/11 | Đã merge | Điều độ viên 4 tab (Tổng quan, Điều hành, Gán xe, Tra cứu); gỡ xe; đổi xe khi đã quá giờ; báo / bỏ hoãn; phụ xe báo xe hỏng trước giờ chạy, gọi điều độ viên, xem diễn biến xử lý |
 | 2 | `feature/vanh-phan-quyen-vai-tro` | #70 | 29/11 02:53 – 03:38 | Đã merge | Quản lý chỉ giám sát, không làm thay vai trò khác; nút "Nhắc điều độ viên phụ trách" |
 | 3 | `feature/vanh-tra-cuu-bien-che` | #69 | 29/11 02:03 – 02:52 | Đã merge | Tra cứu ai thuộc xe nào, tuyến nào; Tổng quan quản lý nhân sự; hộp chi tiết hồ sơ, thêm ảnh |
 | 4 | `feature/vanh-xu-ly-su-co` | #68 | 26/11 08:34 – 29/11 02:01 | Đã merge | Tìm kiếm, bộ lọc trang Gán xe; "không đến" do phụ xe xác nhận, bỏ 2 job tự động |
 | 5 | `feature/vanh-cai-thien-quan-ly` | #67 | 25/11 22:17 – 26/11 08:11 | Đã merge | Trang Thống kê của quản lý; nền trắng, bóng thẻ, sidebar nhóm |
 
 Tổng hợp việc còn mở của mọi nhánh ở [mục 6](#6-việc-còn-mở-tổng-hợp).
+
+---
+
+## 0. `feature/vanh-sua-loi-su-co`: sửa lỗi xử lý sự cố
+
+- **Tạo nhánh từ:** `main` tại `64ef1dd` (PR #71), 07/12.
+- **Trạng thái:** chưa commit.
+
+| Thời gian | Việc | Kết quả |
+|---|---|---|
+| 07/12 | Dọn DB dev để Vanh test lại: xóa 6 chuyến chưa khởi hành 01–02/12 (không vé, không hàng) | Giữ 142 chuyến hoàn thành + 1 chuyến demo đã hủy. Đã sao lưu. Chỉ DB dev |
+| 07/12 | Vanh: phụ xe cập nhật hành trình nhưng cột "Đang chạy" của điều độ viên không nhảy real-time, phải tải lại | **Đã làm** (dưới) |
+| 07/12 | Vanh: gặp sự cố thì phụ xe không còn xem được thông tin chuyến | Nguyên nhân: trang ẩn hẳn khối Hành trình, hàng trên xe khi `gap_su_co`. **Đã làm** cùng quy tắc mới (dưới) |
+| 07/12 | Vanh bàn lại nghiệp vụ sự cố giữa đường | **Chốt:** lỗi nhà xe — khách chỉ được hủy nhận hoàn 100% khi xe dừng từ ≥ 2 tiếng (tính từ giờ xe dừng; áp dụng cả khách trên xe lẫn khách chờ điểm đầu / điểm sau; **phụ xe thao tác tại chỗ**), chưa đủ 2 tiếng mà vẫn xuống thì không hoàn; **bỏ hoàn sau 3 tiếng** (khách chờ tiếp không hoàn). Khách quan — không hoàn, khách tự xuống là quyền của họ; không đi tiếp được thì **hủy chuyến, xe quay về theo lộ trình**, trả khách về đúng điểm đã lên, trả hàng về đúng văn phòng gửi, hoàn 100% vé chưa tới nơi. **Đã sửa `NGHIEP_VU.md`** (mục 4, 5, 7, 8.2 điểm 7, 8.6 điểm 4, UC-19, UC-41, ma trận) **+ sơ đồ AD_UC19, AD_UC41, sơ đồ lớp**. Vanh duyệt → **đã code** (dưới) |
+
+**Real-time trang Điều hành**
+- **Nguyên nhân:** WebSocket chỉ đẩy *thông báo dạng chữ* (báo sự cố, báo trễ…); xuất phát, bắt đầu di chuyển, tới điểm, khách lên / xuống không gửi gì; trang Điều hành chỉ tự tải lại mỗi 30 giây.
+- **Sửa:** sau **mọi thao tác ghi thành công của phụ xe trên 1 chuyến** (một dependency chung cho router `/phu-xe`, không sửa từng route; thao tác lỗi hoặc chỉ xem thì không gửi), máy chủ gửi **tín hiệu** `chuyen_cap_nhat` qua WebSocket cho điều độ viên phụ trách tuyến (tuyến chưa có ai → mọi điều độ viên). Tín hiệu không lưu thông báo, không làm phiền chuông. Chuông thông báo nhận và phát lại cho trang; **trang Điều hành tải lại bảng ngay** (gom các tín hiệu liền nhau thành 1 lần), **hộp chi tiết đang mở đúng chuyến đó tự làm mới**, **Tổng quan** cập nhật số liệu.
+- **File:** mới `backend/app/services/cap_nhat_truc_tiep_service.py`; sửa `services/websocket_manager.py` (thêm `gui_su_kien_sync`), `routes/phu_xe.py`, `quan-ly/thong-bao.js` (dùng chung mọi vai trò cán bộ — tin dạng chữ vẫn xử lý như cũ), `dieu-do/dieu-hanh.js`, `dieu-do/dd-chuyen.js`, `dieu-do/thong-ke.js`, tăng phiên bản script ở 4 trang điều độ; `ARCHITECTURE.md` mục 6.
+- **Kiểm tra:** unit test 1.358 đạt (19 lỗi có sẵn); **WebSocket thật** trên bản sao DB (đã xóa) 5/5 — phụ xe xuất phát → điều độ viên nhận tín hiệu sau ~0,07 giây; chỉ xem (GET) và thao tác bị lỗi không gửi; báo trễ có cả thông báo lẫn tín hiệu; báo sự cố gửi trạng thái gặp sự cố; giao diện giả lập 4/4 (tín hiệu → bảng tải lại, gom 2 tín hiệu thành 1, không tải lại chuông; thông báo chữ vẫn như cũ). Chưa xem trên trình duyệt thật.
+
+**Quy tắc sự cố giữa đường mới (chốt 07/12/2026)**
+- **CSDL:** migration `20261207_1000_su_co_huy_hoan_2_tieng_quay_ve.sql` — `chuyen_xe.quay_ve_tu_luc`, `quay_ve_xong_luc`; 6 loại diễn biến mới (giữ loại cũ cho dữ liệu cũ). Đã chạy trên DB dev.
+- **Phụ xe (khi gặp sự cố):** trang chuyến **vẫn hiện hành trình** (chỉ xem, đánh dấu "xe gặp sự cố sau điểm này", không nút đi tiếp), khách trên xe + khách chờ điểm sau (có SĐT), hàng trên xe. Mỗi vé 1 nút: dưới 2 tiếng (lỗi nhà xe) hoặc khách quan → **"Khách xuống giữa đường"** (khách đang trên xe, `da_xuong_xe`, không hoàn); lỗi nhà xe đủ 2 tiếng → **"Khách hủy, hoàn 100%"** (khách trên xe hoặc đang chờ, `da_huy` + hoàn `loi_nha_xe_giua_duong`, thử hoàn VNPay ngay như quầy) — lúc này không cho ghi "xuống không hoàn" nữa. Hộp xác nhận nói rõ hoàn / không hoàn. Dòng gợi ý ghi giờ đủ 2 tiếng.
+- **Điều độ viên:** bỏ nút "Hoàn 100% (chờ quá 3 tiếng)" (+ API `hoan-tien-cho-lau`); thẻ lỗi nhà xe đủ 2 tiếng có nhắc "khách được hủy vé nhận hoàn 100%". Khách quan: "Hủy phần còn lại" → **"Hủy chuyến, quay về"** (API `huy-chuyen-quay-ve`): chuyến `da_huy` ngay, hoàn 100% mọi vé đã trả chưa tới nơi, vé chưa lên + giữ chỗ hủy, **khách trên xe giữ "đang trên xe" tới khi được trả về**; thẻ chuyến **nằm ở cột Đang chạy, nhãn "Đang quay về"** tới khi phụ xe xác nhận xong. Đổi nguyên nhân bị chặn khi đã có vé được hoàn vì sự cố.
+- **Phụ xe (đang quay về):** bảng **"Chuyến đã hủy — xe quay về"** nhóm theo điểm, **điểm gần nhất trước** (ngược lộ trình): khách lên ở điểm nào trả ở đó ("Đã trả khách"), hàng gửi từ văn phòng nào trả về đó ("Đã trả hàng" — đơn về `cho_van_chuyen`, gỡ khỏi chuyến, lịch sử đơn ghi đúng phụ xe; xử lý tiếp do nhóm gửi hàng). Hết khách / hàng mới bấm được **"Đã quay về xong"**. "Chuyến của tôi" hiện "Đã hủy — đang quay về"; chuyến sau của xe hiện "Chờ xe quay về" và **không xuất phát được** (xe vẫn bận, cũng không được chọn làm xe thay).
+- **Quầy (UC-41):** sự cố lỗi nhà xe chỉ hủy nhận hoàn được khi xe dừng **đủ 2 tiếng**, gồm cả khách đang trên xe (trước: bất kỳ lúc nào, chỉ vé chưa lên xe). Chuyến hoãn giữ nguyên.
+- **File:** backend `su_co_giua_duong_service.py` / `_repository.py` (thay `huy_phan_con_lai`, `hoan_tien_cho_lau`), `routes/phu_xe.py` (5 API mới), `routes/dieu_do.py`, `dieu_do_service.py` / `_repository.py`, `chuyen_xe_service.py` / `_repository.py`, `don_hang_repository.py` (thêm `diem_gui_id` cho hàng của chuyến), `quay_ve_service.py` / `_repository.py`, `lich_su_hoan_tien_repository.py`, schema; giao diện `dieu-do/dd-chuyen.js`, `phu-xe/chuyen-dang-chay.html`, `phu-xe/chuyen-cua-toi.html`, `phu-xe/phu-xe-moi.css`; tài liệu `DATABASE.md`, `ARCHITECTURE.md` (bảng việc tự động).
+- **Kiểm tra:** unit test 1.363 đạt (19 lỗi có sẵn; viết lại `test_su_co_giua_duong.py`: 15 bài); **HTTP thật trên bản sao DB (đã xóa) 33/33** — lỗi nhà xe: dưới 2 tiếng hủy hoàn bị chặn, khách xuống `da_xuong_xe` không hoàn, đủ 2 tiếng khách trên xe hủy được + hoàn đúng lý do, bấm lại bị chặn, vé giữ chỗ không hoàn, quầy hủy cho khách chờ khi đủ 2 tiếng / chặn khi dưới 2 tiếng, thẻ nhắc 2 tiếng, chặn đổi nguyên nhân, API 3 tiếng đã bỏ; khách quan: không hủy hoàn, hủy chuyến → `da_huy` + khách trên xe giữ nguyên + 3 vé hoàn, cột Đang chạy, "Chuyến của tôi", xe bận, chưa trả hết thì chưa xong, trả khách / hàng, lịch sử đơn, quay về xong → xe hết bận, diễn biến đủ; **giao diện giả lập 27/27** + các bài cũ (sự cố, nhóm A, phụ xe, real-time) vẫn đạt. **Chưa xem trên trình duyệt thật.**
+- **Chưa làm:** thống kê quản lý chưa tách "chuyến hủy giữa đường" khỏi chuyến hủy khác; `nhan_su_van_hanh_repository` (cho nghỉ việc) và `xe_repository` (đếm chuyến chưa kết thúc) chưa coi "đang quay về" là chưa kết thúc — code của người khác, để báo lại.
 
 ---
 

@@ -197,11 +197,12 @@ chua_khoi_hanh   ← KHÔNG BAO GIỜ hủy vì lý do kinh doanh (ít/không c�
                                                          ├─ [Hỏng nhẹ, phụ xe/tài xế tự sửa được tại chỗ] → KHÔNG báo sự cố, vẫn dang_chay (trễ đáng kể thì phụ xe "Báo trễ" — chỉ báo khách + điều độ viên)
                                                          ├─ [Xe không tự đi tiếp được: phụ xe báo, chọn nguyên nhân, ghi giờ xe dừng — UC-17] → gap_su_co (loai_su_co = loi_nha_xe / loi_khach_quan)
                                                          │      ├─ [loi_nha_xe — điều xe thay thế, LUÔN tìm được cuối cùng, không có khái niệm "không thể tiếp tục" — UC-19]
-                                                         │      │      ├─ [Khách chủ động yêu cầu hủy nhận hoàn — mục 7, UC-41] → vé đó chuyển da_huy, hoàn 100%, HẾT nghĩa vụ phục vụ (chuyến vẫn tiếp tục xử lý cho khách khác)
-                                                         │      │      ├─ [Xe đã dừng từ ≥3 tiếng, điều độ viên quyết định hoàn — UC-19] → hoàn 100%, vé VẪN da_thanh_toan / da_len_xe (không hủy, vẫn được chở tiếp miễn phí)
+                                                         │      │      ├─ [Khách muốn rời xe, xe dừng CHƯA đủ 2 tiếng] → khách được xuống, KHÔNG hoàn (phụ xe ghi "khách xuống giữa đường")
+                                                         │      │      ├─ [Khách muốn hủy, xe dừng từ ≥2 tiếng, chưa chạy tiếp — UC-41] → vé da_huy, hoàn 100%, HẾT nghĩa vụ phục vụ (phụ xe thao tác tại chỗ)
+                                                         │      │      ├─ [Khách đồng ý chờ] → không hoàn gì, tiếp tục được chở tới nơi
                                                          │      │      └─ [Xe thay đã tới (hoặc tự sửa được) — phụ xe hoặc điều độ viên bấm "chạy tiếp"] → quay lại dang_chay
-                                                         │      ├─ [loi_khach_quan, vẫn còn khả năng hoàn thành] → chờ tại chỗ, KHÔNG có lựa chọn hoàn nào (bất khả kháng) → khi xong "chạy tiếp", quay lại dang_chay, không hoàn
-                                                         │      └─ [loi_khach_quan, điều độ viên xác nhận thực sự không thể hoàn thành nữa, ghi lý do] → da_huy → UC-19 (hoàn 100% cho vé chưa xuống xe, không tính theo đoạn đã đi — dù lỗi khách quan, vì dịch vụ chắc chắn không được cung cấp)
+                                                         │      ├─ [loi_khach_quan, vẫn còn khả năng hoàn thành] → chờ tại chỗ, KHÔNG hoàn (bất khả kháng); khách muốn tự xuống là quyền của họ, không hoàn → khi xong "chạy tiếp", quay lại dang_chay
+                                                         │      └─ [loi_khach_quan, điều độ viên xác nhận thực sự không thể đi tiếp, ghi lý do — UC-19] → da_huy + "đang quay về": xe quay lại THEO LỘ TRÌNH, trả từng khách về đúng điểm đã lên, trả hàng về đúng văn phòng gửi; hoàn 100% vé chưa tới nơi
                                                          └─ [Phụ xe xác nhận đến điểm cuối] → hoan_thanh
 ```
 
@@ -223,10 +224,10 @@ da_thanh_toan   ← từ đây KHÔNG còn đường quay lại het_han/hủy do
   ├─ [Phụ xe xác nhận khách xuất trình vé cứng lúc lên xe — mục 8.2] → da_len_xe
   │     └─ [Phụ xe xác nhận khách đã xuống đúng điểm trả — mục 8.2] → da_xuong_xe (kết thúc vòng đời vé)
   ├─ [Xe rời điểm đón, phụ xe xác nhận khách không đến] → khong_den (không hoàn tiền)
-  ├─ [Chuyến gặp sự cố khách quan giữa đường, điều độ viên xác nhận không thể hoàn thành được nữa — UC-19] → da_huy (hoàn 100%, mục 7 — chuyến không bao giờ bị hủy vì lý do ít khách hay vì hết xe thay thế, mục 1)
-  ├─ [Ngoại lệ: chuyến gặp sự cố do lỗi nhà xe giữa đường, đang chờ xử lý, khách chủ động không muốn/không thể chờ — UC-41] → da_huy (hoàn 100%)
+  ├─ [Chuyến gặp sự cố khách quan, điều độ viên hủy chuyến (không thể đi tiếp) — UC-19] → da_huy, hoàn 100% (mục 7). Khách đang trên xe được chở quay về đúng điểm đã lên rồi mới xuống; khách chưa lên → da_huy ngay
+  ├─ [Ngoại lệ: chuyến gặp sự cố do lỗi nhà xe giữa đường, xe đã dừng từ ≥2 tiếng, chưa chạy tiếp, khách không muốn/không thể chờ — UC-41] → da_huy (hoàn 100%) — áp dụng cả vé đang trên xe (da_len_xe) lẫn vé đang chờ ở điểm sau
   ├─ [Ngoại lệ: chuyến đang "hoãn" trước giờ chạy do hết xe thay thế (mục 3.3), khách chủ động không muốn/không thể chờ — UC-41] → da_huy (hoàn 100%)
-  └─ [Chuyến gặp sự cố lỗi nhà xe giữa đường, xe đã dừng từ ≥3 tiếng, khách không chủ động hủy — UC-19] → VẪN da_thanh_toan / da_len_xe (không đổi trạng thái) — điều độ viên quyết định hoàn 100%, tiếp tục được chở miễn phí khi có xe
+  └─ [Khách tự rời xe giữa đường khi KHÔNG được hoàn (lỗi nhà xe chưa đủ 2 tiếng, hoặc sự cố khách quan) — phụ xe ghi nhận] → da_xuong_xe (đã dùng dịch vụ tới đây, không hoàn — chốt 07/12/2026)
 ```
 
 ---
@@ -252,20 +253,22 @@ da_thanh_toan   ← từ đây KHÔNG còn đường quay lại het_han/hủy do
 
 ## 7. Chính sách hoàn tiền
 
-**Không có cơ chế đổi vé.** Vé đã `da_thanh_toan` **không thể hủy hoặc đổi để lấy lại tiền**, bất kể còn bao lâu tới giờ khởi hành — khách đổi ý sau khi đã trả tiền coi như mất vé. **Chuyến đã lên lịch luôn chạy — không có khái niệm nhà xe chủ động hủy vì ít khách, và cũng không bao giờ hủy hẳn vì hết xe thay thế (trước giờ chạy lẫn giữa đường do lỗi nhà xe)** (mục 1, mục 3.3, mục 4) — hết xe chỉ khiến chuyến hoãn/chờ để tiếp tục tìm xe, luôn tìm được cuối cùng. Chỉ **sự cố khách quan giữa đường** (thiên tai, sạt lở...) mới có khả năng thực sự không thể hoàn thành. Vì vậy hệ thống có **4 trường hợp hoàn tiền** — 3 trường hợp đầu đi kèm hủy vé, riêng trường hợp thứ 4 hoàn tiền nhưng **vẫn tiếp tục phục vụ**:
+**Không có cơ chế đổi vé.** Vé đã `da_thanh_toan` **không thể hủy hoặc đổi để lấy lại tiền**, bất kể còn bao lâu tới giờ khởi hành — khách đổi ý sau khi đã trả tiền coi như mất vé. **Chuyến đã lên lịch luôn chạy — không có khái niệm nhà xe chủ động hủy vì ít khách, và cũng không bao giờ hủy hẳn vì hết xe thay thế (trước giờ chạy lẫn giữa đường do lỗi nhà xe)** (mục 1, mục 3.3, mục 4) — hết xe chỉ khiến chuyến hoãn/chờ để tiếp tục tìm xe, luôn tìm được cuối cùng. Chỉ **sự cố khách quan giữa đường** (thiên tai, sạt lở, bão lũ, tai nạn gây tắc đường...) mới có khả năng thực sự không thể hoàn thành. Hệ thống có **3 trường hợp hoàn tiền**, đều đi kèm hủy vé (chốt lại 07/12/2026 — **bỏ** trường hợp "hoàn 100% khi chờ quá 3 tiếng mà vẫn chở tiếp"):
 
 | Trường hợp | Hoàn tiền | Vé có bị hủy không |
 |---|---|---|
-| Chuyến gặp sự cố **khách quan** giữa đường (thiên tai, sạt lở...), điều độ viên xác nhận thực sự không thể hoàn thành được nữa (mục 3.3/4, UC-19) | Hoàn 100% — dịch vụ chắc chắn không được cung cấp, khác với việc "không bồi thường vì trễ" | Có, `da_huy` |
-| Chuyến gặp sự cố do **lỗi nhà xe** giữa đường, khách chủ động không muốn/không thể chờ (UC-41) | Hoàn 100%, hết nghĩa vụ phục vụ | Có, `da_huy` |
+| Chuyến gặp sự cố **khách quan** giữa đường, điều độ viên xác nhận không thể đi tiếp → **hủy chuyến, xe quay về theo lộ trình** (mục 3.3/4, UC-19) | Hoàn 100% cho vé **chưa tới nơi** (đang trên xe hoặc chưa lên) — dịch vụ chắc chắn không được cung cấp | Có, `da_huy` |
+| Chuyến gặp sự cố do **lỗi nhà xe** giữa đường, **xe đã dừng từ ≥ 2 tiếng** (tính từ giờ xe dừng phụ xe ghi khi báo) và chưa chạy tiếp, khách không muốn/không thể chờ (UC-41) — áp dụng cả khách **đang trên xe** lẫn khách **chờ ở điểm sau** | Hoàn 100%, hết nghĩa vụ phục vụ | Có, `da_huy` |
 | Chuyến đang **"hoãn"** trước giờ chạy do chưa tìm được xe thay thế kịp (mục 3.3), khách chủ động không muốn/không thể chờ (UC-41) | Hoàn 100% | Có, `da_huy` |
-| Chuyến gặp sự cố do **lỗi nhà xe** giữa đường kéo dài **≥ 3 tiếng** (tính từ lúc xe dừng) vẫn chưa xử lý xong, khách **không** chủ động yêu cầu hủy (UC-19 — mốc 3 tiếng chỉ là điều kiện, **điều độ viên quyết định bấm hoàn**, không có job tự động) | Hoàn 100% — bù đắp vì để khách chờ quá lâu do lỗi nhà xe | **Không** — vé vẫn `da_thanh_toan`, tiếp tục được chở miễn phí khi có xe |
 
-**Cả 4 trường hợp trên đều hoàn đúng 100% — không có cơ chế hoàn theo tỷ lệ chặng đường đã đi/chưa đi.** Kể cả khi chuyến đã đi được một phần hành trình trước khi gặp sự cố, khách vẫn được hoàn đủ 100%, không trừ theo đoạn đã đi — đơn giản hóa có chủ đích: không cần tính toán phức tạp theo từng đoạn. 3 trường hợp đầu là ngoại lệ **duy nhất** cho phép hủy vé `da_thanh_toan`.
+**Cả 3 trường hợp đều hoàn đúng 100% — không có cơ chế hoàn theo tỷ lệ chặng đường đã đi/chưa đi** (đơn giản hóa có chủ đích). Đây là các ngoại lệ **duy nhất** cho phép hủy vé `da_thanh_toan` / `da_len_xe`.
 
-**Riêng sự cố khách quan giữa đường**: trong lúc đang chờ xử lý (chưa xác nhận là không thể hoàn thành), khách **không có lựa chọn hủy nhận hoàn** dù muốn — đây là bất khả kháng, khác hẳn lỗi nhà xe (khách được chủ động hủy bất cứ lúc nào trong lúc chờ, mục 3.3/4). Nguyên tắc "khách quan thì không hoàn" chỉ áp dụng cho việc **không bồi thường vì trễ**, không áp dụng khi dịch vụ chắc chắn sẽ không bao giờ được cung cấp nữa.
+**Không hoàn tiền trong các trường hợp sau** (chốt 07/12/2026):
+- **Lỗi nhà xe, xe dừng chưa đủ 2 tiếng**: khách không được hủy đòi hoàn — sự cố thường xử lý được trong 1–2 tiếng. Khách vẫn nhất quyết **tự xuống xe** là quyền của họ: phụ xe ghi nhận "khách xuống giữa đường", **không hoàn**.
+- **Lỗi nhà xe, khách đồng ý chờ** tới khi xe chạy tiếp (dù chờ lâu): **không hoàn** — khách vẫn được chở tới nơi, tức đã nhận đủ dịch vụ; quyền hoàn chỉ dành cho người không nhận được dịch vụ.
+- **Sự cố khách quan, chuyến vẫn đi tiếp được**: bất khả kháng, khách **không có quyền đòi hoàn**; muốn tự xuống là quyền của khách, phụ xe ghi nhận, không hoàn. Nguyên tắc "khách quan thì không hoàn" chỉ áp dụng khi dịch vụ vẫn được cung cấp — khi chuyến bị hủy (không đi tiếp được) thì vẫn hoàn 100% (dòng 1 bảng trên).
 
-**Cách thực hiện hoàn tiền — 2 luồng tùy khách trả bằng gì ban đầu**: cả 4 trường hợp trên đều xử lý theo đúng 1 trong 2 cách sau, không có ngoại lệ nào khác:
+**Cách thực hiện hoàn tiền — 2 luồng tùy khách trả bằng gì ban đầu**: cả 3 trường hợp trên đều xử lý theo đúng 1 trong 2 cách sau, không có ngoại lệ nào khác:
 - **Khách trả qua chuyển khoản (VNPay)**: hoàn **tự động** qua cổng thanh toán, ngay khi hệ thống xác định phải hoàn — không cần ai thao tác.
 - **Khách trả tiền mặt**: không thể hoàn tự động (không có giao dịch điện tử nào để đảo ngược) — vai trò `ke_toan` (mục 2) chủ động gọi điện khách xin thông tin chuyển khoản, thực hiện chuyển khoản (ngoài phạm vi hệ thống — qua ứng dụng ngân hàng công ty), rồi đánh dấu hoàn tất trên hệ thống (UC-22).
 
@@ -300,14 +303,15 @@ Phụ xe là **người duy nhất trong đội vận hành thao tác trực ti�
 4. **Khi khách xuống xe**: phụ xe **chủ động xác nhận trên hệ thống** khi khách xuống đúng điểm trả (không chỉ nhắc miệng) → đánh dấu `da_xuong_xe` — giúp phụ xe đối chiếu đúng số khách còn lại trên xe sau mỗi điểm dừng, tránh sót khách ngủ quên/xuống nhầm điểm.
 5. **Mỗi điểm có 2 pha: đang dừng rồi đang di chuyển.** Xe đang dừng thì lên/xuống xe, chất/dỡ hàng; muốn đi tiếp phải bấm **"Bắt đầu di chuyển"** — **bị chặn** nếu còn khách phải xuống hoặc hàng phải dỡ tại điểm đó, **cảnh báo** (phụ xe xác nhận mới đi) nếu còn hàng chưa chất; còn khách chưa lên thì phụ xe phải **tích xác nhận từng người** (điểm 6). Trong lúc di chuyển không lên/xuống xe, chất/dỡ hàng được. Khi tới nơi, **xác nhận đã đến từng điểm trung gian** (không chỉ điểm cuối) → ghi nhận giờ thực tế, dùng để cập nhật ETA cho khách đang chờ đón ở các điểm phía sau (báo qua WebSocket, mục 8.1) và mở lại danh sách lên/xuống của điểm đó (điểm 1). Khách chưa lên xe ở điểm đang rời bị đánh dấu `khong_den` ngay lúc phụ xe xác nhận và bấm "Bắt đầu di chuyển" (điểm 6). Xe chỉ xuống khách tại **đúng điểm xe đang đứng** — đã rời điểm trả thì không xác nhận xuống được nữa (báo điều độ viên).
 6. **Không đến (`khong_den`) — chỉ do phụ xe xác nhận, KHÔNG có job tự đánh dấu theo giờ** (chốt 27/11/2026): khi bấm "Bắt đầu di chuyển" mà còn khách chưa lên ở điểm đó, phụ xe phải **tích xác nhận từng người**; ngay lúc đó vé của họ — `da_thanh_toan`, hoặc `giu_cho` trả tại quầy chưa trả tiền — chuyển `khong_den` (mục 9). Vé đang giữ tạm có hạn (khách đang thanh toán dở) không bị tính, tự `het_han`. Phụ xe **linh động đợi khách** bao lâu tùy tình hình; chuyến chưa chạy / đang hoãn thì không ai bị tính và vé giữ chỗ **không bị hủy** vì qua giờ khởi hành. **Chặn đi sớm:** ở điểm đón dọc đường, còn khách chưa lên thì chưa được rời trước giờ đón dự kiến của điểm đó. **Hoàn tác:** tích nhầm hoặc khách đuổi kịp xe thì phụ xe hoàn tác được (vé đã trả tiền → `da_len_xe`, gỡ vi phạm, gỡ hạn chế nếu hạn chế do chính lần này) **khi xe chưa tới điểm kế tiếp**. Mốc "X phút trước giờ đón dự kiến" vẫn là hạn chót để khách tự hủy giữ chỗ (mục 7, mục 8.1 điểm 6).
-7. **Sự cố giữa đường — chỉ báo khi xe không tự đi tiếp được** (chốt 30/11/2026):
-   - **Hỏng nhẹ, tự sửa được tại chỗ** (thủng lốp, lỗi nhỏ...): **không báo sự cố**, sửa xong đi tiếp — không ảnh hưởng quyền lợi khách (lỗi nhà xe khắc phục nhanh không hoàn tiền), và tránh khóa thao tác lên / xuống xe. Độ trễ vẫn thấy qua giờ thực tế tới từng điểm. Trễ đáng kể thì bấm **"Báo trễ"** (chọn trễ khoảng bao lâu + lý do): khách và điều độ viên được báo, **chuyến không đổi trạng thái, không khóa gì**.
-   - **Xe không tự đi tiếp được** (hỏng nặng, tai nạn, đường bị chặn...): bấm **"Xe không đi tiếp được — báo điều độ viên"**, mô tả (theo lời tài xế), chọn nguyên nhân (lỗi nhà xe / khách quan) và **giờ xe dừng** (mặc định lúc báo, chỉnh lùi được, không sớm hơn lúc xuất phát — mốc tính 3 tiếng để khách được hoàn nếu chờ lâu do lỗi nhà xe) → chuyến chuyển `gap_su_co`, tạm khóa lên / xuống / chất / dỡ, điều độ viên nhận cảnh báo ngay (UC-17, UC-19).
-   - **Trong lúc gặp sự cố, trang chuyến hiện "bảng xử lý sự cố"** thay vì chỉ khóa (chốt 30/11/2026): nguyên nhân, xe dừng từ lúc nào / đã bao lâu; các bước *Đã báo → Điều độ viên xử lý (chờ chỉ đạo / đã điều xe thay) → Chuyển khách và hàng → Chạy tiếp*; **số điện thoại điều độ viên hiện thẳng** (chạm số để gọi — không có nút "Gọi"); ô **gửi tình hình cho điều độ viên** (ghi vào diễn biến). Khi đã có xe thay đang tới: ghi rõ "Xe thay X đang tới thay xe Y", đầu trang có nhãn **"🔁 Xe thay thế"**, kèm **danh sách khách đang trên xe (ghế, tên, số điện thoại) và hàng đang trên xe** để phụ xe tích từng mục đã chuyển sang xe mới — tích đủ mới bấm được chạy tiếp.
-   - Khi **đường thông lại / xe sửa được / xe thay đã tới** (khách và hàng đã chuyển sang): phụ xe bấm **"Xe chạy tiếp được"** → chuyến quay lại `dang_chay`, điều độ viên và khách được báo. Có xe thay thì **khách, hàng gửi và phụ xe chuyển sang xe mới** — đơn hàng vẫn thuộc chuyến, không thao tác riêng.
-7b. **Báo xe hỏng trước giờ chạy** (chốt 29/11/2026; chuyến còn `chua_khoi_hanh`, kể cả đã quá giờ): phụ xe mô tả xe hỏng thế nào → điều độ viên phụ trách tuyến nhận thông báo ngay (bấm mở đúng chuyến ở tab Điều hành). Hệ thống **không tự hoãn, không tự đổi trạng thái** chuyến — điều độ viên quyết định (mục 8.6 điểm 9). Trong lúc báo còn mở, chuyến **chưa xuất phát được**. Báo được đóng khi: phụ xe bấm **"Xe đã sửa xong"** (điều độ viên được báo), điều độ viên **xác nhận xe vẫn chạy được**, hoặc điều độ viên đổi / cho xe khác chạy thay / trả xe gốc / gỡ xe. Mỗi chuyến chỉ có 1 báo đang mở.
-7d. **Xe còn kẹt ở chuyến khác thì chưa xuất phát được** (chốt 30/11/2026): một xe không thể ở 2 nơi — nếu xe chạy chuyến này (xe chạy thay nếu có, không thì xe gốc) còn đang ở chuyến khác `gap_su_co` hoặc `dang_chay` chưa xong, nút Xuất phát bị khóa (máy chủ cũng chặn), danh sách "Chuyến của tôi" ghi "Chờ xử lý sự cố" / "Chờ xe về" thay cho "Đến giờ chạy". Điều độ viên thấy chuyến ở cột *Cần xử lý ngay* ("xe đang gặp sự cố ở chuyến …, cần xe chạy thay"); cho xe khác chạy thay thì chuyến đi được ngay.
-7c. **Thấy điều độ viên đã quyết định gì** (chốt 29/11/2026): trang chuyến có khối **"Điều độ viên phụ trách"** (bấm để gọi; tuyến chưa có ai thì nhắc liên hệ quản lý) và **"Diễn biến xử lý"** — ai làm gì lúc nào (phụ xe báo xe hỏng / báo sự cố; điều độ viên báo hoãn, bỏ hoãn, gán / đổi xe, cho xe chạy thay, trả xe gốc, gỡ xe, xác nhận xe chạy được). Thông báo đang hoãn ghi kèm **lý do hoãn**, thông báo gặp sự cố ghi kèm nguyên nhân + mô tả; mỗi thông báo có nút gọi điều độ viên. Mỗi quyết định của điều độ viên cũng được **gửi thông báo cho phụ xe** của xe liên quan (đổi xe thì báo cả xe cũ lẫn xe mới). Chuyến bị đổi / gỡ sang xe khác thì phụ xe xe cũ không mở chuyến đó được nữa — hệ thống báo rõ "chuyến không thuộc xe bạn đang phụ trách", không báo nhầm "hết phiên đăng nhập".
+7. **Sự cố giữa đường — chỉ báo khi xe không tự đi tiếp được** (chốt 30/11/2026, bổ sung 07/12/2026):
+   - **Hỏng nhẹ, tự sửa được tại chỗ** (thủng lốp, lỗi nhỏ...): **không báo sự cố**, sửa xong đi tiếp — không ảnh hưởng quyền lợi khách, tránh khóa thao tác. Độ trễ vẫn thấy qua giờ thực tế tới từng điểm. Trễ đáng kể thì bấm **"Báo trễ"** (chọn trễ khoảng bao lâu + lý do): khách và điều độ viên được báo, **chuyến không đổi trạng thái, không khóa gì**.
+   - **Xe không tự đi tiếp được** (hỏng nặng, tai nạn, đường bị chặn...): bấm **"Xe không đi tiếp được — báo điều độ viên"**, mô tả (theo lời tài xế), chọn nguyên nhân (lỗi nhà xe / khách quan) và **giờ xe dừng** (mặc định lúc báo, chỉnh lùi được, không sớm hơn lúc xuất phát — **mốc tính 2 tiếng** để khách được hủy nhận hoàn với lỗi nhà xe) → chuyến chuyển `gap_su_co`, tạm khóa lên / xuống theo điểm trả, chất / dỡ hàng; điều độ viên nhận cảnh báo ngay (UC-17, UC-19).
+   - **Trong lúc gặp sự cố, trang chuyến VẪN HIỆN ĐỦ THÔNG TIN** (chỉ khóa thao tác, không ẩn — chốt 07/12/2026): bảng xử lý sự cố (nguyên nhân, xe dừng từ lúc nào / đã bao lâu, các bước, số điện thoại điều độ viên dạng chữ, ô gửi tình hình); **hành trình** (điểm đã qua kèm giờ thực tế, **vị trí xe đang dừng**, điểm phía sau kèm giờ dự kiến); **khách đang trên xe** và **khách đang chờ ở các điểm sau** (ghế, tên, số điện thoại — để trấn an, báo trễ); **hàng đang trên xe**.
+   - **Khách rời xe / hủy vé ngay tại chỗ — phụ xe thao tác** (chốt 07/12/2026):
+     - **Lỗi nhà xe, xe dừng chưa đủ 2 tiếng**, hoặc **sự cố khách quan** (chuyến vẫn đi tiếp được): khách nhất quyết tự xuống → phụ xe bấm **"Khách xuống giữa đường"** — **không hoàn**, vé đóng ở `da_xuong_xe` (đã dùng dịch vụ tới đây), ghi diễn biến.
+     - **Lỗi nhà xe, xe dừng từ ≥ 2 tiếng**, chưa chạy tiếp: khách không muốn chờ → phụ xe bấm **"Khách hủy, hoàn 100%"** (UC-41) — vé `da_huy`, tạo yêu cầu hoàn 100% (VNPay hoàn ngay, tiền mặt chờ kế toán), ghi diễn biến (ai bấm, lúc nào) để đối soát. Áp dụng cả khách đang trên xe lẫn khách đang chờ ở điểm sau (khách gọi điện cho phụ xe; khách / quầy vé / hotline cũng hủy được như UC-41).
+   - Khi **đường thông lại / xe sửa được / xe thay đã tới** (khách và hàng đã chuyển sang): phụ xe bấm **"Xe chạy tiếp được"** → chuyến quay lại `dang_chay`, điều độ viên và khách được báo. Có xe thay thì **khách, hàng gửi và phụ xe chuyển sang xe mới** — đơn hàng vẫn thuộc chuyến, không thao tác riêng; bảng xử lý có danh sách khách + hàng để tích "đã chuyển".
+   - **Chuyến bị hủy do sự cố khách quan — xe quay về** (UC-19): xe đi **ngược lại theo lộ trình**; tại mỗi điểm đã đi qua, phụ xe **trả khách về đúng điểm khách đã lên** (xác nhận từng người) và **trả hàng về đúng văn phòng gửi** (xác nhận từng đơn — hàng gửi qua văn phòng, không phải hành lý xách tay). Trả hết thì bấm **"Đã quay về xong"**.
 8. Xác nhận đến điểm cuối cùng của tuyến → chuyến chuyển `hoan_thanh`.
 9. Xác nhận đã chất/dỡ hàng gửi (`don_hang`, mục 10) tại từng điểm dừng, song song với soát vé hành khách — báo thất lạc/hư hỏng nếu có.
 
@@ -357,13 +361,13 @@ Chỉ thao tác các chuyến thuộc **những tuyến mình được `quan_ly`
 2. **Theo dõi tỷ lệ lấp đầy ghế**: chỉ mang tính thống kê/tham khảo (VD để cân nhắc điều xe lớn/nhỏ hơn cho các chuyến sau) — **không dùng để hủy chuyến**, vì chuyến đã lên lịch luôn phải chạy dù ít khách đến đâu (mục 1). Khối lượng hàng **không do điều độ viên theo dõi** — việc xếp hàng hoàn toàn do phụ xe tự đánh giá trực tiếp lúc chất hàng (mục 10.2).
 3. **Cho xe khác chạy thay khi chuyến chưa xuất phát** (VD xe hỏng đột xuất khi chuyến còn `chua_khoi_hanh` — **kể cả đã quá giờ khởi hành**, chốt 29/11/2026): gán `chuyen_xe.xe_thuc_te_id` sang xe khác đủ điều kiện, ưu tiên cùng `loai_xe` (khác loại chỉ cảnh báo, điều độ viên tự quyết — chốt 30/11/2026) — **không đổi `xe_id` gốc**, nên biên chế tài xế/phụ xe không đổi. Áp dụng cho cả chuỗi chuyến tương lai của xe hỏng, tới khi điều độ viên chủ động gán lại — chi tiết cơ chế (ưu tiên xe dự phòng nội bộ, sau đó xe thuê ngoài, chưa tìm được kịp thì hoãn giờ khởi hành chứ **không bao giờ hủy chuyến**) ở mục 3.3.
 3b. **Gán lại xe gốc khi đã sửa xong**: khi xe hỏng chuyển lại `hoat_dong` (UC-34), điều độ viên nhận thông báo, tự xem lại các chuyến đang gắn cờ "chạy thay" và chọn thời điểm phù hợp để trả `xe_thuc_te_id` về đúng xe gốc — hoàn toàn thủ công, hệ thống chỉ nhắc, không tự đổi.
-4. **Xử lý sự cố giữa đường** (UC-19, chốt 30/11/2026; chuyến `gap_su_co` — phụ xe chỉ báo khi xe không tự đi tiếp được): trong hộp chi tiết chuyến ở tab Điều hành, thẻ chuyến ghi nguyên nhân, **xe dừng từ lúc nào, đã bao lâu**, và nhắc khi đủ 3 tiếng. Các thao tác (mỗi thao tác ghi diễn biến và báo phụ xe, khách liên quan):
-   - **Điều xe thay thế — mỗi sự cố chỉ điều 1 lần** (chốt 30/11/2026): đã điều thì thẻ chuyến ghi **"Chờ xe thay"**, nhãn **"🔁 Xe thay đang tới"** + viền cam, nút điều xe ẩn đi (máy chủ cũng chặn — điều thêm sẽ coi nhầm xe thay là xe hỏng), việc còn lại là "Cho chạy tiếp" khi xe tới. Chọn xe đang rảnh (xe bận ở chuyến khác / trùng lịch với các chuyến sắp nhận bị khóa; **khác loại xe chỉ cảnh báo, không chặn**). Xe hỏng **tự chuyển bảo trì**; xe thay nhận chuyến đang sự cố **và các chuyến sắp chạy của xe hỏng** (xe chạy thay — biên chế phụ xe giữ nguyên, phụ xe đi theo khách). Khách, hàng gửi chuyển sang xe mới; tới nơi thì bấm "Cho chạy tiếp".
+4. **Xử lý sự cố giữa đường** (UC-19, chốt 30/11/2026, sửa 07/12/2026; chuyến `gap_su_co` — phụ xe chỉ báo khi xe không tự đi tiếp được): trong hộp chi tiết chuyến ở tab Điều hành, thẻ chuyến ghi nguyên nhân, **xe dừng từ lúc nào, đã bao lâu**, và nhắc khi **đủ 2 tiếng** (lỗi nhà xe — từ đây khách được hủy nhận hoàn 100%, phụ xe thao tác tại chỗ). Các thao tác (mỗi thao tác ghi diễn biến và báo phụ xe, khách liên quan):
+   - **Điều xe thay thế — mỗi sự cố chỉ điều 1 lần**: đã điều thì thẻ chuyến ghi **"Chờ xe thay"**, nhãn **"🔁 Xe thay đang tới"** + viền cam, nút điều xe ẩn đi (máy chủ cũng chặn), việc còn lại là "Cho chạy tiếp" khi xe tới. Chọn xe đang rảnh (xe bận ở chuyến khác / trùng lịch với các chuyến sắp nhận bị khóa; **khác loại xe chỉ cảnh báo, không chặn**). Xe hỏng **tự chuyển bảo trì**; xe thay nhận chuyến đang sự cố **và các chuyến sắp chạy của xe hỏng** (biên chế phụ xe giữ nguyên, phụ xe đi theo khách). Khách, hàng gửi chuyển sang xe mới.
    - **Cho chạy tiếp** (phụ xe cũng bấm được): chuyến quay lại `dang_chay`.
    - **Cập nhật tình hình**: nội dung + giờ dự kiến chạy lại → báo khách và phụ xe.
-   - **Đổi nguyên nhân** (lỗi nhà xe ↔ khách quan) khi phụ xe chọn nhầm — chỉ khi chưa hoàn tiền vì chờ lâu.
-   - **Hoàn 100% (chờ quá 3 tiếng)** — chỉ lỗi nhà xe, **chỉ bấm được khi xe đã dừng từ 3 tiếng**; mốc 3 tiếng là điều kiện, **điều độ viên quyết định**. Vé chưa xuống xe được hoàn, vé vẫn còn hiệu lực (chở tiếp miễn phí); mỗi vé hoàn tối đa 1 lần.
-   - **Hủy phần còn lại** — chỉ sự cố khách quan, bắt buộc ghi lý do: chuyến `da_huy`, vé chưa xuống xe bị hủy và hoàn 100% (vé đã hoàn vì chờ lâu không hoàn thêm); vé đã xuống xe giữ nguyên. Hàng gửi trên chuyến bị hủy chờ nhóm gửi hàng chốt (`HANG_KHI_CHUYEN_HUY_GIUA_DUONG.md`). Lỗi nhà xe **không** có nút này — luôn phải tìm xe thay.
+   - **Đổi nguyên nhân** (lỗi nhà xe ↔ khách quan) khi phụ xe chọn nhầm — chỉ khi chưa có vé nào được hoàn trong sự cố này.
+   - **Hủy chuyến, quay về** — chỉ sự cố khách quan, khi thật sự không thể đi tiếp, bắt buộc ghi lý do: chuyến `da_huy` + pha **"đang quay về"**; hoàn 100% cho mọi vé chưa tới nơi (khách đang trên xe — được chở về đúng điểm đã lên; khách chưa lên — hủy ngay); vé đã xuống xe giữ nguyên. Hàng đang trên xe được trả về văn phòng gửi. Lỗi nhà xe **không** có nút này — luôn phải tìm xe thay.
+   - **Không còn** nút "Hoàn 100% (chờ quá 3 tiếng)" (bỏ 07/12/2026 — khách chờ tiếp thì không hoàn).
 5. **Xử lý phát sinh nhân sự**: phụ xe báo nghỉ (dù đột xuất sát giờ hay biết trước dài ngày), hoặc cả 2 tài xế cố định của xe đều không thu xếp được (báo qua phụ xe) → sửa `xe_nhan_su` để tìm người thay thế tạm thời (mục 3.2 — chuyển người vắng sang `tam_nghi`, thêm dòng `tam_thoi` cho người thay), hoặc báo lên `quan_ly` nếu không đủ nhân sự khả dụng.
 6. Xem thống kê vận hành của các điểm/tuyến mình phụ trách.
 7. **Giao diện 4 tab** (chốt 29/11/2026; đăng nhập vào **Tổng quan**):
@@ -534,7 +538,7 @@ Trách nhiệm cụ thể theo từng vai trò đã mô tả tại đúng mục 
 | UC-36 | Tạo tài khoản cán bộ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ (4 vai trò vận hành, không `ke_toan`/`quan_ly`/`quan_ly_nhan_su`) | ✅ (chỉ `ke_toan`, `quan_ly`, `quan_ly_nhan_su`; hai vai trò sau chỉ tài khoản gốc tạo được; **không** tạo vai trò vận hành) |
 | UC-37 | Khóa / mở khóa tài khoản *(gộp từ UC-37 + UC-38 cũ)* | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ (chỉ 4 vai trò vận hành; không `ke_toan`/`quan_ly`/`quan_ly_nhan_su` khác) | ✅ theo **bậc**, chỉ với tài khoản cấp cao: gốc khóa được `quan_ly_nhan_su`, `ke_toan`, `quan_ly` khác; `quan_ly` thường chỉ khóa `quan_ly_nhan_su`; **không** khóa vai trò vận hành; không ai khóa được gốc; **không áp dụng cho khách hàng** |
 | UC-39 | Xem thống kê doanh thu/vận hành | ❌ | ✅ (chuyến mình) | — (không có tài khoản) | ✅ (vé, điểm mình) | ✅ (hàng, điểm mình) | ✅ (điểm/tuyến mình) | ❌ | ✅ (toàn hệ thống) | ✅ (toàn hệ thống) |
-| UC-41 | Hủy vé nhận hoàn toàn bộ khi chuyến đang hoãn hoặc gặp sự cố do lỗi nhà xe ⚠ *(gộp từ UC-41 + UC-42 cũ)* | ✅ (của mình) | ❌ | ❌ | ✅ (thay khách hotline) | ❌ | ❌ | ❌ | ❌ | ❌ |
+| UC-41 | Hủy vé nhận hoàn toàn bộ khi chuyến đang hoãn hoặc gặp sự cố do lỗi nhà xe ⚠ *(gộp từ UC-41 + UC-42 cũ)* | ✅ (của mình) | ✅ (tại chỗ, sự cố lỗi nhà xe ≥ 2 tiếng) | ❌ | ✅ (thay khách hotline) | ❌ | ❌ | ❌ | ❌ | ❌ |
 | UC-44 | Gán xe cho chuyến *(gồm cơ chế UC-45 cũ)* | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ |
 | UC-47 | Sinh chuyến từ lịch chạy định kỳ (chọn khoảng ngày) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
 | UC-48 | Quản lý chuyến đã sinh (xem, sửa giờ, xóa) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
@@ -564,7 +568,7 @@ Trách nhiệm cụ thể theo từng vai trò đã mô tả tại đúng mục 
 | UC-45 Tự động chuyển "đang hoãn" ⏱ | UC-44 | Cơ chế nền → nhánh kèm theo |
 | UC-46 Tự động cảnh báo "hàng tồn" ⏱ | UC-25 | Cơ chế nền → nhánh kèm theo |
 | UC-21 Tự động tính & thông báo hoàn tiền ⏱ | UC-19 | Cơ chế nền → nhánh kèm theo |
-| UC-43 Tự động hoàn tiền sau 3 tiếng ⏱ | UC-19 | Cơ chế nền → nhánh kèm theo |
+| UC-43 Tự động hoàn tiền sau 3 tiếng ⏱ | UC-19 | Cơ chế nền → nhánh kèm theo — **đã bỏ 07/12/2026** (khách chờ tiếp không hoàn; muốn bỏ chuyến thì hủy nhận hoàn từ mốc 2 tiếng, UC-41) |
 | UC-50 Tự động cảnh báo giấy tờ hết hạn ⏱ | UC-49 | Cơ chế nền → nhánh kèm theo |
 
 Còn lại **40 use case** (đúng số dòng của bảng trên).
@@ -970,49 +974,45 @@ Mỗi use case dưới đây viết theo cùng khuôn: **Actor / Tiền điều 
 
 ### UC-19. Xử lý sự cố giữa đường ⚠ *(gồm cơ chế UC-21 + UC-43 cũ)*
 
-*Hai cơ chế hoàn tiền (UC-21 cũ — hủy phần còn lại, UC-43 cũ — chờ quá 3 tiếng) là hệ quả của use case này nên ghi ngay bên dưới. Chốt lại ngày 30/11/2026: phụ xe chỉ báo sự cố khi xe không tự đi tiếp được; mốc 3 tiếng chỉ là điều kiện, hoàn tiền do điều độ viên quyết định bấm; xe thay khác loại không bị chặn.*
+*Chốt lại ngày 07/12/2026: phụ xe chỉ báo sự cố khi xe không tự đi tiếp được; lỗi nhà xe — khách được hủy nhận hoàn 100% khi **xe dừng từ ≥ 2 tiếng** (phụ xe thao tác tại chỗ, UC-41), khách chờ tiếp thì **không hoàn** (bỏ cơ chế hoàn sau 3 tiếng — UC-43 cũ); khách quan — không hoàn, trừ khi chuyến bị hủy: xe **quay về theo lộ trình**, trả khách về đúng điểm đã lên, trả hàng về văn phòng gửi, hoàn 100% vé chưa tới nơi (UC-21 cũ). Xe thay khác loại không bị chặn.*
 
-- **Actor**: Điều độ viên (phụ xe cũng bấm được "chạy tiếp" từ hiện trường). **Use case ngoại lệ ⚠** — chỉ chạy khi có sự cố giữa đường, không phải thao tác thường ngày.
+- **Actor**: Điều độ viên (phụ xe cũng bấm được "chạy tiếp" từ hiện trường, và thao tác khách rời xe / hủy vé tại chỗ — mục 8.2 điểm 7). **Use case ngoại lệ ⚠** — chỉ chạy khi có sự cố giữa đường.
 - **Tiền điều kiện**: Chuyến `gap_su_co` (từ UC-17), đã có `loai_su_co` và giờ xe dừng.
-- **Nguyên tắc chung**: chuyến **không bao giờ bị bỏ dở giữa đường vì lỗi nhà xe** — luôn tìm cách hoàn thành (điều xe thay thế, dù mất bao lâu). Chỉ **sự cố khách quan** mới có khả năng thực sự không thể hoàn thành (thiên tai chặn đường không còn lối nào khác). Quyền hoàn tiền của khách trong lúc chờ khác nhau tùy nguyên nhân (mục 7).
+- **Nguyên tắc chung**: chuyến **không bao giờ bị bỏ dở giữa đường vì lỗi nhà xe** — luôn tìm cách hoàn thành (điều xe thay thế, dù mất bao lâu). Chỉ **sự cố khách quan** mới có khả năng thực sự không thể hoàn thành. Quyền hoàn tiền của khách tùy nguyên nhân (mục 7).
 - **Luồng chính** (mục 8.6 điểm 4, mục 4):
   1. Nhận cảnh báo sự cố (thẻ chuyến ở cột *Cần xử lý ngay*: nguyên nhân, xe dừng từ lúc nào, đã bao lâu), gọi điện cho phụ xe / tài xế để đánh giá.
-  2. Nếu phụ xe chọn nhầm nguyên nhân → **đổi nguyên nhân** (chỉ khi chưa hoàn tiền vì chờ lâu).
+  2. Nếu phụ xe chọn nhầm nguyên nhân → **đổi nguyên nhân** (chỉ khi chưa có vé nào được hoàn trong sự cố này).
   3. **Cập nhật tình hình** (nội dung, giờ dự kiến chạy lại) cho khách và phụ xe khi có thông tin mới — làm được nhiều lần.
   4. Xử lý theo `loai_su_co` (luồng rẽ nhánh).
 - **Luồng rẽ nhánh**:
-  - **`loi_nha_xe`** → **điều xe thay thế** tới đúng vị trí xe hỏng: chọn trong danh sách xe đang rảnh (xe bận ở chuyến khác hoặc trùng lịch với các chuyến sẽ nhận bị khóa; ưu tiên cùng `loai_xe`, **khác loại chỉ cảnh báo** — điều độ viên tự quyết, phụ xe xếp chỗ lại nếu sơ đồ ghế không khớp). Khi điều: xe hỏng **tự chuyển `bao_tri`**; xe thay thành "xe thực tế" của chuyến đang sự cố **và mọi chuyến `chua_khoi_hanh` của xe hỏng** (biên chế phụ xe giữ nguyên — phụ xe đi theo khách); khách, **hàng gửi** và phụ xe chuyển sang xe mới (đơn hàng vẫn thuộc chuyến); khách được báo biển số mới. **Luôn tìm được xe cuối cùng, không có khái niệm "không thể tiếp tục" cho lỗi nhà xe** (mục tiêu nội bộ tối đa 6 tiếng, chỉ để cảnh báo `quan_ly` nếu vượt quá).
-    - Khách có vé đã trả **chủ động yêu cầu hủy nhận hoàn 100% bất cứ lúc nào** (UC-41) → hết nghĩa vụ phục vụ vé đó.
-    - Khách không hủy, **xe đã dừng từ ≥ 3 tiếng** mà chưa xong → nút **"Hoàn 100% (chờ quá 3 tiếng)"** mở cho điều độ viên; **điều độ viên quyết định bấm** → hoàn 100% cho vé chưa xuống xe (chưa từng được hoàn) — vé **giữ nguyên trạng thái, KHÔNG hủy**, khách vẫn được **chở tiếp miễn phí** (nhánh kèm theo — UC-43 cũ).
-    - Xe thay tới nơi (hoặc cuối cùng tự sửa được) → **phụ xe hoặc điều độ viên bấm "chạy tiếp"** → chuyến quay lại `dang_chay` → kết thúc, tiếp tục UC-15. Các chuyến sau đã chuyển sang xe thay nên không cần gỡ cờ cảnh báo vị trí.
-  - **`loi_khach_quan`, vẫn còn khả năng hoàn thành** (đường sẽ thông trong ngày/hôm sau) → chờ tại chỗ, cập nhật tình hình — **khách không có lựa chọn hủy nhận hoàn nào**, kể cả muốn (bất khả kháng, mục 7) → khi thông đường, phụ xe / điều độ viên bấm "chạy tiếp", chuyến quay lại `dang_chay`, không hoàn tiền. (Nếu xe cũng hư hại, điều độ viên vẫn điều xe thay như trên.)
-  - **`loi_khach_quan`, điều độ viên xác nhận thực sự không thể hoàn thành được nữa** → **hủy phần còn lại**, bắt buộc ghi lý do → chuyến chuyển `da_huy` → nhánh kèm theo (UC-21 cũ) → kết thúc.
-- **Hậu điều kiện**: Chuyến quay lại `dang_chay`, hoặc chuyển `da_huy` (chỉ với `loai_su_co = loi_khach_quan`). Mọi thao tác ghi vào diễn biến của chuyến (`su_kien_chuyen`) — phụ xe và điều độ viên đều xem được.
+  - **`loi_nha_xe`** → **điều xe thay thế** tới đúng vị trí xe hỏng (mỗi sự cố 1 lần; xe bận / trùng lịch bị khóa; khác loại xe chỉ cảnh báo). Xe hỏng tự chuyển `bao_tri`; xe thay thành "xe thực tế" của chuyến đang sự cố **và mọi chuyến `chua_khoi_hanh` của xe hỏng**; khách, **hàng gửi** và phụ xe chuyển sang xe mới. **Luôn tìm được xe cuối cùng** (mục tiêu nội bộ tối đa 6 tiếng, chỉ để cảnh báo `quan_ly` nếu vượt quá).
+    - Trong lúc chờ, **xe dừng chưa đủ 2 tiếng**: khách không được hủy đòi hoàn; khách nhất quyết tự xuống → phụ xe ghi "khách xuống giữa đường", **không hoàn**.
+    - **Xe dừng từ ≥ 2 tiếng** (chưa chạy tiếp): khách không muốn chờ → **phụ xe bấm hủy vé, hoàn 100% ngay tại chỗ** (UC-41; khách đang chờ ở điểm sau cũng vậy) → hết nghĩa vụ phục vụ vé đó.
+    - Khách **đồng ý chờ** → **không hoàn gì**, được chở tới nơi khi xe chạy tiếp.
+    - Xe thay tới nơi (hoặc cuối cùng tự sửa được) → **phụ xe hoặc điều độ viên bấm "chạy tiếp"** → chuyến quay lại `dang_chay` → kết thúc, tiếp tục UC-15.
+  - **`loi_khach_quan`, vẫn còn khả năng đi tiếp** (đường sẽ thông trong ngày / hôm sau) → chờ tại chỗ, cập nhật tình hình — **khách không có quyền đòi hoàn** (bất khả kháng); khách muốn tự xuống là quyền của họ, phụ xe ghi nhận, **không hoàn** → khi thông đường, bấm "chạy tiếp", chuyến quay lại `dang_chay`. (Nếu xe cũng hư hại, điều độ viên vẫn điều xe thay như trên.)
+  - **`loi_khach_quan`, điều độ viên xác nhận thực sự không thể đi tiếp** → **hủy chuyến, quay về**, bắt buộc ghi lý do → chuyến chuyển `da_huy` + pha "đang quay về" → nhánh kèm theo (UC-21 cũ) → kết thúc.
+- **Hậu điều kiện**: Chuyến quay lại `dang_chay`, hoặc chuyển `da_huy` và quay về xong (chỉ với `loai_su_co = loi_khach_quan`). Mọi thao tác ghi vào diễn biến của chuyến — phụ xe và điều độ viên đều xem được.
 
-#### Nhánh kèm theo — trước đây là UC-21 (Hoàn tiền khi hủy phần còn lại)
+#### Nhánh kèm theo — trước đây là UC-21 (Hủy chuyến do sự cố khách quan: quay về theo lộ trình, hoàn tiền)
 
-- **Actor**: Hệ thống (kích hoạt ngay khi điều độ viên hủy phần còn lại ở UC-19).
-- **Tiền điều kiện**: Chuyến chuyển `da_huy` do `gap_su_co` **khách quan giữa đường** (chỉ `loai_su_co = 'loi_khach_quan'` mới tới được đây). Trường hợp khách chủ động hủy vé (UC-41) xử lý riêng — cả hai luôn hoàn đúng 100%.
+- **Actor**: Điều độ viên (quyết định hủy), phụ xe (đưa khách và hàng về), hệ thống (hoàn tiền).
+- **Tiền điều kiện**: Chuyến `gap_su_co` do **khách quan**, điều độ viên xác nhận không thể đi tiếp (chỉ `loai_su_co = 'loi_khach_quan'` mới tới được đây).
 - **Luồng chính** (mục 7):
-  1. Xác định các vé **chưa xuống xe** (đã trả tiền: chưa lên xe hoặc đang ngồi trên xe). Vé đã xuống xe là đã được phục vụ xong — giữ nguyên, không hoàn.
-  2. Mỗi vé chưa từng được hoàn: tạo 1 dòng `lich_su_hoan_tien` (`ly_do = 'bat_kha_khang_khong_hoan_thanh'`, `so_tien = gia`, `trang_thai = 'cho_xu_ly'`); vé chuyển `da_huy`. Vé đã được hoàn vì chờ lâu trước đó chỉ chuyển `da_huy`, không hoàn thêm (mỗi vé hoàn tối đa 1 lần). Vé giữ chỗ chưa trả → `da_huy`.
-  3. Gửi thông báo cho khách.
+  1. Điều độ viên bấm "Hủy chuyến, quay về", ghi lý do → chuyến `da_huy`, bắt đầu pha **"đang quay về"**.
+  2. **Hoàn tiền ngay**: mỗi vé **chưa tới nơi** (đã trả: chưa lên hoặc đang trên xe) tạo 1 dòng `lich_su_hoan_tien` (`ly_do = 'bat_kha_khang_khong_hoan_thanh'`, `so_tien = gia`); vé chưa lên xe → `da_huy` ngay; vé giữ chỗ chưa trả → `da_huy`. Vé đã xuống xe giữ nguyên (đã được phục vụ xong). Khách được báo.
+  3. Xe **đi ngược lại theo lộ trình**. Tại mỗi điểm đã đi qua (từ gần tới xa):
+     - Phụ xe **trả khách về đúng điểm khách đã lên** — xác nhận từng người → vé đó `da_huy`.
+     - Phụ xe **trả hàng về đúng văn phòng gửi** của từng đơn — xác nhận từng đơn (hàng gửi qua văn phòng, không phải hành lý xách tay). Văn phòng gửi liên hệ người gửi để gửi lại chuyến sau hoặc nhận lại hàng — cách xử lý đơn và cước do nhóm gửi hàng chốt (`HANG_KHI_CHUYEN_HUY_GIUA_DUONG.md`).
+  4. Trả hết khách và hàng → phụ xe bấm **"Đã quay về xong"**, kết thúc pha quay về.
 - **Luồng rẽ nhánh**:
-  - Vé trả qua VNPay → gọi API hoàn tiền VNPay → thành công thì `trang_thai = 'da_hoan_tu_dong'`.
-  - Vé trả tiền mặt, hoặc API thất bại → giữ `cho_xu_ly`, dẫn sang UC-22 để `ke_toan` xử lý.
-- **Hậu điều kiện**: Khách biết đã được hoàn 100%, vé kết thúc ở `da_huy`. Hàng gửi trên chuyến chờ nhóm gửi hàng chốt cách xử lý (`HANG_KHI_CHUYEN_HUY_GIUA_DUONG.md`).
+  - Vé trả qua VNPay → gọi API hoàn tiền VNPay → thành công thì `trang_thai = 'da_hoan_tu_dong'`; tiền mặt hoặc API thất bại → `cho_xu_ly`, dẫn sang UC-22 để `ke_toan` xử lý.
+  - Khách đang trên xe muốn xuống dọc đường quay về (gần nhà hơn điểm đã lên) → phụ xe xác nhận khách xuống tại đó, vé vẫn `da_huy` (đã hoàn).
+- **Hậu điều kiện**: Khách được hoàn 100% và về đúng điểm đã lên, hàng về đúng văn phòng gửi; chuyến kết thúc ở `da_huy`.
 
-#### Nhánh kèm theo — trước đây là UC-43 (Hoàn tiền cho khách chờ quá 3 tiếng do lỗi nhà xe — vẫn tiếp tục phục vụ)
+#### ~~Nhánh kèm theo — trước đây là UC-43 (Hoàn tiền khi chờ quá 3 tiếng)~~ — **bỏ ngày 07/12/2026**
 
-- **Actor**: Điều độ viên (**không còn job tự động** — chốt 30/11/2026: mốc 3 tiếng chỉ là điều kiện nghiệp vụ, quyết định do con người).
-- **Mục đích**: bù đắp cho khách khi sự cố lỗi nhà xe kéo dài quá lâu — hoàn 100% tiền vé như một hình thức xin lỗi, nhưng **khác hẳn UC-41**: nhà xe **vẫn tiếp tục nghĩa vụ phục vụ**, chở khách miễn phí khi có xe, không hủy vé.
-- **Tiền điều kiện**: Chuyến đang `gap_su_co` với `loai_su_co = 'loi_nha_xe'`, **xe đã dừng từ ≥ 3 tiếng** (tính từ giờ xe dừng phụ xe ghi ở UC-17). Trước mốc này nút bị khóa.
-- **Luồng chính**:
-  1. Điều độ viên bấm "Hoàn 100% (chờ quá 3 tiếng)", xác nhận.
-  2. Mỗi vé chưa xuống xe (đã trả, chưa lên hoặc đang trên xe) **chưa từng được hoàn**: tạo 1 dòng `lich_su_hoan_tien` (`ly_do = 'tu_dong_hoan_qua_3_tieng'` — tên giữ nguyên cho tương thích, `so_tien = gia`, `trang_thai = 'cho_xu_ly'`) — vé **giữ nguyên trạng thái**.
-  3. Gửi thông báo cho khách: đã được hoàn 100% do chờ quá lâu, vẫn được chở tiếp miễn phí.
-- **Luồng rẽ nhánh**: không còn vé nào cần hoàn → báo lỗi, không ghi gì. Vé trả qua VNPay → thử hoàn qua API như trên; tiền mặt / thất bại → `cho_xu_ly`, UC-22.
-- **Hậu điều kiện**: Vé vẫn còn hiệu lực, đã hoàn 100%. Sau khi đã hoàn, **không đổi nguyên nhân sự cố được nữa** (quyền lợi đã phát sinh). Khách vẫn có thể chủ động hủy hẳn sau đó (UC-41 — không hoàn thêm vì đã hoàn).
+Khách lỗi nhà xe chờ tiếp thì **không hoàn** (vẫn được chở tới nơi = nhận đủ dịch vụ). Khách không muốn chờ thì hủy nhận hoàn 100% từ mốc **2 tiếng** (UC-41). Giá trị `lich_su_hoan_tien.ly_do = 'tu_dong_hoan_qua_3_tieng'` chỉ còn cho dữ liệu cũ, không tạo mới.
 
 ### UC-20. Đổi xe trước giờ khởi hành và gán lại xe gốc ⚠ *(gộp từ UC-20 + UC-40 cũ)*
 
@@ -1355,18 +1355,19 @@ Mỗi use case dưới đây viết theo cùng khuôn: **Actor / Tiền điều 
 
 #### Nhánh kèm theo — trước đây là UC-42 (Hủy vé nhận hoàn toàn bộ khi chuyến gặp sự cố do lỗi nhà xe giữa đường)
 
-- **Actor**: Khách hàng (hủy vé của mình) hoặc Nhân viên quầy vé (thao tác thay khi khách gọi hotline/ra quầy yêu cầu). **Use case ngoại lệ ⚠** — chỉ xảy ra khi chuyến đang `gap_su_co` do lỗi nhà xe và đang chờ xử lý (nhánh của UC-19), không phải thao tác thường ngày.
-- **Tiền điều kiện**: Vé ở trạng thái `da_thanh_toan`, thuộc 1 chuyến đang `gap_su_co` với `loai_su_co = 'loi_nha_xe'`, chưa quay lại `dang_chay`.
-- **Mục đích**: khách chủ động chấm dứt nghĩa vụ phục vụ của nhà xe với vé này — nhận hoàn 100% và **tự thu xếp phương tiện khác**, khác với UC-19 (điều độ viên bấm hoàn khi chờ quá 3 tiếng nhưng vẫn tiếp tục chở khách).
-- **Luồng chính** (mục 3.3, mục 7):
-  1. Khách xem thông báo chuyến đang gặp sự cố xe, quyết định không muốn/không thể chờ (dù đã được hoàn vì chờ quá 3 tiếng theo UC-19 hay chưa).
-  2. Chọn "Hủy vé nhận hoàn tiền" trên vé thuộc chuyến này.
-  3. Hệ thống xác nhận vé đủ điều kiện (đúng `da_thanh_toan`, đúng chuyến đang `gap_su_co` với `loai_su_co = 'loi_nha_xe'`).
-  4. Vé chuyển `da_huy`. Nếu **chưa có** dòng `lich_su_hoan_tien` cho vé này (chưa được hoàn vì chờ quá 3 tiếng ở UC-19 trước đó) → tạo mới (`ly_do = 'loi_nha_xe_giua_duong'`, `so_tien = gia`, `trang_thai = 'cho_xu_ly'`) và xử lý hoàn tiền như bước 5; nếu **đã có** (đã được hoàn từ UC-19 rồi) → chỉ cần chuyển vé `da_huy`, không hoàn thêm gì nữa (tiền đã hoàn từ trước).
-  5. Xử lý hoàn tiền (chỉ khi tạo dòng mới ở bước 4): vé có `ma_giao_dich_cong_thanh_toan` (đã trả qua VNPay) → gọi API hoàn tiền VNPay → thành công thì cập nhật `trang_thai = 'da_hoan_tu_dong'`, về thẳng nguồn khách đã trả; nếu trả tiền mặt hoặc API hoàn tiền thất bại → giữ `trang_thai = 'cho_xu_ly'`, dẫn sang UC-22 để `ke_toan` xử lý.
+- **Actor**: **Phụ xe** (thao tác ngay tại chỗ — chốt 07/12/2026), Khách hàng (hủy vé của mình), hoặc Nhân viên quầy vé (thay khách gọi hotline). **Use case ngoại lệ ⚠**.
+- **Tiền điều kiện**: Vé đã trả tiền — **chưa lên xe (`da_thanh_toan`, đang chờ ở điểm sau) hoặc đang trên xe (`da_len_xe`)** — thuộc 1 chuyến đang `gap_su_co` với `loai_su_co = 'loi_nha_xe'`, chưa chạy tiếp, và **xe đã dừng từ ≥ 2 tiếng** (tính từ giờ xe dừng phụ xe ghi ở UC-17).
+- **Mục đích**: khách chủ động chấm dứt nghĩa vụ phục vụ của nhà xe với vé này — nhận hoàn 100% và **tự thu xếp phương tiện khác**.
+- **Luồng chính** (mục 7):
+  1. Khách (đang trên xe hoặc gọi điện từ điểm chờ) báo không muốn / không thể chờ thêm.
+  2. Phụ xe (hoặc khách / quầy vé) chọn "Hủy vé, hoàn 100%" trên vé đó.
+  3. Hệ thống xác nhận vé đủ điều kiện (đúng trạng thái, đúng chuyến lỗi nhà xe đang chờ xử lý, đủ 2 tiếng).
+  4. Vé chuyển `da_huy`, tạo 1 dòng `lich_su_hoan_tien` (`ly_do = 'loi_nha_xe_giua_duong'`, `so_tien = gia`, `trang_thai = 'cho_xu_ly'`), ghi diễn biến (ai bấm, lúc nào).
+  5. Xử lý hoàn tiền: trả qua VNPay → gọi API hoàn tiền → thành công thì `da_hoan_tu_dong`; tiền mặt hoặc API thất bại → giữ `cho_xu_ly`, dẫn sang UC-22.
 - **Luồng rẽ nhánh**:
-  - Tại bước 3: chuyến không còn `gap_su_co` (đã điều được xe, quay lại `dang_chay`), hoặc `loai_su_co = 'loi_khach_quan'` → từ chối, giải thích → kết thúc (sự cố khách quan không có lựa chọn hủy trong lúc chờ, mục 3.3/4/7).
-- **Hậu điều kiện**: Vé kết thúc vòng đời ở `da_huy`, khách nhận đủ 100% giá vé, **hết nghĩa vụ phục vụ** (không còn được lên xe này nữa dù sau đó có xe thay thế). Chuyến vẫn tiếp tục xử lý sự cố bình thường cho các khách khác chưa hủy.
+  - Tại bước 3: **xe dừng chưa đủ 2 tiếng** → từ chối hoàn; khách vẫn nhất quyết tự xuống → phụ xe ghi "khách xuống giữa đường", vé `da_xuong_xe`, **không hoàn**.
+  - Tại bước 3: chuyến không còn `gap_su_co` (đã chạy tiếp), hoặc `loai_su_co = 'loi_khach_quan'` → từ chối (sự cố khách quan không có quyền hủy nhận hoàn, mục 7).
+- **Hậu điều kiện**: Vé kết thúc ở `da_huy`, khách nhận đủ 100% giá vé, **hết nghĩa vụ phục vụ** (không còn được lên xe này nữa dù sau đó có xe thay thế). Chuyến vẫn tiếp tục xử lý sự cố cho các khách khác.
 
 ---
 
