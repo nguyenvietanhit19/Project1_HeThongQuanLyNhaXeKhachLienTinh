@@ -22,14 +22,22 @@ Tổng hợp việc còn mở của mọi nhánh ở [mục 6](#6-việc-còn-m�
 ## 0. `feature/vanh-sua-loi-su-co`: sửa lỗi xử lý sự cố
 
 - **Tạo nhánh từ:** `main` tại `64ef1dd` (PR #71), 07/12.
-- **Trạng thái:** chưa commit.
+- **Trạng thái:** 4 commit đầu (sự cố, real-time) đã push 08/12; phần sửa đặt cọc chưa commit.
 
 | Thời gian | Việc | Kết quả |
 |---|---|---|
 | 07/12 | Dọn DB dev để Vanh test lại: xóa 6 chuyến chưa khởi hành 01–02/12 (không vé, không hàng) | Giữ 142 chuyến hoàn thành + 1 chuyến demo đã hủy. Đã sao lưu. Chỉ DB dev |
 | 07/12 | Vanh: phụ xe cập nhật hành trình nhưng cột "Đang chạy" của điều độ viên không nhảy real-time, phải tải lại | **Đã làm** (dưới) |
 | 07/12 | Vanh: gặp sự cố thì phụ xe không còn xem được thông tin chuyến | Nguyên nhân: trang ẩn hẳn khối Hành trình, hàng trên xe khi `gap_su_co`. **Đã làm** cùng quy tắc mới (dưới) |
+| 08/12 | Vanh: khách đặt nhiều vé > 600.000đ không chọn được thanh toán tại quầy; chọn VNPay lại thành đặt cọc nên không trả hết được | Nguyên nhân: code làm ngược đặc tả (`NGHIEP_VU.md` mục 3.4, UC-05 nhánh B ghi cọc khi chọn **tại quầy**). **Đã sửa** (dưới) |
 | 07/12 | Vanh bàn lại nghiệp vụ sự cố giữa đường | **Chốt:** lỗi nhà xe — khách chỉ được hủy nhận hoàn 100% khi xe dừng từ ≥ 2 tiếng (tính từ giờ xe dừng; áp dụng cả khách trên xe lẫn khách chờ điểm đầu / điểm sau; **phụ xe thao tác tại chỗ**), chưa đủ 2 tiếng mà vẫn xuống thì không hoàn; **bỏ hoàn sau 3 tiếng** (khách chờ tiếp không hoàn). Khách quan — không hoàn, khách tự xuống là quyền của họ; không đi tiếp được thì **hủy chuyến, xe quay về theo lộ trình**, trả khách về đúng điểm đã lên, trả hàng về đúng văn phòng gửi, hoàn 100% vé chưa tới nơi. **Đã sửa `NGHIEP_VU.md`** (mục 4, 5, 7, 8.2 điểm 7, 8.6 điểm 4, UC-19, UC-41, ma trận) **+ sơ đồ AD_UC19, AD_UC41, sơ đồ lớp**. Vanh duyệt → **đã code** (dưới) |
+
+**Đặt cọc theo loại hình thanh toán (08/12)**
+- **Trước:** lô ≥ 2 vé, tổng > 600.000đ → khóa lựa chọn "Thanh toán tại quầy"; chọn VNPay thì chỉ nửa số vé trả VNPay, nửa còn lại thành tại quầy — khách muốn trả hết không được.
+- **Sau (đúng đặc tả):** chọn **VNPay** → trả hết mọi ghế được tích, không bao giờ cọc. Chọn **tại quầy** + lô thuộc diện cọc → `floor(số vé × 50%)` ghế đầu theo thứ tự ghế trả VNPay trong 5 phút, còn lại trả tại quầy (luồng cọc cũ giữ nguyên, chỉ đổi lối vào). Khách bị hạn chế (`khoa_thanh_toan_tai_quay`) vẫn chỉ được VNPay. Màn thanh toán chỉ hiện dòng "Cần đặt cọc…" khi đang chọn tại quầy, đổi loại hình thì tính lại.
+- **Thông báo trước khi thanh toán tại quầy (Vanh bổ sung):** "Thanh toán tại quầy" luôn chọn được (kể cả tài khoản bị hạn chế); bỏ các dòng chữ cọc / hạn chế ở phần tổng tiền. Bấm "Thanh toán" với tại quầy mà: tài khoản bị hạn chế → hộp "Không thể thanh toán tại quầy" (Quay lại / Thanh toán VNPay — chuyển sang VNPay trả hết); đơn phải cọc → hộp "Đơn cần đặt cọc" ghi số vé, ghế, số tiền trả VNPay trước và ghế trả tại quầy (Quay lại / Đồng ý đặt cọc). Chỉ khi khách đồng ý mới gửi lên máy chủ và bắt đầu đếm ngược 5 phút. Giao diện giả lập 14/14.
+- **File:** `backend/app/services/dat_ve_service.py` (`thanh_toan`, thêm `_bat_dau_tra_vnpay`), `frontend/khach-hang/dat-ve.js` (`capNhatThanhToan`); test `test_dat_ve_service.py` (sửa 3, thêm 2). Kèm sửa `test_vnpay.py` không phụ thuộc `VNPAY_URL` trong `.env` (VNPay chuyển sandbox sang `sandbox.vnpaytest.vn`).
+- **Kiểm tra:** unit test 1.365 đạt (19 lỗi có sẵn); **HTTP thật trên bản sao DB (đã xóa) 13/13** — tại quầy 4 vé 1.920.000đ → chờ thanh toán, 2 vé VNPay đánh dấu cọc + 2 vé tại quầy, link VNPay chỉ tính tiền 2 vé; VNPay 4 vé → cả 4 VNPay, không vé cọc, link đủ tiền; tại quầy 1 vé → đặt thành công ngay; khách bị hạn chế chọn tại quầy → bị chặn. **Giao diện giả lập 9/9.** Chưa xem trên trình duyệt thật.
 
 **Real-time trang Điều hành**
 - **Nguyên nhân:** WebSocket chỉ đẩy *thông báo dạng chữ* (báo sự cố, báo trễ…); xuất phát, bắt đầu di chuyển, tới điểm, khách lên / xuống không gửi gì; trang Điều hành chỉ tự tải lại mỗi 30 giây.
