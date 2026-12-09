@@ -182,8 +182,9 @@
               </div>
             </div>
 
-            <div class="gh-thong-ke gh-thong-ke--5" id="chipsHangDen">
-              <button type="button" class="gh-stat" data-nhom="can_goi" style="--mau:#D97706"><span class="gh-stat__so" data-dem="can_goi">0</span><span class="gh-stat__nhan">Cần gọi báo</span></button>
+            <div class="gh-thong-ke gh-thong-ke--6" id="chipsHangDen">
+              <button type="button" class="gh-stat" data-nhom="chua_goi" style="--mau:#DC2626"><span class="gh-stat__so" data-dem="chua_goi">0</span><span class="gh-stat__nhan">Chưa gọi lần nào</span></button>
+              <button type="button" class="gh-stat" data-nhom="goi_chua_duoc" style="--mau:#D97706"><span class="gh-stat__so" data-dem="goi_chua_duoc">0</span><span class="gh-stat__nhan">Gọi chưa được</span></button>
               <button type="button" class="gh-stat" data-nhom="cho_lay" style="--mau:#0F766E"><span class="gh-stat__so" data-dem="cho_lay">0</span><span class="gh-stat__nhan">Chờ người nhận lấy</span></button>
               <button type="button" class="gh-stat" data-nhom="qua_7_ngay" style="--mau:#B45309"><span class="gh-stat__so" data-dem="qua_7_ngay">0</span><span class="gh-stat__nhan">Quá 7 ngày</span></button>
               <button type="button" class="gh-stat" data-nhom="hang_ton" style="--mau:#DC2626"><span class="gh-stat__so" data-dem="hang_ton">0</span><span class="gh-stat__nhan">Hàng tồn</span></button>
@@ -216,11 +217,11 @@
                   <tr>
                     <th>Mã vận đơn</th>
                     <th>Người nhận</th>
+                    <th>Người gửi</th>
                     <th>Hàng hóa</th>
                     <th class="text-right">Thu khi giao</th>
                     <th>Tình trạng</th>
-                    <th>Việc cần làm</th>
-                    <th class="text-center">Thao tác</th>
+                    <th>Liên hệ</th>
                   </tr>
                 </thead>
                 <tbody id="tbodyHangDen">
@@ -337,12 +338,11 @@
                     <th>Người gửi</th>
                     <th>Hàng hóa</th>
                     <th>Đã chờ</th>
-                    <th>Việc cần làm</th>
-                    <th class="text-center">Thao tác</th>
+                    <th>Liên hệ</th>
                   </tr>
                 </thead>
                 <tbody id="tbodyHangTon">
-                  <tr><td colspan="7" class="table-empty">Đang tải...</td></tr>
+                  <tr><td colspan="6" class="table-empty">Đang tải...</td></tr>
                 </tbody>
               </table>
             </div>
@@ -576,13 +576,46 @@
   <!-- ========================================================== -->
   <!-- MODAL: CHI TIẾT ĐƠN (tra cứu đơn không ở trạng thái giao được) -->
   <!-- ========================================================== -->
-  <div id="modalChiTietDon" class="modal-overlay" role="dialog" aria-modal="true">
-    <div class="modal-box">
-      <h3 class="modal-heading">Chi tiết đơn <span id="ctMaVanDon"></span></h3>
+  <div id="modalChiTietDon" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="ctTieuDe">
+    <div class="modal-box modal-box--chi-tiet">
+      <header class="ct-dau">
+        <div>
+          <div class="ct-dau__nhan" id="ctTieuDe">Chi tiết đơn</div>
+          <div class="ct-dau__ma" id="ctMaVanDon"></div>
+        </div>
+        <div class="ct-dau__phai">
+          <div id="ctTrangThai" class="ct-dau__trang-thai"></div>
+          <button type="button" class="ct-dong" data-dong="modalChiTietDon" aria-label="Đóng">✕</button>
+        </div>
+      </header>
       <div id="ctCanhBao" class="modal-qua-han-box" hidden></div>
-      <div id="ctNoiDung"></div>
-      <div id="ctLichSu" class="lich-su-lien-he"></div>
-      <div id="ctChinhSua" class="lich-su-lien-he"></div>
+      <div class="ct-luoi">
+        <div class="ct-cot">
+          <div id="ctNoiDung"></div>
+        </div>
+        <div class="ct-cot">
+          <section class="ct-khoi ct-khoi--lien-he" id="ctLienHe" hidden>
+            <div class="ct-khoi__dau">
+              <h4 class="ct-khoi__ten">Liên hệ người nhận</h4>
+              <span id="lhChip"></span>
+            </div>
+            <div class="lh-tom-tat" id="lhTomTat"></div>
+            <div id="lhGoiY" class="goi-y-box"></div>
+            <ul id="lhLichSu" class="timeline"><li class="timeline__empty">Đang tải...</li></ul>
+            <form id="formLienHe" class="lh-form">
+              <div class="form-label required">Ghi kết quả lần liên hệ này</div>
+              <div class="radio-list" id="lhLuaChon"></div>
+              <div class="form-group">
+                <label class="form-label" for="lhGhiChu">Ghi chú / hướng xử lý đã thỏa thuận</label>
+                <textarea id="lhGhiChu" class="form-input" rows="2" maxlength="1000" placeholder="VD: Người nhận hẹn thứ Bảy tới lấy; người gửi nhờ em trai lấy hộ..."></textarea>
+              </div>
+              <button type="submit" class="btn-print lh-form__luu" id="btnLuuLienHe">Lưu kết quả</button>
+            </form>
+          </section>
+          <section class="ct-khoi" id="ctLichSu"></section>
+          <section class="ct-khoi" id="ctChinhSua"></section>
+        </div>
+      </div>
       <div class="receipt-actions" id="ctHanhDong">
         <button type="button" class="btn-close-modal" data-dong="modalChiTietDon">Đóng</button>
       </div>
@@ -703,41 +736,12 @@
   </div>
 
   <!-- ========================================================== -->
-  <!-- MODAL: GHI KẾT QUẢ LIÊN HỆ             -->
-  <!-- ========================================================== -->
-  <div id="modalLienHe" class="modal-overlay" role="dialog" aria-modal="true">
-    <div class="modal-box modal-box--wide">
-      <h3 class="modal-heading">Liên hệ đơn <span id="lhMaVanDon"></span></h3>
-      <div id="lhGoiY" class="goi-y-box"></div>
-      <div class="lien-he-danh-ba" id="lhDanhBa"></div>
-
-      <form id="formLienHe">
-        <div class="form-label required">Kết quả liên hệ</div>
-        <div class="radio-list" id="lhLuaChon"></div>
-        <div class="form-group">
-          <label class="form-label" for="lhGhiChu">Ghi chú / hướng xử lý đã thỏa thuận</label>
-          <textarea id="lhGhiChu" class="form-input" rows="2" maxlength="1000" placeholder="VD: Người nhận hẹn thứ Bảy tới lấy; người gửi nhờ em trai lấy hộ..."></textarea>
-        </div>
-        <div class="receipt-actions">
-          <button type="button" class="btn-close-modal" data-dong="modalLienHe">Đóng</button>
-          <button type="submit" class="btn-print" id="btnLuuLienHe">💾 Lưu kết quả</button>
-        </div>
-      </form>
-
-      <div class="lich-su-lien-he">
-        <div class="section-subtitle">🕘 Lịch sử liên hệ</div>
-        <ul id="lhLichSu" class="timeline"><li class="timeline__empty">Đang tải...</li></ul>
-      </div>
-    </div>
-  </div>
-
-  <!-- ========================================================== -->
   <!-- MODAL: SỬA THÔNG TIN LIÊN HỆ CỦA ĐƠN                        -->
   <!-- ========================================================== -->
   <div id="modalSuaLienHe" class="modal-overlay" role="dialog" aria-modal="true">
     <div class="modal-box modal-box--wide">
       <h3 class="modal-heading">Sửa thông tin đơn <span id="slMaVanDon"></span></h3>
-      <p class="card-desc">Chỉ sửa được tên, SĐT và chi tiết hàng khi đơn chưa giao. Muốn đổi tuyến, điểm nhận, loại hàng hoặc cước thì hủy đơn và tạo lại. Mọi lần sửa đều được ghi nhật ký. Đổi SĐT người nhận thì đơn quay về "Cần gọi báo" để gọi số mới.</p>
+      <p class="card-desc">Chỉ sửa được tên, SĐT và chi tiết hàng khi đơn chưa giao. Muốn đổi tuyến, điểm nhận, loại hàng hoặc cước thì hủy đơn và tạo lại. Mọi lần sửa đều được ghi nhật ký. Đổi SĐT người nhận thì đơn quay về "Chưa gọi lần nào" để gọi số mới.</p>
 
       <form id="formSuaLienHe" novalidate>
         <div class="form-grid-2">

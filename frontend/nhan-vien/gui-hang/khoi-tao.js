@@ -203,16 +203,6 @@ function ganSuKien() {
     if (!btn) return;
     const id = btn.dataset.id;
     switch (btn.dataset.hanhDong) {
-      case "giao": {
-        const don = timDonTrongHangDen(id);
-        if (don) moModalGiaoHang(don);
-        break;
-      }
-      case "lien-he": {
-        const don = timDonTrongHangDen(id);
-        if (don) moModalLienHe(don);
-        break;
-      }
       case "giao-tu-sdt": {
         const don = state.ketQuaSdt.find(d => d.ma_van_don === btn.dataset.ma);
         dongModal("modalKetQuaSdt");

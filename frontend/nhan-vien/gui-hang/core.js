@@ -249,8 +249,8 @@ function taoEl(tag, cls, text) {
  * chuyenDoi(m) → {gio, ghiChu, tieuDe?}; có tieuDe thì hiện in đậm phía trên ghi chú. */
 function veTimeline(ul, ds, chuyenDoi) {
   ul.replaceChildren(...ds.map(m => {
-    const { gio, tieuDe, ghiChu } = chuyenDoi(m);
-    const li = taoEl("li", "timeline__item");
+    const { gio, tieuDe, ghiChu, lop } = chuyenDoi(m);
+    const li = taoEl("li", `timeline__item${lop ? ` ${lop}` : ""}`);
     const than = tieuDe
       ? taoEl("div", "timeline__body")
       : taoEl("div", "timeline__note", ghiChu);
