@@ -197,7 +197,7 @@ Cách ghi: mỗi ca đánh **Đạt / Lỗi / Bỏ qua** vào phiếu (mục 5).
 | F1 **[Khói]** | NV Lào Cai | Tab Hàng đến | Có các nhóm Sắp đến / Chờ gọi báo / Chờ lấy / Quá 7 ngày / Hàng tồn với số đếm trên chip; bấm chip lọc đúng nhóm |
 | F2 | NV Lào Cai | Xem đơn "Sắp đến nhưng chuyến ĐANG HOÃN" và đơn trên chuyến **gặp sự cố** (ở VP Mỹ Đình / Yên Bái) | Nhãn ⏸ / ⚠️ kèm lý do, việc cần làm "Hàng sẽ tới trễ"; không có nút Giao |
 | F3 **[Khói]** | NV Lào Cai | Đơn "Vừa tới, CHỜ GỌI BÁO" → 📞 Liên hệ → "Đã gọi báo được người nhận" | Lịch sử liên hệ có dòng mới; đơn chuyển sang **Chờ lấy**, nhãn ✅ Đã báo |
-| F4 | NV Lào Cai | "Gọi người nhận không được" | Ghi lịch sử; vẫn ở Chờ gọi báo |
+| F4 | NV Lào Cai | "Không gọi được người nhận" | Ghi lịch sử; vẫn ở Chờ gọi báo |
 | F5 **[Khói]** | NV Lào Cai | Giao đơn "Chờ lấy, đã báo, trả trước — thử GIAO HÀNG": nhập mã ở ô tra cứu → tích đã kiểm hàng → Giao | Đơn Đã giao; in phiếu bàn giao; biến khỏi danh sách |
 | F6 | NV Lào Cai | Giao đơn COD "đã báo người nhận, COD 55.000đ" — không tích "đã thu" | Không cho giao; tích rồi mới giao được; thống kê COD đã thu tăng 55.000 |
 | F7 | NV Lào Cai | Giao đơn "có BÁO CÁO HƯ HỎNG của phụ xe" | Modal giao hiện khung đỏ nội dung báo cáo hư hỏng |
