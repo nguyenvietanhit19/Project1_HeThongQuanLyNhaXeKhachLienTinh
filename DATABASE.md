@@ -548,6 +548,30 @@ Lưu vết báo cáo thất lạc/hư hỏng của phụ xe (UC-28) — nếu ch
 
 Không đổi `don_hang.trang_thai` — chỉ ghi nhận, không chặn UC-26/UC-27 (`NGHIEP_VU.md` mục 12, UC-28).
 
+### 5.3b. `khieu_nai_don_hang` + `lich_su_khieu_nai_don` *(bảng bổ sung — migration `20261209_1200`, đặc tả `KHIEU_NAI_DON_HANG_GUI.md`)*
+
+Biên bản khiếu nại hàng thiếu / hỏng **bên trong** kiện: nhân viên gửi hàng (văn phòng nhận) lập sau khi xem đủ video đóng hàng + mở hàng (trong 72 giờ từ `don_hang.ngay_giao`) **khi quản lý đã đồng ý bên ngoài và nhà xe nhận lỗi** — không có bước quản lý xác nhận trong hệ thống (migration `20261209_1500` bỏ bước này); kế toán chuyển khoản một khoản gộp. Không lưu file video.
+
+| Cột `khieu_nai_don_hang` | Kiểu | Ghi chú |
+|---|---|---|
+| `id` | UUID PK | |
+| `don_hang_id` | UUID NOT NULL, FK → `don_hang(id)` | Chỉ mục duy nhất `uq_khieu_nai_moi_don_mot_bien_ban`: mỗi đơn tối đa 1 biên bản |
+| `loai` | TEXT NOT NULL | `thieu_ben_trong` / `hu_hong_ben_trong` |
+| `mo_ta` | TEXT NOT NULL | Từ 5 ký tự |
+| `da_xem_video_dong_hang`, `da_xem_video_mo_hang` | BOOLEAN NOT NULL | CHECK: cả hai phải `true` |
+| `so_bien_ban` | TEXT NOT NULL UNIQUE | Tự sinh `KN-YYYYMMDD-NNNN` (ngày lập giờ VN + `seq_so_bien_ban_khieu_nai`), in lên biên bản (migration `20261209_1400`) |
+| `so_giay_to_nguoi_khieu_nai` | TEXT NULLABLE | CCCD 12 số / CMND 9 số của người khiếu nại; NULL chỉ với biên bản cũ lập trước migration, biên bản mới bắt buộc |
+| `ghi_chu_bang_chung` | TEXT NULLABLE | Kênh nhận video (Zalo, email...) |
+| `ten_nguoi_khieu_nai`, `sdt_nguoi_khieu_nai` | TEXT NOT NULL | Người đến khiếu nại (có thể là người nhà) |
+| `ngan_hang`, `so_tai_khoan`, `ten_chu_tai_khoan` | TEXT NOT NULL | Nơi chuyển khoản |
+| `nhan_vien_lap_id`, `thoi_gian_lap` | UUID FK → `nguoi_dung`, TIMESTAMPTZ | |
+| `trang_thai` | TEXT NOT NULL DEFAULT `cho_chi` | `cho_chi` (đã lập, chờ kế toán chuyển khoản) → `hoan_tat`. CHECK buộc `hoan_tat` có đủ thông tin chi, `cho_chi` chưa có |
+| `tien_hoan_cuoc` | NUMERIC(12,0) NOT NULL | Chụp lại `don_hang.gia_cuoc` lúc lập (hoàn 100%), không sửa được |
+| `tien_den_bu` | NUMERIC(12,0) NOT NULL DEFAULT 0 | Nhân viên nhập lúc lập (đã thống nhất với quản lý bên ngoài), `>= 0` |
+| `ke_toan_chi_id`, `thoi_gian_chi`, `ma_giao_dich_chi` | | Kế toán bấm "đã chi"; chỉ chi được một lần |
+
+`lich_su_khieu_nai_don` (`id`, `don_hang_id`, `khieu_nai_id` nullable, `hanh_dong` ∈ `khong_du_dieu_kien` / `lap` / `da_chi`, `ghi_chu`, `nguoi_thuc_hien_id`, `thoi_gian`): nhật ký mọi bước; dòng `khong_du_dieu_kien` (khách phản ánh nhưng thiếu video) không có biên bản nên `khieu_nai_id` để trống. **Không đụng két quầy / đối soát tiền mặt.**
+
 ---
 
 ## 6. Thông báo & nhật ký

@@ -4,7 +4,7 @@ Thao tác trực tiếp với CSDL qua psycopg2, không chứa logic nghiệp v�
 (logic thuộc về services/gui_hang_service.py).
 """
 
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 from psycopg2 import errors
@@ -56,6 +56,8 @@ SELECT_DON_HANG_FULL = """
         nvh.ho_ten AS ten_nhan_vien_huy,
         (SELECT count(*) FROM bao_cao_su_co_hang bc WHERE bc.don_hang_id = d.id)::int AS so_bao_cao_su_co,
         (SELECT count(*) FROM lich_su_chinh_sua_don cs WHERE cs.don_hang_id = d.id)::int AS so_lan_chinh_sua,
+        -- Biên bản khiếu nại hàng thiếu/hỏng (mỗi đơn tối đa 1): đơn vẫn 'da_giao', giao diện hiện nhãn "Khiếu nại · ..." thay cho "Đã giao"
+        (SELECT k.trang_thai FROM khieu_nai_don_hang k WHERE k.don_hang_id = d.id) AS trang_thai_khieu_nai,
         (SELECT max(ls.thoi_gian) FROM lich_su_trang_thai_don ls
           WHERE ls.don_hang_id = d.id AND ls.den_trang_thai = 'da_len_xe') AS thoi_gian_len_xe,
         gl.so_lan_goi_nguoi_nhan, gl.so_lan_khong_duoc_nguoi_nhan, gl.so_lan_goi_nguoi_gui, gl.so_lan_khong_duoc_nguoi_gui,
@@ -991,6 +993,29 @@ def lay_hang_den(diem_nhan_id: str | None = None) -> list[dict]:
         release_connection(conn)
 
 
+def lay_hang_da_giao(diem_nhan_id: str | None, tu_ngay: date | None = None, den_ngay: date | None = None) -> list[dict]:
+    """Mọi đơn đã giao tại văn phòng nhận (mới giao trước), lọc được theo ngày giao (giờ VN). Lưu toàn bộ để xem lại sau
+    hạn khiếu nại; dùng cho chip "Đã giao" ở tab Hàng đến."""
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                f"""
+                {SELECT_DON_HANG_FULL}
+                WHERE d.trang_thai = 'da_giao'
+                  AND (%(tu)s::date IS NULL OR (d.ngay_giao AT TIME ZONE 'Asia/Ho_Chi_Minh')::date >= %(tu)s::date)
+                  AND (%(den)s::date IS NULL OR (d.ngay_giao AT TIME ZONE 'Asia/Ho_Chi_Minh')::date <= %(den)s::date)
+                  AND (%(vp)s::uuid IS NULL OR d.diem_nhan_id = %(vp)s::uuid)
+                ORDER BY d.ngay_giao DESC
+                LIMIT {SO_HANG_DEN_TOI_DA}
+                """,
+                {"vp": diem_nhan_id, "tu": tu_ngay, "den": den_ngay},
+            )
+            return _thanh_danh_sach_dict(cur, cur.fetchall())
+    finally:
+        release_connection(conn)
+
+
 def danh_sach_nhan_vien_gui_hang_tai_diem(diem_id: str) -> list[str]:
     conn = get_connection()
     try:
@@ -1286,7 +1311,15 @@ def thong_ke_hang_tai_diem(diem_id: str | None, tu_ngay: date, den_ngay: date) -
                     -- Chất lượng: đơn tiếp nhận trong kỳ phải sửa thông tin; báo cáo sự cố hàng lập trong kỳ
                     count(*) FILTER (WHERE la_gui AND tao_trong_ky AND bi_sua) AS so_don_bi_sua,
                     (SELECT count(*) FROM bao_cao_su_co_hang bc JOIN d dd ON dd.id = bc.don_hang_id
-                      WHERE (bc.ngay_tao AT TIME ZONE '{MUI_GIO_VN}')::date BETWEEN %(tu)s::date AND %(den)s::date) AS so_bao_cao_su_co
+                      WHERE (bc.ngay_tao AT TIME ZONE '{MUI_GIO_VN}')::date BETWEEN %(tu)s::date AND %(den)s::date) AS so_bao_cao_su_co,
+                    -- Biên bản khiếu nại hàng thiếu/hỏng lập trong kỳ tại văn phòng NHẬN (KHIEU_NAI_DON_HANG_GUI.md):
+                    -- tiền bồi hoàn do kế toán chuyển khoản nên chỉ để xem, KHÔNG trừ vào két quầy
+                    (SELECT count(*) FROM khieu_nai_don_hang k JOIN d dd ON dd.id = k.don_hang_id
+                      WHERE dd.la_nhan AND (k.thoi_gian_lap AT TIME ZONE '{MUI_GIO_VN}')::date BETWEEN %(tu)s::date AND %(den)s::date)
+                      AS so_bien_ban_khieu_nai,
+                    (SELECT COALESCE(sum(k.tien_hoan_cuoc + k.tien_den_bu), 0) FROM khieu_nai_don_hang k JOIN d dd ON dd.id = k.don_hang_id
+                      WHERE dd.la_nhan AND (k.thoi_gian_lap AT TIME ZONE '{MUI_GIO_VN}')::date BETWEEN %(tu)s::date AND %(den)s::date)
+                      AS tien_boi_hoan_khieu_nai
                 FROM d
                 """,
                 {"vp": diem_id, "tu": tu_ngay, "den": den_ngay},

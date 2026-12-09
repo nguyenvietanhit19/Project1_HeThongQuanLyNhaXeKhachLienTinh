@@ -101,7 +101,14 @@ function ganSuKien() {
   });
   $("selectThanhToanHangDen").addEventListener("change", locLaiHangDen);
   $("selectBaoNguoiNhanHangDen").addEventListener("change", locLaiHangDen);
+  // Đổi ngày: tải lại (đơn đã giao lọc ở server vì lưu toàn bộ, còn lại lọc tại chỗ).
+  $("inputTuNgayHangDen").addEventListener("change", taiHangDen);
+  $("inputDenNgayHangDen").addEventListener("change", taiHangDen);
   $("btnDatLaiHangDen").addEventListener("click", () => {
+    const doiNgay = $("inputTuNgayHangDen").value || $("inputDenNgayHangDen").value;
+    $("inputTuNgayHangDen").value = "";
+    $("inputDenNgayHangDen").value = "";
+    if (doiNgay) taiHangDen();
     $("inputTraCuuGiao").value = "";
     $("selectThanhToanHangDen").value = "";
     $("selectBaoNguoiNhanHangDen").value = "";
@@ -255,6 +262,7 @@ async function khoiTaoTrang() {
   }
 
   ganSuKien();
+  ganSuKienKhieuNai();
   khoiTaoPhimTat();
   khoiTaoBoChonKy();
   capNhatXacNhanThuTruoc();
@@ -271,6 +279,13 @@ async function khoiTaoTrang() {
   chuyenTab(tab);
 
   if (!laQuanLyXem()) khoiPhucDonChoTao();
+
+  // Bấm thông báo ở trang khác (VD quản lý nhận tin biên bản khiếu nại chờ xác nhận) mở thẳng đơn: ?don=<mã vận đơn>
+  const maTuDiaChi = new URLSearchParams(location.search).get("don");
+  if (maTuDiaChi) {
+    history.replaceState(null, "", location.pathname);
+    moChiTietDon(layMaVanDonTuChuoi(maTuDiaChi));
+  }
 }
 
 window.chuyenTab = chuyenTab;

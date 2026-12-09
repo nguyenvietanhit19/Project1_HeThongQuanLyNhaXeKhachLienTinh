@@ -182,13 +182,15 @@
               </div>
             </div>
 
-            <div class="gh-thong-ke gh-thong-ke--6" id="chipsHangDen">
+            <div class="gh-thong-ke gh-thong-ke--8" id="chipsHangDen">
               <button type="button" class="gh-stat" data-nhom="chua_goi" style="--mau:#DC2626"><span class="gh-stat__so" data-dem="chua_goi">0</span><span class="gh-stat__nhan">Chưa gọi lần nào</span></button>
               <button type="button" class="gh-stat" data-nhom="goi_chua_duoc" style="--mau:#D97706"><span class="gh-stat__so" data-dem="goi_chua_duoc">0</span><span class="gh-stat__nhan">Gọi chưa được</span></button>
               <button type="button" class="gh-stat" data-nhom="cho_lay" style="--mau:#0F766E"><span class="gh-stat__so" data-dem="cho_lay">0</span><span class="gh-stat__nhan">Chờ người nhận lấy</span></button>
               <button type="button" class="gh-stat" data-nhom="qua_7_ngay" style="--mau:#B45309"><span class="gh-stat__so" data-dem="qua_7_ngay">0</span><span class="gh-stat__nhan">Quá 7 ngày</span></button>
               <button type="button" class="gh-stat" data-nhom="hang_ton" style="--mau:#DC2626"><span class="gh-stat__so" data-dem="hang_ton">0</span><span class="gh-stat__nhan">Hàng tồn</span></button>
               <button type="button" class="gh-stat" data-nhom="sap_den" style="--mau:#5B3E96"><span class="gh-stat__so" data-dem="sap_den">0</span><span class="gh-stat__nhan">Đang trên xe tới</span></button>
+              <button type="button" class="gh-stat" data-nhom="da_giao" style="--mau:#16A34A" title="Mọi đơn đã giao tại văn phòng — lọc theo ngày giao; khiếu nại trong 3 ngày kể từ lúc giao"><span class="gh-stat__so" data-dem="da_giao">0</span><span class="gh-stat__nhan">Đã giao</span></button>
+              <button type="button" class="gh-stat" data-nhom="khieu_nai" style="--mau:#EA580C" title="Đơn đã giao có biên bản khiếu nại (chờ hoàn tiền / đã hoàn tiền)"><span class="gh-stat__so" data-dem="khieu_nai">0</span><span class="gh-stat__nhan">Khiếu nại</span></button>
             </div>
 
             <div class="gh-cong-cu">
@@ -197,6 +199,11 @@
                 <input type="text" id="inputTraCuuGiao" class="scan-box__input" placeholder="Quét / gõ mã vận đơn hoặc SĐT người nhận — Enter để giao">
                 <button type="submit" class="btn-primary">Tra cứu</button>
               </form>
+              <span class="dg-khoang-ngay" id="khoangNgayHangDen" title="Lọc theo ngày hàng tới văn phòng (đơn đã giao: ngày giao)">
+                <input type="date" id="inputTuNgayHangDen" class="filter-select" aria-label="Từ ngày">
+                <span>–</span>
+                <input type="date" id="inputDenNgayHangDen" class="filter-select" aria-label="Đến ngày">
+              </span>
               <select id="selectThanhToanHangDen" class="filter-select" aria-label="Lọc theo hình thức thanh toán">
                 <option value="">Mọi hình thức</option>
                 <option value="nguoi_gui_tra_truoc">Đã trả trước</option>
@@ -392,7 +399,7 @@
           </div>
 
           <div class="tkq-noi-dung" id="tkVungSoLieu">
-            <div class="tkq-the-luoi tk-the-luoi--4" id="tkKpi"></div>
+            <div class="tk-cac-nhom" id="tkKpi"></div>
 
             <div class="tkq-luoi tkq-luoi--2-1">
               <section class="tkq-khoi">
@@ -618,6 +625,13 @@
               <button type="submit" class="btn-print lh-form__luu" id="btnLuuLienHe">Lưu kết quả</button>
             </form>
           </section>
+          <section class="ct-khoi ct-khoi--khieu-nai" id="ctKhieuNai" hidden>
+            <div class="ct-khoi__dau">
+              <h4 class="ct-khoi__ten">Khiếu nại</h4>
+              <span id="knChip"></span>
+            </div>
+            <div id="knNoiDung"></div>
+          </section>
           <section class="ct-khoi" id="ctLichSu"></section>
           <section class="ct-khoi" id="ctChinhSua"></section>
         </div>
@@ -625,6 +639,108 @@
       <div class="receipt-actions" id="ctHanhDong">
         <button type="button" class="btn-close-modal" data-dong="modalChiTietDon">Đóng</button>
       </div>
+    </div>
+  </div>
+
+  <!-- ========================================================== -->
+  <!-- MODAL: LẬP BIÊN BẢN KHIẾU NẠI (hàng thiếu / hỏng bên trong kiện) -->
+  <!-- ========================================================== -->
+  <div id="modalKhieuNai" class="modal-overlay" role="dialog" aria-modal="true">
+    <div class="modal-box modal-box--wide">
+      <h3 class="modal-heading">Biên bản khiếu nại đơn <span id="knFormMaVanDon"></span></h3>
+      <form id="formKhieuNai" novalidate>
+        <div class="form-label required">Loại khiếu nại</div>
+        <div class="radio-list">
+          <label class="radio-item radio-item--loi"><input type="radio" name="knLoai" value="thieu_ben_trong"><span>Thiếu số lượng bên trong kiện (đủ kiện)</span></label>
+          <label class="radio-item radio-item--loi"><input type="radio" name="knLoai" value="hu_hong_ben_trong"><span>Hỏng hàng bên trong</span></label>
+        </div>
+        <div class="form-group">
+          <label class="form-label required" for="knMoTa">Mô tả cụ thể</label>
+          <textarea id="knMoTa" class="form-input" rows="3" maxlength="1000" placeholder="VD: 2 chai thủy tinh bị vỡ trong thùng 6 chai"></textarea>
+        </div>
+        <div class="delivery-check-rule">
+          <label class="delivery-checkbox-label">
+            <input type="checkbox" id="knVideoDong">
+            <span>Đã xem <strong>video đóng hàng</strong></span>
+          </label>
+        </div>
+        <div class="delivery-check-rule">
+          <label class="delivery-checkbox-label">
+            <input type="checkbox" id="knVideoMo">
+            <span>Đã xem <strong>video mở hàng</strong></span>
+          </label>
+        </div>
+        <div class="kn-canh-bao" id="knCanhBaoVideo">Chưa xem đủ cả hai video thì chưa lập được biên bản.</div>
+        <div class="form-group">
+          <label class="form-label" for="knGhiChuBangChung">Kênh nhận video <span class="section-hint">(Zalo, email...)</span></label>
+          <input type="text" id="knGhiChuBangChung" class="form-input" maxlength="500" autocomplete="off">
+        </div>
+        <div class="form-grid-2">
+          <div class="form-section">
+            <div class="section-subtitle">👤 Người đến khiếu nại</div>
+            <div class="form-group">
+              <label class="form-label required" for="knTenNguoi">Họ và tên</label>
+              <input type="text" id="knTenNguoi" class="form-input" maxlength="100" autocomplete="off">
+            </div>
+            <div class="form-group">
+              <label class="form-label required" for="knSdtNguoi">Số điện thoại</label>
+              <input type="tel" id="knSdtNguoi" class="form-input" inputmode="numeric" autocomplete="off">
+            </div>
+            <div class="form-group">
+              <label class="form-label required" for="knSoGiayTo">Số CCCD / CMND</label>
+              <input type="text" id="knSoGiayTo" class="form-input" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="12 số (CCCD) hoặc 9 số (CMND)">
+            </div>
+          </div>
+          <div class="form-section">
+            <div class="section-subtitle">🏦 Tài khoản nhận tiền</div>
+            <div class="form-group">
+              <label class="form-label required" for="knNganHang">Ngân hàng</label>
+              <input type="text" id="knNganHang" class="form-input" maxlength="100" autocomplete="off">
+            </div>
+            <div class="form-group">
+              <label class="form-label required" for="knSoTaiKhoan">Số tài khoản</label>
+              <input type="text" id="knSoTaiKhoan" class="form-input" inputmode="numeric" autocomplete="off">
+            </div>
+            <div class="form-group">
+              <label class="form-label required" for="knTenChuTaiKhoan">Tên chủ tài khoản</label>
+              <input type="text" id="knTenChuTaiKhoan" class="form-input" maxlength="100" autocomplete="off">
+            </div>
+          </div>
+        </div>
+        <div class="form-section kn-boi-hoan">
+          <div class="section-subtitle">💰 Bồi hoàn đã thống nhất với quản lý</div>
+          <div class="kn-boi-hoan__dong"><span>Hoàn 100% cước vận chuyển</span><strong id="knFormCuoc">--</strong></div>
+          <div class="form-group kn-boi-hoan__nhap">
+            <label class="form-label required" for="knTienDenBu">Đền bù thêm (đ)</label>
+            <input type="number" id="knTienDenBu" class="form-input" min="0" step="1000" inputmode="numeric" placeholder="Nhập 0 nếu không đền bù thêm">
+          </div>
+          <div class="kn-boi-hoan__dong kn-boi-hoan__tong"><span>Tổng tiền chuyển khoản cho người khiếu nại</span><strong id="knFormTong">--</strong></div>
+        </div>
+        <div class="modal-qua-han-box" id="knLoi" hidden></div>
+        <div class="receipt-actions">
+          <button type="button" class="btn-close-modal" data-dong="modalKhieuNai">Đóng</button>
+          <button type="submit" class="btn-print" id="btnLapKhieuNai" disabled>Lập biên bản</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================== -->
+  <!-- MODAL: KHÁCH PHẢN ÁNH NHƯNG CHƯA ĐỦ VIDEO — chỉ ghi lịch sử đơn -->
+  <!-- ========================================================== -->
+  <div id="modalKhieuNaiKhongDu" class="modal-overlay" role="dialog" aria-modal="true">
+    <div class="modal-box modal-box--nho">
+      <h3 class="modal-heading">Không đủ điều kiện lập biên bản</h3>
+      <form id="formKhieuNaiKhongDu">
+        <div class="form-group">
+          <label class="form-label" for="knKhongDuGhiChu">Ghi chú</label>
+          <textarea id="knKhongDuGhiChu" class="form-input" rows="3" maxlength="500" placeholder="VD: Chỉ có video mở hàng, chưa có video đóng hàng / Quản lý không chấp nhận vì video không thấy hàng vỡ"></textarea>
+        </div>
+        <div class="receipt-actions">
+          <button type="button" class="btn-close-modal" data-dong="modalKhieuNaiKhongDu">Đóng</button>
+          <button type="submit" class="btn-print" id="btnGhiKhongDu">Ghi vào lịch sử đơn</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -886,6 +1002,8 @@
 
   <!-- Báo cáo in của tab Thống kê (bao-cao.js dựng nội dung) — để ngoài .nv-layout để khi in bỏ hẳn layout, không in trang trắng -->
   <section id="baoCaoThongKe" class="bao-cao-in" aria-hidden="true"></section>
+  <!-- Biên bản khiếu nại để in (bien-ban-khieu-nai.js dựng nội dung) -->
+  <section id="bienBanKhieuNaiIn" class="bao-cao-in bb-in" aria-hidden="true"></section>
 
   <script src="auth-check.js"></script>
   <script src="api-client.js"></script>
@@ -897,6 +1015,8 @@
   <script src="tao-don.js"></script>
   <script src="in-an.js"></script>
   <script src="hang-den.js"></script>
+  <script src="khieu-nai.js"></script>
+  <script src="bien-ban-khieu-nai.js"></script>
   <script src="don-gui.js"></script>
   <script src="bieu-do.js"></script>
   <script src="/nhan-vien/quan-ly/thong-ke-bieu-do.js"></script>
