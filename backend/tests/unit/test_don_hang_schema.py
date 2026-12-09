@@ -220,3 +220,33 @@ def test_tao_don_so_kien_mac_dinh_1_va_nhan_gia_tri_hop_le():
 def test_tao_don_chan_so_kien_sai(so_kien):
     with pytest.raises(ValidationError):
         TaoDonHangRequest(**_don_mau(so_kien=so_kien))
+
+
+# ---- Tra cứu công khai (khách quét QR): không bao giờ lộ thông tin cá nhân / tiền
+def _don_day_du():
+    from datetime import datetime, timezone
+    now = datetime(2026, 12, 9, 3, 0, tzinfo=timezone.utc)
+    return {
+        "ma_van_don": "DH-20261209-ABC123", "ten_tuyen": "TP. Hà Nội - Bắc Hà", "ten_diem_gui": "Bến xe Mỹ Đình",
+        "ten_diem_nhan": "Thị Trấn Bắc Hà", "dia_chi_diem_nhan": "Bắc Hà, Lào Cai", "sdt_diem_nhan": "0377777777",
+        "trang_thai": "cho_lay", "ngay_tao": now, "thoi_gian_len_xe": now, "thoi_gian_den_diem_nhan": now,
+        "ten_loai_hang": "Hàng thông thường", "so_kien": 2,
+        "ten_nguoi_gui": "Nguyễn Văn A", "sdt_nguoi_gui": "0911111111", "ten_nguoi_nhan": "Trần Thị B",
+        "sdt_nguoi_nhan": "0922222222", "gia_cuoc": 50000, "mo_ta_hang": "2 thùng quần áo", "nhan_vien_gui_id": str(uuid4()),
+    }
+
+
+def test_tra_cuu_cong_khai_khong_lo_thong_tin_ca_nhan():
+    from app.schemas.don_hang_schema import DonHangTraCuuCongKhaiResponse
+    du_lieu = DonHangTraCuuCongKhaiResponse.model_validate(_don_day_du()).model_dump()
+    cam = {"ten_nguoi_gui", "sdt_nguoi_gui", "ten_nguoi_nhan", "sdt_nguoi_nhan", "gia_cuoc", "mo_ta_hang", "nhan_vien_gui_id"}
+    assert not cam & set(du_lieu)
+    assert not cam & set(DonHangTraCuuCongKhaiResponse.model_fields)
+
+
+def test_tra_cuu_cong_khai_co_du_moc_hanh_trinh_va_hotline():
+    from app.schemas.don_hang_schema import DonHangTraCuuCongKhaiResponse
+    du_lieu = DonHangTraCuuCongKhaiResponse.model_validate(_don_day_du()).model_dump()
+    assert du_lieu["thoi_gian_len_xe"] and du_lieu["thoi_gian_den_diem_nhan"]
+    assert du_lieu["sdt_diem_nhan"] == "0377777777"
+    assert du_lieu["so_kien"] == 2 and du_lieu["ten_loai_hang"] == "Hàng thông thường"
