@@ -98,8 +98,19 @@ const GIOI_HAN_HANG_DEN = 500;
 
 async function taiHangDen() {
   const tbodyId = state.tab === "hang-ton" ? "tbodyHangTon" : "tbodyHangDen";
+  const { tu_ngay: tu, den_ngay: den } = khoangNgayHangDen();
+  if (tu && den && tu > den) {
+    showToast("warning", "Khoảng ngày chưa đúng", "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.");
+    return;
+  }
   try {
-    state.hangDen = await apiGet(`/gui-hang/hang-den${taoQuery(phamViQuery())}`);
+    const [hangDen, daGiao] = await Promise.all([
+      apiGet(`/gui-hang/hang-den${taoQuery(phamViQuery())}`),
+      // Chip "Đã giao" chỉ là phần thêm: lỗi tải thì danh sách chính vẫn dùng được.
+      apiGet(`/gui-hang/hang-da-giao${taoQuery({ ...phamViQuery(), ...khoangNgayHangDen() })}`).catch(() => []),
+    ]);
+    state.hangDen = hangDen;
+    state.daGiao = daGiao;
   } catch (err) {
     hienTrangThaiBang(tbodyId, 7, `Lỗi tải dữ liệu: ${err.message}`, "table-empty table-error");
     return;
@@ -133,6 +144,7 @@ function locHangDenTheoBoLoc() {
   const baoNguoiNhan = $("selectBaoNguoiNhanHangDen").value;
   return state.hangDen.filter(d => {
     if (thanhToan && d.phuong_thuc_thanh_toan !== thanhToan) return false;
+    if (!trongKhoangNgay(d)) return false;
     if (baoNguoiNhan) {
       if (d.trang_thai === "da_len_xe") return false; // chưa tới văn phòng nên chưa có chuyện báo hay chưa báo
       if ((baoNguoiNhan === "da_bao") !== Boolean(d.da_thong_bao_nguoi_nhan)) return false;
@@ -151,8 +163,62 @@ function khopTuKhoa(d, tuKhoa) {
 /** Số trên từng ô thống kê = số đơn của nhóm đó trong kết quả đã qua ô tìm kiếm/dropdown. Ô đang chọn sáng lên. */
 function capNhatChipHangDen() {
   const dem = demTheoNhom(locHangDenTheoBoLoc());
+  dem.da_giao = locDaGiao().length;
+  dem.khieu_nai = locDaGiao().filter(d => d.trang_thai_khieu_nai).length;
   capNhatOThongKe("chipsHangDen", dem, state.nhomHangDen);
-  datText("demHangDen", `${dem[""]} đơn`);
+  datText("demHangDen", `${state.nhomHangDen === "da_giao" || state.nhomHangDen === "khieu_nai" ? dem[state.nhomHangDen] : dem[""]} đơn`);
+}
+
+/** Khoảng ngày đang lọc ({} = không giới hạn): từ ngày / đến ngày, đều tính cả ngày đó. */
+function khoangNgayHangDen() {
+  const tu = $("inputTuNgayHangDen").value, den = $("inputDenNgayHangDen").value;
+  return { ...(tu ? { tu_ngay: tu } : {}), ...(den ? { den_ngay: den } : {}) };
+}
+
+/** Ngày dùng để lọc: đơn đã giao = ngày giao; đơn còn lại = ngày hàng tới văn phòng (chưa tới: giờ xe chạy / ngày tạo). */
+function ngayLocCuaDon(d) {
+  const iso = d.trang_thai === "da_giao" ? d.ngay_giao : (d.thoi_gian_den_diem_nhan || d.gio_khoi_hanh || d.ngay_tao);
+  const t = new Date(iso);
+  return isNaN(t.getTime()) ? "" : ngayISO(t);
+}
+
+function trongKhoangNgay(d) {
+  const { tu_ngay: tu, den_ngay: den } = khoangNgayHangDen();
+  if (!tu && !den) return true;
+  const n = ngayLocCuaDon(d);
+  return n && (!tu || n >= tu) && (!den || n <= den);
+}
+
+/** Đơn đã giao (mọi ngày hoặc theo khoảng ngày đang chọn), qua ô tìm kiếm + lọc thanh toán (lọc "báo người nhận" không áp dụng cho đơn đã giao). */
+function locDaGiao() {
+  const tuKhoa = boDau($("inputTraCuuGiao").value.trim());
+  const thanhToan = $("selectThanhToanHangDen").value;
+  return state.daGiao.filter(d => (!thanhToan || d.phuong_thuc_thanh_toan === thanhToan) && (!tuKhoa || khopTuKhoa(d, tuKhoa)));
+}
+
+/** Dòng bảng của đơn đã giao: cùng 7 cột với bảng Hàng đến, cột cuối nhắc hạn khiếu nại (bấm dòng → Chi tiết → khối Khiếu nại). */
+function dongDaGiao(d) {
+  const han = new Date(new Date(d.ngay_giao).getTime() + 72 * 3600000);
+  const conHan = Date.now() <= han.getTime();
+  const kn = d.trang_thai_khieu_nai;
+  const cotCuoi = kn === "cho_chi"
+    ? '<div class="viec viec--gap">Đã lập biên bản</div><span class="viec__sub">Chờ kế toán chuyển khoản</span>'
+    : kn === "hoan_tat"
+      ? '<div class="viec viec--cho">Đã lập biên bản</div><span class="viec__sub">Đã hoàn tiền xong</span>'
+      : conHan
+        ? `<div class="viec viec--cho">Khiếu nại được tới</div><span class="viec__sub">${escapeHtml(dinhDangThoiGian(han))}</span>`
+        : '<span class="viec__sub">Đã hết hạn khiếu nại</span>';
+  return `
+    <tr class="hd-row hd-row--${kn ? "khieu_nai" : "da_giao"} dg-row" data-ma="${escapeHtml(d.ma_van_don)}" tabindex="0">
+      ${oMaVanDon(d, "")}
+      ${oNguoi(d.ten_nguoi_nhan, d.sdt_nguoi_nhan)}
+      ${oNguoi(d.ten_nguoi_gui, d.sdt_nguoi_gui, `<div class="cell-sub">từ ${escapeHtml(d.ten_diem_gui || "--")}</div>`)}
+      ${oHangHoa(d)}
+      ${oThuKhiGiao(d)}
+      <td><div class="hd-trang-thai">${badgeDon(d)}</div>
+        <div class="cell-sub">Giao ${escapeHtml(dinhDangThoiGian(d.ngay_giao))}</div></td>
+      <td>${cotCuoi}</td>
+    </tr>`;
 }
 
 function locLaiHangDen() {
@@ -278,6 +344,20 @@ function dongHangDen(d, cacORieng) {
 function renderHangDen() {
   const tbody = $("tbodyHangDen");
   if (!tbody) return;
+  danhDauBoLoc();
+  if (state.nhomHangDen === "da_giao" || state.nhomHangDen === "khieu_nai") {
+    const dg = locDaGiao().filter(d => state.nhomHangDen === "da_giao" || d.trang_thai_khieu_nai);
+    if (state.hangDenOffset >= dg.length) {
+      state.hangDenOffset = Math.max(0, Math.floor((dg.length - 1) / SO_DONG_MOI_TRANG) * SO_DONG_MOI_TRANG);
+    }
+    veThanhPhanTrang("phanTrangHangDen", dg.length, state.hangDenOffset);
+    if (!dg.length) {
+      hienTrangThaiBang("tbodyHangDen", 7, state.nhomHangDen === "khieu_nai" ? "Không có đơn nào có biên bản khiếu nại." : state.daGiao.length ? "Không có đơn nào phù hợp." : "Chưa có đơn nào đã giao.");
+      return;
+    }
+    tbody.innerHTML = dg.slice(state.hangDenOffset, state.hangDenOffset + SO_DONG_MOI_TRANG).map(dongDaGiao).join("");
+    return;
+  }
   const ds = sapXepHangDen(locHangDenTheoBoLoc().filter(d => !state.nhomHangDen || thuocNhomHangDen(d, state.nhomHangDen)));
 
   // Danh sách tải 1 lần về client (cần đủ để đếm các nhóm ở thanh chip) nên phân trang phía client.
@@ -325,6 +405,7 @@ function capNhatChipHangTon() {
 function renderHangTon() {
   const tbody = $("tbodyHangTon");
   if (!tbody) return;
+  danhDauBoLoc();
   const ds = sapXepHangDen(locHangTon().filter(d => !state.nhomHangTon || nhomHangTon(d) === state.nhomHangTon));
   if (!ds.length) {
     const coDon = state.hangDen.some(laHangChoLau);
@@ -430,7 +511,7 @@ async function moChiTietDon(ma, { uuTienGiao = false, tuDonGui = false } = {}) {
   else if (!taiVanPhongNhan) canhBao = `Đơn này giao tại văn phòng khác: ${don.ten_diem_nhan || ""}.`;
 
   datText("ctMaVanDon", don.ma_van_don);
-  $("ctTrangThai").innerHTML = badgeTrangThai(don.trang_thai) + (vanDeChuyen(don)?.tag || "");
+  $("ctTrangThai").innerHTML = badgeDon(don) + (vanDeChuyen(don)?.tag || "");
   $("ctCanhBao").hidden = !canhBao;
   datText("ctCanhBao", canhBao ? `⚠️ ${canhBao}` : "");
   $("ctNoiDung").innerHTML = veThongTinChiTiet(don);
@@ -440,6 +521,7 @@ async function moChiTietDon(ma, { uuTienGiao = false, tuDonGui = false } = {}) {
   $("ctLienHe").hidden = !coLienHe;
   state.donDangLienHe = null;
   if (coLienHe) veLienHe(don, { chiXem: don.trang_thai === "da_giao" || laQuanLyXem() });
+  taiKhieuNai(don);
 
   taiLichSuTrangThai(don);
   taiLichSuChinhSua(don);

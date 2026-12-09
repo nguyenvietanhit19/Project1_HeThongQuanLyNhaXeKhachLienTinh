@@ -201,7 +201,7 @@ function dinhDangSoGio(gio) {
  * Thẻ số (giống trang Thống kê của quản lý). tot = "tang" (tăng là tốt) | "giam" (giảm là tốt) | null (không đánh giá).
  * Rê chuột lên nhãn ▲▼ để xem số của kỳ so sánh.
  */
-function theSo({ nhan, gt, cu, hienThi, tot = "tang", phu = "", nhanCu, lop = "" }) {
+function theSo({ nhan, gt, cu, hienThi, tot = "tang", phu = "", nhanCu, lop = "", giaiThich = "" }) {
   let delta = "";
   if (cu !== undefined && cu !== null && gt !== null && gt !== undefined) {
     const tip = `Kỳ so sánh ${state.thongKe.kyTruoc.nhan}: ${nhanCu ?? hienThi(cu)}`;
@@ -219,10 +219,23 @@ function theSo({ nhan, gt, cu, hienThi, tot = "tang", phu = "", nhanCu, lop = ""
     delta = `<span class="tkq-the__delta tkq-the__delta--${danhGia}" title="${escapeHtml(tip)}">${mui} ${escapeHtml(chu)}</span>`;
   }
   return `<div class="tkq-the ${lop}">
-      <span class="tkq-the__nhan">${escapeHtml(nhan)}</span>
+      <span class="tkq-the__nhan">${escapeHtml(nhan)}${nutGiaiThich(giaiThich)}</span>
       <strong class="tkq-the__so">${gt === null || gt === undefined ? "—" : escapeHtml(hienThi(gt))}</strong>
       <span class="tkq-the__duoi">${delta}${phu ? `<small>${escapeHtml(phu)}</small>` : ""}</span>
     </div>`;
+}
+
+/** Dấu "?" trong vòng tròn nhỏ: rê chuột (hoặc Tab tới) hiện chú thích cách tính. */
+function nutGiaiThich(chu) {
+  return chu ? `<span class="tk-hoi" tabindex="0" role="note" aria-label="${escapeHtml(chu)}" data-tip="${escapeHtml(chu)}">?</span>` : "";
+}
+
+/** 1 nhóm thẻ có tiêu đề (Hàng gửi đi / Hàng nhận về / Tiền tại quầy). */
+function nhomThe(tieuDe, moTa, giaiThich, the) {
+  return `<section class="tk-nhom">
+      <h3 class="tk-nhom__tieu-de">${escapeHtml(tieuDe)}${nutGiaiThich(giaiThich)}<small>${escapeHtml(moTa)}</small></h3>
+      <div class="tkq-the-luoi tk-the-luoi--4">${the.join("")}</div>
+    </section>`;
 }
 
 /** Nhãn trạng thái có biểu tượng + chữ (giống trang quản lý). */
@@ -235,9 +248,9 @@ function chipTk(nhan, giaTri, muc) {
 function mucLucNay(tk) {
   const qua24 = Number(tk.so_don_cho_xep_qua_24h) || 0;
   return [
-    { den: "don-gui:cho_van_chuyen", nhan: "Chờ xếp xe", so: tk.so_don_cho_xep_xe, phu: qua24 ? `${qua24} đơn quá 24 giờ` : "", muc: qua24 ? "canh" : "trung" },
+    { den: "don-gui:cho_van_chuyen", nhom: "Hàng gửi đi", nhan: "Chờ xếp xe", so: tk.so_don_cho_xep_xe, phu: qua24 ? `${qua24} đơn quá 24 giờ` : "", muc: qua24 ? "canh" : "trung" },
     { den: "don-gui:da_len_xe", nhan: "Hàng gửi đang trên xe", so: tk.so_don_gui_dang_tren_xe, muc: "trung" },
-    { den: "hang-den:sap_den", nhan: "Hàng sắp tới văn phòng", so: tk.so_don_sap_den, muc: "trung" },
+    { den: "hang-den:sap_den", nhom: "Hàng nhận về", nhan: "Hàng sắp tới văn phòng", so: tk.so_don_sap_den, muc: "trung" },
     { den: "hang-den:can_goi", nhan: "Chưa gọi báo người nhận", so: tk.so_don_chua_bao_nguoi_nhan, muc: "canh" },
     { den: "hang-den:", nhan: "Chờ người nhận lấy", so: tk.so_don_cho_lay, muc: "trung" },
     { den: "hang-den:qua_7_ngay", nhan: "Chờ quá 7 ngày", so: tk.so_don_canh_bao_7_ngay, muc: "canh" },
@@ -253,7 +266,7 @@ function renderLucNay(tk) {
   $("tkLucNay").innerHTML = ds.map(x => {
     const muc = Number(x.so) ? x.muc : "tot";
     const bieuTuong = { nguy: "!", canh: "!", trung: "•", tot: "✓" }[muc];
-    return `<li><a class="tkq-viec__muc tkq-viec__muc--${muc}" href="#" data-den="${escapeHtml(x.den)}">
+    return `${x.nhom ? `<li class="tk-viec-nhom">${escapeHtml(x.nhom)}</li>` : ""}<li><a class="tkq-viec__muc tkq-viec__muc--${muc}" href="#" data-den="${escapeHtml(x.den)}">
         <i>${bieuTuong}</i><span>${escapeHtml(x.nhan)}${x.phu ? `<small>${escapeHtml(x.phu)}</small>` : ""}</span><b>${escapeHtml(x.hien ?? String(Number(x.so) || 0))}</b>
       </a></li>`;
   }).join("");
@@ -272,22 +285,52 @@ function renderSoLieu(tk) {
   const giaoTrong7 = phanTram(tk.so_don_giao_trong_7_ngay, tk.so_don_da_giao);
   const suCo = (s.phanBo?.su_co_theo_loai || []).map(x => `${x.so_bao_cao} ${x.loai === "that_lac" ? "thất lạc" : "hư hỏng"}`).join(" · ");
   const conLai = tk.tong_don_gui_di - tk.so_don_huy;
+  const coKieuNai = Number(tk.so_bien_ban_khieu_nai) || 0;
   $("tkKpi").innerHTML = [
-    theSo({ nhan: "Đơn tiếp nhận", gt: tk.tong_don_gui_di, cu: cu("tong_don_gui_di"), hienThi: soVN, phu: `${kg(tk.tong_kg_gui)} · ${soVN(tk.tong_kien_gui)} kiện` }),
-    theSo({ nhan: "Cước phát sinh", gt: tk.cuoc_phat_sinh, cu: cu("cuoc_phat_sinh"), hienThi: rutGonTien, nhanCu: dinhDangTien(cu("cuoc_phat_sinh")),
-      phu: conLai > 0 ? `${dinhDangTien(tk.cuoc_phat_sinh)} · TB ${rutGonTien(Math.round(tk.cuoc_phat_sinh / conLai))}/đơn` : dinhDangTien(tk.cuoc_phat_sinh) }),
-    theSo({ nhan: "Tiền mặt thu tại quầy", gt: tk.tong_doanh_thu, cu: cu("tong_doanh_thu"), hienThi: rutGonTien, nhanCu: dinhDangTien(cu("tong_doanh_thu")),
-      phu: dinhDangTien(tk.tong_doanh_thu), lop: "tkq-the--chinh" }),
-    theSo({ nhan: "Hàng tới văn phòng", gt: tk.tong_don_nhan_den, cu: cu("tong_don_nhan_den"), hienThi: soVN, tot: null }),
-    theSo({ nhan: "Đơn giao xong", gt: tk.so_don_da_giao, cu: cu("so_don_da_giao"), hienThi: soVN,
-      phu: giaoTrong7 === null ? "" : `${giaoTrong7}% giao trong 7 ngày` }),
-    theSo({ nhan: "Chờ người nhận lấy (TB)", gt: tk.tb_gio_cho_lay, cu: cu("tb_gio_cho_lay"), hienThi: dinhDangSoGio, tot: "giam",
-      phu: tk.so_don_da_giao ? `trên ${tk.so_don_da_giao} đơn đã giao` : "" }),
-    theSo({ nhan: "Chờ xếp xe (TB)", gt: tk.tb_gio_cho_xep_xe, cu: cu("tb_gio_cho_xep_xe"), hienThi: dinhDangSoGio, tot: "giam",
-      phu: tk.so_don_len_xe ? `trên ${tk.so_don_len_xe} đơn lên xe` : "" }),
-    theSo({ nhan: "Đơn hủy", gt: tk.so_don_huy, cu: cu("so_don_huy"), hienThi: soVN, tot: "giam",
-      phu: [tk.so_don_bi_sua ? `${tk.so_don_bi_sua} đơn phải sửa` : "", suCo ? `sự cố: ${suCo}` : ""].filter(Boolean).join(" · "),
-      lop: tk.so_don_huy ? "tkq-the--canh" : "" }),
+    nhomThe("Hàng gửi đi", "đơn tiếp nhận tại quầy văn phòng này",
+      "Các đơn có điểm gửi là văn phòng này: khách mang hàng tới quầy gửi đi văn phòng khác.", [
+        theSo({ nhan: "Đơn tiếp nhận", gt: tk.tong_don_gui_di, cu: cu("tong_don_gui_di"), hienThi: soVN, phu: `${kg(tk.tong_kg_gui)} · ${soVN(tk.tong_kien_gui)} kiện`,
+          giaiThich: "Số đơn tiếp nhận tại quầy trong kỳ, tính theo ngày tạo đơn (kể cả đơn bị hủy sau đó). Dòng dưới: tổng khối lượng và số kiện của các đơn chưa hủy." }),
+        theSo({ nhan: "Cước phát sinh", gt: tk.cuoc_phat_sinh, cu: cu("cuoc_phat_sinh"), hienThi: rutGonTien, nhanCu: dinhDangTien(cu("cuoc_phat_sinh")),
+          phu: conLai > 0 ? `${dinhDangTien(tk.cuoc_phat_sinh)} · TB ${rutGonTien(Math.round(tk.cuoc_phat_sinh / conLai))}/đơn` : dinhDangTien(tk.cuoc_phat_sinh),
+          giaiThich: "Tổng cước của các đơn tiếp nhận trong kỳ (không tính đơn hủy), đã thu hay chưa đều tính. Gồm cả đơn người nhận trả cước — tiền đó do văn phòng nhận thu khi giao, nên KHÔNG vào két của văn phòng này." }),
+        theSo({ nhan: "Chờ xếp xe (TB)", gt: tk.tb_gio_cho_xep_xe, cu: cu("tb_gio_cho_xep_xe"), hienThi: dinhDangSoGio, tot: "giam",
+          phu: tk.so_don_len_xe ? `trên ${tk.so_don_len_xe} đơn lên xe` : "",
+          giaiThich: "Thời gian trung bình từ lúc tạo đơn tới lúc hàng được xếp lên xe, tính trên các đơn lên xe trong kỳ. Càng ngắn càng tốt." }),
+        theSo({ nhan: "Đơn hủy", gt: tk.so_don_huy, cu: cu("so_don_huy"), hienThi: soVN, tot: "giam",
+          phu: [tk.so_don_bi_sua ? `${tk.so_don_bi_sua} đơn phải sửa` : "", suCo ? `sự cố: ${suCo}` : ""].filter(Boolean).join(" · "),
+          lop: tk.so_don_huy ? "tkq-the--canh" : "",
+          giaiThich: "Số đơn gửi đi bị hủy trong kỳ, tính theo ngày hủy. Dòng dưới: số đơn tiếp nhận trong kỳ phải sửa thông tin và số báo cáo sự cố hàng." }),
+      ]),
+    nhomThe("Hàng nhận về", "đơn gửi tới văn phòng này, người nhận tới lấy",
+      "Các đơn có điểm nhận là văn phòng này: hàng từ văn phòng khác chở tới, người nhận đến quầy lấy.", [
+        theSo({ nhan: "Hàng tới văn phòng", gt: tk.tong_don_nhan_den, cu: cu("tong_don_nhan_den"), hienThi: soVN, tot: null,
+          giaiThich: "Số đơn có hàng về tới văn phòng trong kỳ, tính theo lúc phụ xe dỡ hàng xuống văn phòng." }),
+        theSo({ nhan: "Đơn giao xong", gt: tk.so_don_da_giao, cu: cu("so_don_da_giao"), hienThi: soVN,
+          phu: giaoTrong7 === null ? "" : `${giaoTrong7}% giao trong 7 ngày`,
+          giaiThich: "Số đơn đã giao cho người nhận tại quầy trong kỳ, tính theo ngày giao (kể cả đơn sau đó có khiếu nại). Dòng dưới: tỷ lệ đơn được lấy trong vòng 7 ngày kể từ lúc hàng tới." }),
+        theSo({ nhan: "Chờ người nhận lấy (TB)", gt: tk.tb_gio_cho_lay, cu: cu("tb_gio_cho_lay"), hienThi: dinhDangSoGio, tot: "giam",
+          phu: tk.so_don_da_giao ? `trên ${tk.so_don_da_giao} đơn đã giao` : "",
+          giaiThich: "Thời gian trung bình từ lúc hàng tới văn phòng đến lúc người nhận lấy, tính trên các đơn giao trong kỳ. Càng ngắn càng tốt." }),
+        theSo({ nhan: "Biên bản khiếu nại", gt: coKieuNai, cu: cu("so_bien_ban_khieu_nai"), hienThi: soVN, tot: "giam",
+          phu: coKieuNai ? `bồi hoàn ${dinhDangTien(tk.tien_boi_hoan_khieu_nai)}` : "", lop: coKieuNai ? "tkq-the--canh" : "",
+          giaiThich: "Số biên bản khiếu nại hàng thiếu / hỏng bên trong kiện lập tại văn phòng trong kỳ (nhà xe nhận lỗi). Dòng dưới: tổng tiền bồi hoàn (hoàn cước + đền bù) — do kế toán chuyển khoản, KHÔNG lấy từ két quầy." }),
+      ]),
+    nhomThe("Tiền tại quầy", "tiền mặt thực vào két văn phòng này",
+      "Tiền được tính cho văn phòng thực sự cầm tiền: trả trước tính ở văn phòng gửi, người nhận trả tính ở văn phòng nhận. Mỗi khoản tính theo đúng ngày thu / ngày hoàn.", [
+        theSo({ nhan: "Thu trả trước", gt: tk.tien_cuoc_gui_tra_truoc, cu: cu("tien_cuoc_gui_tra_truoc"), hienThi: rutGonTien, nhanCu: dinhDangTien(cu("tien_cuoc_gui_tra_truoc")),
+          phu: `${dinhDangTien(tk.tien_cuoc_gui_tra_truoc)} · hàng gửi đi`,
+          giaiThich: "Cước người gửi trả trước, thu tại quầy lúc tiếp nhận đơn gửi đi (theo ngày thu)." }),
+        theSo({ nhan: "Thu khi giao", gt: tk.tien_cod_da_thu, cu: cu("tien_cod_da_thu"), hienThi: rutGonTien, nhanCu: dinhDangTien(cu("tien_cod_da_thu")),
+          phu: `${dinhDangTien(tk.tien_cod_da_thu)} · hàng nhận về`,
+          giaiThich: "Cước người nhận trả, thu tại quầy lúc giao đơn nhận về (theo ngày giao)." }),
+        theSo({ nhan: "Đã hoàn khi hủy đơn", gt: tk.tien_da_hoan, cu: cu("tien_da_hoan"), hienThi: rutGonTien, nhanCu: dinhDangTien(cu("tien_da_hoan")), tot: "giam",
+          phu: tk.tien_da_hoan ? `− ${dinhDangTien(tk.tien_da_hoan)}` : "0 đ",
+          giaiThich: "Tiền mặt trả lại người gửi khi hủy đơn đã trả trước (theo ngày hủy). Được trừ khỏi két." }),
+        theSo({ nhan: "Còn trong két", gt: tk.tong_doanh_thu, cu: cu("tong_doanh_thu"), hienThi: rutGonTien, nhanCu: dinhDangTien(cu("tong_doanh_thu")),
+          phu: dinhDangTien(tk.tong_doanh_thu), lop: "tkq-the--chinh",
+          giaiThich: "= Thu trả trước + Thu khi giao − Đã hoàn khi hủy đơn. Số tiền mặt văn phòng phải có trong két cho kỳ này; đối chiếu từng nhân viên ở bảng Đối soát bên dưới." }),
+      ]),
   ].join("");
 
   renderLucNay(tk);

@@ -31,6 +31,7 @@ const state = {
   loaiHang: [],
   diemNhan: [],            // [{khu_vuc_id, ten_khu_vuc, van_phong: [...]}]
   hangDen: [],
+  daGiao: [],  // đơn đã giao trong hạn khiếu nại (chip "Đã giao" ở tab Hàng đến)
   nhomHangDen: "",
   nhomHangTon: "",         // ô thống kê đang chọn ở tab Hàng chờ lâu: "" | goi_nhan | goi_gui | hang_ton
   ketQuaSdt: [],           // kết quả tra cứu theo SĐT đang hiện trong modal
@@ -118,6 +119,15 @@ function ngayISO(d) {
 function badgeTrangThai(trangThai) {
   const tt = TRANG_THAI[trangThai] || { ten: trangThai, cls: "" };
   return `<span class="badge-status ${tt.cls}">${escapeHtml(tt.ten)}</span>`;
+}
+
+// Đơn đã giao có biên bản khiếu nại: trong DB vẫn là 'da_giao' (thống kê giao hàng không đổi), nhưng hiển thị nhãn riêng để nhận ra ngay.
+const TRANG_THAI_KHIEU_NAI_DON = { cho_chi: "Khiếu nại · chờ hoàn tiền", hoan_tat: "Khiếu nại · đã hoàn tiền" };
+
+/** Nhãn trạng thái của 1 đơn: như badgeTrangThai, riêng đơn có biên bản khiếu nại thì hiện "Khiếu nại · ...". */
+function badgeDon(d) {
+  const kn = d?.trang_thai === "da_giao" && TRANG_THAI_KHIEU_NAI_DON[d.trang_thai_khieu_nai];
+  return kn ? `<span class="badge-status badge-khieu-nai badge-khieu-nai--${escapeHtml(d.trang_thai_khieu_nai)}">${escapeHtml(kn)}</span>` : badgeTrangThai(d?.trang_thai);
 }
 
 function badgeThanhToan(d) {
@@ -273,6 +283,17 @@ function capNhatOThongKe(containerId, dem, dangChon, khoa = "nhom") {
     o.classList.toggle("is-active", o.dataset[khoa] === dangChon);
   });
 }
+
+/** Ô lọc đang khác "tất cả" (có chữ tìm, chọn hình thức, có ngày...) thì tô nổi bật — nhìn là biết danh sách đang bị lọc.
+ * Gọi lại sau mỗi lần vẽ danh sách vì có chỗ đổi bộ lọc bằng code (nút Đặt lại, bấm từ trang Thống kê) không phát sự kiện. */
+const O_LOC = ".gh-cong-cu .filter-select, .gh-cong-cu .filter-input-search, .gh-cong-cu .scan-box__input";
+
+function danhDauBoLoc() {
+  document.querySelectorAll(O_LOC).forEach(o => o.classList.toggle("dang-loc", String(o.value || "").trim() !== ""));
+}
+
+document.addEventListener("input", e => { if (e.target.matches?.(O_LOC)) danhDauBoLoc(); });
+document.addEventListener("change", e => { if (e.target.matches?.(O_LOC)) danhDauBoLoc(); });
 
 function hienTrangThaiBang(tbodyId, soCot, noiDung, cls = "table-empty") {
   const tbody = $(tbodyId);

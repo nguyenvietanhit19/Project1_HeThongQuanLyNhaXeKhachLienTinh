@@ -115,7 +115,7 @@ function hanhTrinhDonGui(d) {
         + (d.so_tien_hoan ? sub(`Đã hoàn ${escapeHtml(dinhDangTien(d.so_tien_hoan))}`) : "");
       break;
   }
-  return `${badgeTrangThai(d.trang_thai)}${chiTiet}`;
+  return `${badgeDon(d)}${chiTiet}`;
 }
 
 /** Lớp màu của dòng: cảnh báo (chờ xếp lâu / chuyến có vấn đề / hàng tồn) đè lên màu trạng thái. */
@@ -144,6 +144,7 @@ function nutThaoTacDonGui(d) {
 }
 
 function renderDonGui() {
+  danhDauBoLoc();
   const tbody = $("tbodyDonGui");
   const { items, total, offset } = state.donGui;
   if (!items.length) {
