@@ -346,6 +346,7 @@ const HTML_CHAN = `
         <li><span>Đặt vé online</span></li>
         <li><span>Mua vé tại văn phòng</span></li>
         <li><span>Gửi hàng liên tỉnh</span></li>
+        <li><a href="/khach-hang/tra-cuu-don.html">Tra cứu đơn gửi hàng</a></li>
       </ul>
     </div>
 

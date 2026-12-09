@@ -100,7 +100,7 @@ async function xacNhanHuyDon(e) {
 function hienThiPhieuHuy(don) {
   state.donVuaHuy = don;
   datText("phMaVanDon", don.ma_van_don);
-  veMaVach("phMaVach", don.ma_van_don);
+  veMaQr("phMaQr", don.ma_van_don);
   datText("phThoiGian", dinhDangThoiGian(don.thoi_gian_huy));
   datText("phVanPhong", don.ten_diem_gui || state.vanPhong?.ten || "--");
   datText("phNguoiGui", `${don.ten_nguoi_gui} — ${don.sdt_nguoi_gui}`);

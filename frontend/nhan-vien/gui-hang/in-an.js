@@ -6,7 +6,7 @@ function hienThiBienNhan(don) {
   donDangIn = don;
   const cod = laCod(don);
   datText("bnMaVanDon", don.ma_van_don);
-  veMaVach("bnMaVach", don.ma_van_don);
+  veMaQr("bnMaQr", don.ma_van_don);
   $("bnDaChinhSua").hidden = !(don.so_lan_chinh_sua > 0);
   datText("bnThoiGian", dinhDangThoiGian(don.ngay_tao));
   datText("bnDiemGui", don.ten_diem_gui || "--");
@@ -28,7 +28,7 @@ function hienThiBienNhan(don) {
 function hienThiNhanDan(don) {
   donDangIn = don;
   datText("ndMaVanDon", don.ma_van_don);
-  veMaVach("ndMaVach", don.ma_van_don, { chieuCao: 64 });
+  veMaQr("ndMaQr", don.ma_van_don);   // vẽ trước khi nhân bản nhãn theo kiện để mọi kiện đều có QR
   datText("ndDiemNhan", don.ten_diem_nhan || "--");
   datText("ndTuyen", `Tuyến: ${don.ten_tuyen || "--"}`);
   datText("ndNguoiNhan", don.ten_nguoi_nhan);
@@ -85,7 +85,7 @@ function nhanBanNhanTheoKien(n) {
 function hienThiPhieuBanGiao(don) {
   const cod = laCod(don);
   datText("pxMaVanDon", don.ma_van_don);
-  veMaVach("pxMaVach", don.ma_van_don);
+  veMaQr("pxMaQr", don.ma_van_don);
   datText("pxThoiGian", dinhDangThoiGian(don.ngay_giao));
   datText("pxVanPhong", don.ten_diem_nhan || "--");
   datText("pxNguoiNhan", `${don.ten_nguoi_nhan} (${don.sdt_nguoi_nhan})`);

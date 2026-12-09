@@ -1,37 +1,42 @@
-/* ma-vach.js — Vẽ mã vạch Code128 cho mã vận đơn.
- * Dùng JsBarcode (MIT, bản chỉ có Code128) đặt sẵn trong vendor/ để chạy được cả khi
- * máy quầy không ra được Internet. Mã vận đơn dạng DH-YYYYMMDD-XXXXXX gồm chữ in hoa,
- * số và dấu gạch ngang nên Code128 mã hóa trực tiếp; máy quét USB đọc ra đúng chuỗi đó. */
+/* ma-vach.js — Mã QR trên biên nhận, nhãn kiện, phiếu bàn giao, phiếu hủy (chốt 09/12/2026: bỏ mã vạch Code128, chỉ dùng QR).
+ * QR chứa đường dẫn tới trang tra cứu công khai: khách mở camera điện thoại là xem được hành trình đơn (không lộ tên / SĐT);
+ * nhân viên quét bằng máy quét 2D thì ô quét ở Hàng đến tự tách lấy mã vận đơn (layMaVanDonTuChuoi). */
 
-/** Vẽ mã vạch của `ma` vào thẻ <svg id="svgId">. Lỗi/thiếu thư viện thì ẩn mã vạch, vẫn còn mã chữ để gõ tay. */
-function veMaVach(svgId, ma, { chieuCao = 48 } = {}) {
-  const svg = document.getElementById(svgId);
-  if (!svg) return;
-  svg.replaceChildren();
-  if (typeof JsBarcode !== "function" || !ma) {
-    svg.style.display = "none";
+// Vẽ bằng qrcode-generator (MIT, vendor/qrcode-generator.js) đặt sẵn để máy quầy không cần Internet.
+const GOC_TRANG_DEPLOY = "https://project1-he-thong-quan-ly-nha-xe-kh.vercel.app";
+
+/** Gốc đường dẫn trong QR: trang đang chạy ở đâu thì QR trỏ về đó (bản deploy, hoặc http://<IP máy>:5500 khi thử dev bằng
+ * điện thoại cùng Wi-Fi). Riêng localhost thì điện thoại không mở được nên dùng địa chỉ bản deploy. */
+function gocTrangTraCuu() {
+  return ["localhost", "127.0.0.1"].includes(location.hostname) ? GOC_TRANG_DEPLOY : location.origin;
+}
+
+function duongDanTraCuuDon(ma) {
+  return `${gocTrangTraCuu()}/khach-hang/tra-cuu-don.html?ma=${encodeURIComponent(ma)}`;
+}
+
+/** Vẽ QR (SVG co giãn theo khung) của đường dẫn tra cứu `ma` vào phần tử id. Lỗi / thiếu thư viện thì ẩn QR. */
+function veMaQr(id, ma) {
+  const o = document.getElementById(id);
+  if (!o) return;
+  o.replaceChildren();
+  if (typeof qrcode !== "function" || !ma) {
+    o.hidden = true;
     return;
   }
   try {
-    JsBarcode(svg, ma, {
-      format: "CODE128",
-      width: 2,
-      height: chieuCao,
-      displayValue: false,
-      margin: 0,
-      background: "#ffffff",
-      lineColor: "#000000",
-    });
-    // JsBarcode đặt kích thước cố định; đổi sang viewBox để mã vạch co theo khung biên nhận/nhãn.
-    const rong = parseFloat(svg.getAttribute("width"));
-    const cao = parseFloat(svg.getAttribute("height"));
-    if (rong > 0 && cao > 0) svg.setAttribute("viewBox", `0 0 ${rong} ${cao}`);
-    svg.removeAttribute("width");
-    svg.removeAttribute("height");
-    svg.style.width = "";
-    svg.style.height = "";
-    svg.style.display = "";
+    const qr = qrcode(0, "M");
+    qr.addData(duongDanTraCuuDon(ma));
+    qr.make();
+    o.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 8, scalable: true });
+    o.hidden = false;
   } catch (_) {
-    svg.style.display = "none";
+    o.hidden = true;
   }
+}
+
+/** Máy quét 2D đọc QR sẽ gõ ra cả đường dẫn — lấy riêng mã vận đơn (DH-YYYYMMDD-XXXXXX); không thấy thì trả nguyên chuỗi. */
+function layMaVanDonTuChuoi(s) {
+  const m = String(s ?? "").toUpperCase().match(/DH-\d{8}-[0-9A-F]{6}/);
+  return m ? m[0] : String(s ?? "").trim();
 }

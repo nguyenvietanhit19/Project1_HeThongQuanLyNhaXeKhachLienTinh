@@ -357,7 +357,9 @@ function timDonTrongHangDen(id) {
 
 async function xuLyTraCuuGiao(e) {
   e.preventDefault();
-  const giaTri = $("inputTraCuuGiao").value.trim();
+  // Máy quét 2D đọc QR trên biên nhận / nhãn gõ ra cả đường dẫn → tách lấy mã vận đơn
+  const giaTri = layMaVanDonTuChuoi($("inputTraCuuGiao").value);
+  if (giaTri) $("inputTraCuuGiao").value = giaTri;
   if (!giaTri) {
     showToast("warning", "Chưa nhập", "Quét hoặc nhập mã vận đơn / SĐT người nhận.");
     return;
