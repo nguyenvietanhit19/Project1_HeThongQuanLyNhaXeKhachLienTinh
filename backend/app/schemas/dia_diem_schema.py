@@ -2,11 +2,12 @@
 UC-29/30/31 & DATABASE.md mục 2.1-2.4.
 """
 
+import re
 from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from app.utils.tinh_thanh import DANH_SACH_TINH_THANH
 
@@ -36,6 +37,22 @@ class DiemDonTraRequest(BaseModel):
     ten: str = Field(..., min_length=1)
     dia_chi: str = Field(..., min_length=1)
     loai: Literal["van_phong", "diem_dung"]
+    # Hotline văn phòng (chốt 09/12/2026): bắt buộc với văn phòng — in lên biên nhận gửi hàng, khách gọi hỏi hàng / vé.
+    # 8–11 chữ số (di động, số bàn có mã vùng, 1900xxxx); khoảng trắng / dấu chấm / gạch được bỏ. Điểm dừng không có hotline.
+    sdt_lien_he: str | None = Field(None, max_length=30)
+
+    @model_validator(mode="after")
+    def _hotline_van_phong(self):
+        sdt = re.sub(r"[\s.\-]", "", self.sdt_lien_he or "")
+        if self.loai != "van_phong":
+            self.sdt_lien_he = None
+            return self
+        if not sdt:
+            raise ValueError("Văn phòng phải có số hotline")
+        if not re.fullmatch(r"[0-9]{8,11}", sdt):
+            raise ValueError("Số hotline văn phòng gồm 8–11 chữ số")
+        self.sdt_lien_he = sdt
+        return self
 
 
 class DiemDonTraResponse(BaseModel):
@@ -45,6 +62,7 @@ class DiemDonTraResponse(BaseModel):
     ten: str
     dia_chi: str
     loai: Literal["van_phong", "diem_dung"]
+    sdt_lien_he: str | None = None
 
 
 # ---------------------------------------------------------

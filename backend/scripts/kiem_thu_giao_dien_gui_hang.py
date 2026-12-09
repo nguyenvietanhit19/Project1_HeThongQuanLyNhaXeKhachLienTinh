@@ -643,11 +643,11 @@ def f2(md: Page, lc: Page):
     assert ok, f"sự cố: {ta[:150]} || hoãn: {tb[:150]}"
 
 
-@ca("F4", "Gọi người nhận không được → ghi lịch sử, vẫn ở Cần gọi báo")
+@ca("F4", "Không gọi được người nhận → ghi lịch sử, vẫn ở Cần gọi báo")
 def f4(page: Page):
     dong = dong_hang_den(page, MA["lc_goi_truot"])
     dong.locator("[data-hanh-dong='lien-he']").click()
-    page.locator("#lhLuaChon label", has_text="Gọi người nhận không được").click()
+    page.locator("#lhLuaChon label", has_text="Không gọi được người nhận").click()
     page.click("#btnLuuLienHe")
     page.wait_for_function("document.querySelectorAll('#lhLichSu li').length >= 2", timeout=8000)
     dong_het_modal(page)

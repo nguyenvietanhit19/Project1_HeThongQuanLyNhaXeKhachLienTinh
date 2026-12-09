@@ -6,6 +6,7 @@
   <link rel="icon" type="image/png" href="/shared/assets/favicon.png">
   <title>Gửi hàng — GoBus</title>
   <link rel="stylesheet" href="/shared/design-tokens.css">
+  <link rel="stylesheet" href="/nhan-vien/quan-ly/thong-ke.css">
   <link rel="stylesheet" href="/nhan-vien/gui-hang/style.css">
 </head>
 <body class="nhan-vien-shell">
@@ -98,6 +99,15 @@
                       </select>
                       <div id="canhBaoHangCam" class="hang-cam-alert" hidden></div>
                     </div>
+                    <div class="form-group">
+                      <label class="form-label required" for="mo_ta_hang">Chi tiết hàng</label>
+                      <input type="text" id="mo_ta_hang" name="mo_ta_hang" class="form-input" required minlength="2" maxlength="200" placeholder="VD: 2 thùng quần áo, 1 đôi giày" autocomplete="off">
+                      <div id="goiYMoTaHang" class="goi-y-hang" role="group" aria-label="Gợi ý chi tiết hàng" hidden></div>
+                    </div>
+                    <div class="form-group form-group--so-kien">
+                      <label class="form-label required" for="so_kien">Số kiện</label>
+                      <input type="number" id="so_kien" name="so_kien" class="form-input" required min="1" max="99" step="1" value="1" inputmode="numeric">
+                    </div>
 
                     <div class="form-grid-4">
                       <div class="form-group">
@@ -164,62 +174,58 @@
         <!-- TAB 2: HÀNG ĐẾN & GIAO HÀNG            -->
         <!-- ========================================================== -->
         <section id="tab-hang-den" class="tab-pane">
-          <div class="nv-card">
-            <div class="table-header-toolbar">
-              <div>
-                <h2 class="card-title card-title--flat">🚚 Hàng gửi tới văn phòng</h2>
-                <p class="card-desc">Hàng vừa tới thì <strong>gọi báo người nhận ngay</strong>. Người nhận tới quầy: quét mã vận đơn (hoặc nhập SĐT nếu quên mã).</p>
-              </div>
+          <div class="nv-card gh-ds">
+            <div class="gh-ds__dau">
+              <h2 class="gh-ds__tieu-de">Hàng gửi tới văn phòng <span class="gh-ds__dem" id="demHangDen"></span></h2>
               <div class="toolbar-actions">
-                <div class="hang-den-loc__bo-loc">
-                  <select id="selectThanhToanHangDen" class="filter-select" aria-label="Lọc theo hình thức thanh toán">
-                    <option value="">Mọi hình thức</option>
-                    <option value="nguoi_gui_tra_truoc">Trả trước</option>
-                    <option value="cod_nguoi_nhan_tra">Người nhận trả cước</option>
-                  </select>
-                  <select id="selectBaoNguoiNhanHangDen" class="filter-select" aria-label="Lọc theo tình trạng báo người nhận">
-                    <option value="">Mọi tình trạng báo</option>
-                    <option value="chua_bao">Chưa báo người nhận</option>
-                    <option value="da_bao">Đã báo người nhận</option>
-                  </select>
-                  <button type="button" class="btn-filter-reset" id="btnDatLaiHangDen"><span>🔄</span> Đặt lại</button>
-                </div>
                 <button type="button" class="btn-action-sm" id="btnTaiLaiHangDen" title="Tải lại">🔄 Tải lại</button>
               </div>
             </div>
 
-            <form class="scan-box" id="formTraCuuGiao" autocomplete="off">
-              <span class="scan-box__icon">🔎</span>
-              <input type="text" id="inputTraCuuGiao" class="scan-box__input" placeholder="Quét hoặc gõ mã vận đơn / SĐT người nhận  (gõ để lọc · Enter để giao hàng)">
-              <button type="submit" class="btn-primary">Tra cứu</button>
-            </form>
-
-            <div class="hang-den-loc">
-              <div class="quick-filter-bar" id="chipsHangDen">
-                <button type="button" class="quick-filter-chip active" data-nhom="">Tất cả <span class="chip-count" data-dem="">0</span></button>
-                <button type="button" class="quick-filter-chip" data-nhom="can_goi">Cần gọi báo <span class="chip-count" data-dem="can_goi">0</span></button>
-                <button type="button" class="quick-filter-chip" data-nhom="qua_7_ngay">Quá 7 ngày <span class="chip-count" data-dem="qua_7_ngay">0</span></button>
-                <button type="button" class="quick-filter-chip" data-nhom="cho_lay">Chờ lấy <span class="chip-count" data-dem="cho_lay">0</span></button>
-                <button type="button" class="quick-filter-chip" data-nhom="hang_ton">Hàng tồn <span class="chip-count" data-dem="hang_ton">0</span></button>
-                <button type="button" class="quick-filter-chip" data-nhom="sap_den">Sắp đến <span class="chip-count" data-dem="sap_den">0</span></button>
-              </div>
-              <p class="hd-gioi-han" id="hdGioiHan" role="status" hidden></p>
+            <div class="gh-thong-ke gh-thong-ke--6" id="chipsHangDen">
+              <button type="button" class="gh-stat" data-nhom="chua_goi" style="--mau:#DC2626"><span class="gh-stat__so" data-dem="chua_goi">0</span><span class="gh-stat__nhan">Chưa gọi lần nào</span></button>
+              <button type="button" class="gh-stat" data-nhom="goi_chua_duoc" style="--mau:#D97706"><span class="gh-stat__so" data-dem="goi_chua_duoc">0</span><span class="gh-stat__nhan">Gọi chưa được</span></button>
+              <button type="button" class="gh-stat" data-nhom="cho_lay" style="--mau:#0F766E"><span class="gh-stat__so" data-dem="cho_lay">0</span><span class="gh-stat__nhan">Chờ người nhận lấy</span></button>
+              <button type="button" class="gh-stat" data-nhom="qua_7_ngay" style="--mau:#B45309"><span class="gh-stat__so" data-dem="qua_7_ngay">0</span><span class="gh-stat__nhan">Quá 7 ngày</span></button>
+              <button type="button" class="gh-stat" data-nhom="hang_ton" style="--mau:#DC2626"><span class="gh-stat__so" data-dem="hang_ton">0</span><span class="gh-stat__nhan">Hàng tồn</span></button>
+              <button type="button" class="gh-stat" data-nhom="sap_den" style="--mau:#5B3E96"><span class="gh-stat__so" data-dem="sap_den">0</span><span class="gh-stat__nhan">Đang trên xe tới</span></button>
             </div>
 
+            <div class="gh-cong-cu">
+              <form class="scan-box" id="formTraCuuGiao" autocomplete="off">
+                <span class="scan-box__icon">🔎</span>
+                <input type="text" id="inputTraCuuGiao" class="scan-box__input" placeholder="Quét / gõ mã vận đơn hoặc SĐT người nhận — Enter để giao">
+                <button type="submit" class="btn-primary">Tra cứu</button>
+              </form>
+              <select id="selectThanhToanHangDen" class="filter-select" aria-label="Lọc theo hình thức thanh toán">
+                <option value="">Mọi hình thức</option>
+                <option value="nguoi_gui_tra_truoc">Đã trả trước</option>
+                <option value="cod_nguoi_nhan_tra">Thu khi giao</option>
+              </select>
+              <select id="selectBaoNguoiNhanHangDen" class="filter-select" aria-label="Lọc theo tình trạng báo người nhận">
+                <option value="">Mọi tình trạng báo</option>
+                <option value="chua_bao">Chưa báo người nhận</option>
+                <option value="da_bao">Đã báo người nhận</option>
+              </select>
+              <button type="button" class="btn-filter-reset" id="btnDatLaiHangDen"><span>🔄</span> Đặt lại</button>
+            </div>
+            <p class="hd-gioi-han" id="hdGioiHan" role="status" hidden></p>
+
             <div class="data-table-wrapper">
-              <table class="data-table data-table--hang-den">
+              <table class="data-table data-table--hang-den gh-bang">
                 <thead>
                   <tr>
                     <th>Mã vận đơn</th>
                     <th>Người nhận</th>
-                    <th>Hàng &amp; cước</th>
+                    <th>Người gửi</th>
+                    <th>Hàng hóa</th>
+                    <th class="text-right">Thu khi giao</th>
                     <th>Tình trạng</th>
-                    <th>Việc cần làm</th>
-                    <th class="text-center">Thao tác</th>
+                    <th>Liên hệ</th>
                   </tr>
                 </thead>
                 <tbody id="tbodyHangDen">
-                  <tr><td colspan="6" class="table-empty">Đang tải...</td></tr>
+                  <tr><td colspan="7" class="table-empty">Đang tải...</td></tr>
                 </tbody>
               </table>
               <div id="phanTrangHangDen" class="pagination-bar"></div>
@@ -231,53 +237,61 @@
         <!-- TAB 3: ĐƠN GỬI ĐI (đơn tiếp nhận tại quầy)                 -->
         <!-- ========================================================== -->
         <section id="tab-don-gui" class="tab-pane">
-          <div class="nv-card">
-            <div class="table-header-toolbar">
-              <div>
-                <h2 class="card-title card-title--flat">📋 Đơn tiếp nhận tại văn phòng</h2>
-                <p class="card-desc">Theo dõi hành trình đơn đã nhận, in lại biên nhận cho người gửi hoặc nhãn dán kiện hàng.</p>
-              </div>
+          <div class="nv-card gh-ds">
+            <div class="gh-ds__dau">
+              <h2 class="gh-ds__tieu-de">Đơn tiếp nhận tại văn phòng <span class="gh-ds__dem" id="demDonGui"></span></h2>
               <div class="toolbar-actions">
                 <button type="button" class="btn-action-sm" id="btnXuatCsvDonGui" title="Xuất các đơn đang lọc ra file CSV (mở được bằng Excel)">⬇️ Xuất CSV</button>
                 <button type="button" class="btn-action-sm" id="btnTaiLaiDonGui" title="Tải lại">🔄 Tải lại</button>
               </div>
             </div>
 
-            <div class="filter-toolbar-box">
+            <div class="gh-thong-ke gh-thong-ke--6" id="chipsDonGui">
+              <button type="button" class="gh-stat" data-tt="cho_van_chuyen" style="--mau:#64748B"><span class="gh-stat__so" data-dem="cho_van_chuyen">0</span><span class="gh-stat__nhan">Chờ xếp xe</span></button>
+              <button type="button" class="gh-stat" data-tt="da_len_xe" style="--mau:#5B3E96"><span class="gh-stat__so" data-dem="da_len_xe">0</span><span class="gh-stat__nhan">Đang trên xe</span></button>
+              <button type="button" class="gh-stat" data-tt="cho_lay" style="--mau:#0F766E"><span class="gh-stat__so" data-dem="cho_lay">0</span><span class="gh-stat__nhan">Chờ người nhận lấy</span></button>
+              <button type="button" class="gh-stat" data-tt="qua_han_luu_kho" style="--mau:#DC2626"><span class="gh-stat__so" data-dem="qua_han_luu_kho">0</span><span class="gh-stat__nhan">Hàng tồn</span></button>
+              <button type="button" class="gh-stat" data-tt="da_giao" style="--mau:#16A34A"><span class="gh-stat__so" data-dem="da_giao">0</span><span class="gh-stat__nhan">Đã giao</span></button>
+              <button type="button" class="gh-stat" data-tt="da_huy" style="--mau:#9CA3AF"><span class="gh-stat__so" data-dem="da_huy">0</span><span class="gh-stat__nhan">Đã hủy</span></button>
+            </div>
+
+            <div class="gh-cong-cu">
               <div class="filter-search-wrap">
                 <span class="filter-icon">🔍</span>
-                <input type="text" id="inputTuKhoaDonGui" class="filter-input-search" placeholder="Tìm theo mã vận đơn, họ tên hoặc SĐT người gửi/nhận...">
+                <input type="text" id="inputTuKhoaDonGui" class="filter-input-search" placeholder="Tìm mã vận đơn, tên, SĐT, chi tiết hàng...">
               </div>
-              <div class="filter-actions-wrap">
-                <select id="selectTrangThaiDonGui" class="filter-select">
-                  <option value="">📌 Tất cả trạng thái</option>
-                  <option value="cho_van_chuyen">⏳ Chờ xếp xe</option>
-                  <option value="da_len_xe">🚚 Đang trên xe</option>
-                  <option value="cho_lay">📦 Chờ người nhận lấy</option>
-                  <option value="qua_han_luu_kho">🚨 Hàng tồn</option>
-                  <option value="da_giao">✔️ Đã giao</option>
-                  <option value="da_huy">🗑️ Đã hủy</option>
-                </select>
-                <select id="selectThanhToanDonGui" class="filter-select">
-                  <option value="">💳 Tất cả hình thức</option>
-                  <option value="nguoi_gui_tra_truoc">💵 Người gửi trả trước</option>
-                  <option value="cod_nguoi_nhan_tra">🚚 Người nhận trả cước</option>
-                </select>
-                <button type="button" class="btn-filter-reset" id="btnDatLaiDonGui"><span>🔄</span> Đặt lại</button>
-              </div>
+              <select id="selectNgayDonGui" class="filter-select" aria-label="Ngày tạo đơn">
+                <option value="">📅 Mọi ngày</option>
+                <option value="hom_nay">Hôm nay</option>
+                <option value="hom_qua">Hôm qua</option>
+                <option value="7_ngay">7 ngày qua</option>
+                <option value="30_ngay">30 ngày qua</option>
+                <option value="tuy_chon">Chọn khoảng ngày</option>
+              </select>
+              <span class="dg-khoang-ngay" id="khoangNgayDonGui" hidden>
+                <input type="date" id="inputTuNgayDonGui" class="filter-select" aria-label="Từ ngày">
+                <span>–</span>
+                <input type="date" id="inputDenNgayDonGui" class="filter-select" aria-label="Đến ngày">
+              </span>
+              <select id="selectThanhToanDonGui" class="filter-select" aria-label="Hình thức thanh toán">
+                <option value="">Mọi hình thức</option>
+                <option value="nguoi_gui_tra_truoc">Trả trước</option>
+                <option value="cod_nguoi_nhan_tra">Người nhận trả cước</option>
+              </select>
+              <button type="button" class="btn-filter-reset" id="btnDatLaiDonGui"><span>🔄</span> Đặt lại</button>
             </div>
 
             <div class="data-table-wrapper">
-              <table class="data-table data-table--hang-den">
+              <table class="data-table data-table--hang-den data-table--don-gui gh-bang">
                 <thead>
                   <tr>
-                    <th>Mã vận đơn & thời gian</th>
-                    <th>Người gửi</th>
-                    <th>Người nhận / Nơi nhận</th>
+                    <th>Mã vận đơn</th>
+                    <th>Đi tới</th>
+                    <th>Người gửi → Người nhận</th>
                     <th>Hàng hóa</th>
-                    <th class="text-right">Cước & thanh toán</th>
-                    <th class="text-center">Trạng thái</th>
-                    <th class="text-center">In lại</th>
+                    <th class="text-right">Cước</th>
+                    <th>Hành trình</th>
+                    <th class="text-center">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody id="tbodyDonGui">
@@ -293,31 +307,38 @@
         <!-- TAB 4: HÀNG CHỜ LÂU / HÀNG TỒN              -->
         <!-- ========================================================== -->
         <section id="tab-hang-ton" class="tab-pane">
-          <div class="nv-card">
-            <div class="table-header-toolbar">
-              <div>
-                <h2 class="card-title card-title--flat">⚠️ Hàng chờ quá lâu tại văn phòng nhận</h2>
-                <p class="card-desc">
-                  Quá 7 ngày: đã từng báo được người nhận → gọi lại người nhận; chưa từng báo được → gọi người gửi.
-                  Quá 14 ngày (hàng tồn, không tự hủy): liên hệ người gửi; không liên hệ được ai → báo quản lý.
-                </p>
-              </div>
+          <div class="nv-card gh-ds">
+            <div class="gh-ds__dau">
+              <h2 class="gh-ds__tieu-de">Hàng chờ quá lâu tại văn phòng <span class="gh-ds__dem" id="demHangTon"></span></h2>
               <div class="toolbar-actions">
                 <button type="button" class="btn-action-sm" id="btnXuatCsvHangTon" title="Xuất danh sách ra file CSV (mở được bằng Excel)">⬇️ Xuất CSV</button>
                 <button type="button" class="btn-action-sm" id="btnTaiLaiHangTon" title="Tải lại">🔄 Tải lại</button>
               </div>
             </div>
 
+            <div class="gh-thong-ke gh-thong-ke--3" id="chipsHangTon">
+              <button type="button" class="gh-stat" data-nhom="goi_nhan" style="--mau:#D97706"><span class="gh-stat__so" data-dem="goi_nhan">0</span><span class="gh-stat__nhan">Quá 7 ngày · gọi lại người nhận</span></button>
+              <button type="button" class="gh-stat" data-nhom="goi_gui" style="--mau:#B45309"><span class="gh-stat__so" data-dem="goi_gui">0</span><span class="gh-stat__nhan">Quá 7 ngày · gọi người gửi</span></button>
+              <button type="button" class="gh-stat" data-nhom="hang_ton" style="--mau:#DC2626"><span class="gh-stat__so" data-dem="hang_ton">0</span><span class="gh-stat__nhan">Hàng tồn quá 14 ngày</span></button>
+            </div>
+
+            <div class="gh-cong-cu">
+              <div class="filter-search-wrap">
+                <span class="filter-icon">🔍</span>
+                <input type="text" id="inputTimHangTon" class="filter-input-search" placeholder="Tìm mã vận đơn, tên, SĐT, chi tiết hàng...">
+              </div>
+            </div>
+
             <div class="data-table-wrapper">
-              <table class="data-table data-table--hang-den">
+              <table class="data-table data-table--hang-den gh-bang">
                 <thead>
                   <tr>
                     <th>Mã vận đơn</th>
                     <th>Người nhận</th>
                     <th>Người gửi</th>
-                    <th>Thời gian chờ</th>
-                    <th>Việc cần làm</th>
-                    <th class="text-center">Thao tác</th>
+                    <th>Hàng hóa</th>
+                    <th>Đã chờ</th>
+                    <th>Liên hệ</th>
                   </tr>
                 </thead>
                 <tbody id="tbodyHangTon">
@@ -331,165 +352,113 @@
         <!-- ========================================================== -->
         <!-- TAB 5: THỐNG KÊ & ĐỐI SOÁT                         -->
         <!-- ========================================================== -->
-        <section id="tab-thong-ke" class="tab-pane">
-          <div class="card-panel stats-header-card">
-            <div class="stats-header-content">
-              <div>
-                <h2 class="card-title">📊 Thống kê hàng hóa & tiền thu tại quầy — <span id="tkNhanKy" class="tk-nhan-ky"></span></h2>
-                <p class="card-desc">Số liệu tính trực tiếp từ dữ liệu đơn hàng theo kỳ đã chọn (giờ Việt Nam).</p>
-              </div>
-              <div class="stats-filter-box tk-bo-chon-ky">
-                <div class="time-range-tabs" id="tkCheDo" role="group" aria-label="Chọn loại kỳ">
-                  <button type="button" class="time-tab" data-che-do="ngay">Ngày</button>
-                  <button type="button" class="time-tab active" data-che-do="thang">Tháng</button>
-                  <button type="button" class="time-tab" data-che-do="nam">Năm</button>
-                  <button type="button" class="time-tab" data-che-do="tuy_chon">Tùy chọn</button>
-                </div>
-                <div class="tk-chon-ky" id="tkChonKy">
-                  <button type="button" class="tk-nut-ky" id="tkLui" title="Kỳ trước" aria-label="Kỳ trước">◀</button>
-                  <input type="date" id="tkNgay" class="form-input input-date" data-o-ky="ngay" aria-label="Ngày" hidden>
-                  <input type="month" id="tkThang" class="form-input input-date" data-o-ky="thang" aria-label="Tháng">
-                  <select id="tkNam" class="form-input input-date" data-o-ky="nam" aria-label="Năm" hidden></select>
-                  <span class="tk-khoang-ngay" data-o-ky="tuy_chon" hidden>
-                    <label for="tkTuNgay">Từ</label>
-                    <input type="date" id="tkTuNgay" class="form-input input-date">
-                    <label for="tkDenNgay">đến</label>
-                    <input type="date" id="tkDenNgay" class="form-input input-date">
-                  </span>
-                  <button type="button" class="tk-nut-ky" id="tkToi" title="Kỳ sau" aria-label="Kỳ sau">▶</button>
-                </div>
-                <div class="toolbar-actions tk-xuat">
-                  <button type="button" class="btn-action-sm" id="btnXuatExcelThongKe">📊 Xuất Excel</button>
-                  <button type="button" class="btn-action-sm" id="btnInBaoCaoThongKe">🖨️ In báo cáo</button>
-                </div>
-              </div>
+        <section id="tab-thong-ke" class="tab-pane tkq">
+          <div class="tkq-loc">
+            <div class="tkq-phan-nhom" id="tkCheDo" role="group" aria-label="Loại kỳ">
+              <button type="button" class="tkq-phan" data-che-do="ngay">Ngày</button>
+              <button type="button" class="tkq-phan" data-che-do="tuan">Tuần</button>
+              <button type="button" class="tkq-phan is-active" data-che-do="thang">Tháng</button>
+              <button type="button" class="tkq-phan" data-che-do="nam">Năm</button>
+              <button type="button" class="tkq-phan" data-che-do="tuy_chon">Tùy chọn</button>
+            </div>
+
+            <div class="tkq-dieu-huong" id="tkChonKy">
+              <button type="button" class="tkq-mui" id="tkLui" aria-label="Kỳ trước" title="Kỳ trước">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+              </button>
+              <span class="tkq-nhan-ky" id="tkNhanKy"></span>
+              <button type="button" class="tkq-mui" id="tkToi" aria-label="Kỳ sau" title="Kỳ sau">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+              </button>
+              <button type="button" class="tkq-nut-phu" id="tkHienTai">Hiện tại</button>
+            </div>
+
+            <div class="tkq-tuy-chon" id="tkKhoangNgay" hidden>
+              <input type="date" class="tkq-o" id="tkTuNgay" aria-label="Từ ngày">
+              <span>–</span>
+              <input type="date" class="tkq-o" id="tkDenNgay" aria-label="Đến ngày">
+            </div>
+
+            <div class="tk-nut-xuat">
+              <button type="button" class="tkq-nut-phu tk-nut-in" id="btnInBaoCaoThongKe">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3h10v6M7 18H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M7 14h10v7H7z"/></svg>
+                In báo cáo
+              </button>
+              <button type="button" class="tkq-nut-xuat" id="btnXuatExcelThongKe">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+                Xuất Excel
+              </button>
             </div>
           </div>
 
-          <div class="stats-two-col">
-            <div class="card-panel">
-              <h3 class="panel-title">📤 Hàng gửi đi <span class="panel-sub">(văn phòng gửi)</span></h3>
-              <div class="mini-kpi-grid">
-                <div class="mini-kpi"><div class="mini-kpi__val" id="tkTongGuiDi">0</div><div class="mini-kpi__lbl">Đơn tiếp nhận trong kỳ</div></div>
-                <div class="mini-kpi"><div class="mini-kpi__val" id="tkChoXepXe">0</div><div class="mini-kpi__lbl">Đang chờ xếp xe</div></div>
-                <div class="mini-kpi"><div class="mini-kpi__val" id="tkGuiTrenXe">0</div><div class="mini-kpi__lbl">Đang trên xe</div></div>
-                <div class="mini-kpi mini-kpi--muted"><div class="mini-kpi__val" id="tkDaHuy">0</div><div class="mini-kpi__lbl">Hủy trong kỳ</div></div>
-              </div>
-            </div>
-            <div class="card-panel">
-              <h3 class="panel-title">📥 Hàng nhận về <span class="panel-sub">(văn phòng nhận)</span></h3>
-              <div class="mini-kpi-grid">
-                <div class="mini-kpi"><div class="mini-kpi__val" id="tkTongNhanDen">0</div><div class="mini-kpi__lbl">Tới văn phòng trong kỳ</div></div>
-                <div class="mini-kpi"><div class="mini-kpi__val" id="tkDaGiao">0</div><div class="mini-kpi__lbl">Đã giao trong kỳ</div></div>
-                <div class="mini-kpi"><div class="mini-kpi__val" id="tkSapDen">0</div><div class="mini-kpi__lbl">Sắp đến</div></div>
-                <div class="mini-kpi"><div class="mini-kpi__val" id="tkChoLay">0</div><div class="mini-kpi__lbl">Chờ người nhận lấy</div></div>
-                <div class="mini-kpi mini-kpi--warn"><div class="mini-kpi__val" id="tkChuaBao">0</div><div class="mini-kpi__lbl">Chưa gọi báo được</div></div>
-                <div class="mini-kpi mini-kpi--warn"><div class="mini-kpi__val" id="tkCanhBao7">0</div><div class="mini-kpi__lbl">Chờ quá 7 ngày</div></div>
-                <div class="mini-kpi mini-kpi--danger"><div class="mini-kpi__val" id="tkTonKho">0</div><div class="mini-kpi__lbl">Hàng tồn (&gt;14 ngày)</div></div>
-              </div>
-            </div>
-          </div>
-          <p class="card-desc tk-ghi-chu-ton">Các ô Đang chờ xếp xe, Đang trên xe, Sắp đến, Chờ người nhận lấy, Chưa gọi báo được, Chờ quá 7 ngày, Hàng tồn tính tại thời điểm xem, không theo kỳ.</p>
+          <div class="tkq-noi-dung" id="tkVungSoLieu">
+            <div class="tkq-the-luoi tk-the-luoi--4" id="tkKpi"></div>
 
-          <div class="cashflow-banner">
-            <div class="cashflow-left">
-              <div class="cashflow-tag">💰 TIỀN MẶT THU TẠI QUẦY TRONG KỲ</div>
-              <div class="cashflow-total" id="tkDoanhThu">0 đ</div>
-              <div class="cashflow-desc">Cước trả trước thu ở văn phòng gửi + cước người nhận trả thu ở văn phòng nhận − tiền hoàn khi hủy đơn, tính theo thời điểm thu / hoàn tiền.</div>
-            </div>
-            <div class="cashflow-right">
-              <div class="cashflow-chip">
-                <div class="cashflow-chip-title">💵 Cước người gửi trả trước</div>
-                <div class="cashflow-chip-value" id="tkTienTraTruoc">0 đ</div>
-              </div>
-              <div class="cashflow-chip">
-                <div class="cashflow-chip-title">🚚 Cước người nhận trả (thu khi giao)</div>
-                <div class="cashflow-chip-value" id="tkTienCod">0 đ</div>
-              </div>
-              <div class="cashflow-chip">
-                <div class="cashflow-chip-title">↩️ Đã hoàn khi hủy đơn</div>
-                <div class="cashflow-chip-value" id="tkTienHoan">0 đ</div>
-              </div>
-            </div>
-          </div>
-
-          <div class="tk-bieu-do-luoi">
-            <div class="card-panel chart-panel tk-bieu-do--rong">
-              <div class="chart-header">
-                <div>
-                  <h3 class="panel-title">📈 Sản lượng — <span id="tkNhanKyBieuDo"></span></h3>
-                  <p class="card-desc">Đơn tiếp nhận tại văn phòng và đơn giao xong cho người nhận.</p>
-                </div>
-              </div>
-              <div class="column-chart-container" id="bdSanLuong"></div>
-              <div class="chart-legend-wrap">
-                <div class="legend-item"><span class="legend-color-box legend-color-blue"></span><span class="legend-text">Tiếp nhận</span></div>
-                <div class="legend-item"><span class="legend-color-box legend-color-green"></span><span class="legend-text">Đã giao</span></div>
-              </div>
+            <div class="tkq-luoi tkq-luoi--2-1">
+              <section class="tkq-khoi">
+                <header class="tkq-khoi__dau"><h2>Sản lượng theo thời gian</h2></header>
+                <div class="tkq-bd" id="bdSanLuong"></div>
+              </section>
+              <section class="tkq-khoi">
+                <header class="tkq-khoi__dau"><h2>Lúc này <span class="tk-gio" id="tkGioCapNhat"></span></h2><span class="tkq-dem" id="tkDemViec"></span></header>
+                <ul class="tkq-viec" id="tkLucNay"></ul>
+              </section>
             </div>
 
-            <div class="card-panel chart-panel tk-bieu-do--rong">
-              <div class="chart-header">
-                <div>
-                  <h3 class="panel-title">💵 Tiền mặt theo thời gian</h3>
-                  <p class="card-desc">Cước thu tại quầy theo từng mốc; đường "Còn lại" đã trừ tiền hoàn khi hủy đơn (có thể âm).</p>
-                </div>
-              </div>
-              <div class="column-chart-container" id="bdTienMat"></div>
-              <div class="chart-legend-wrap">
-                <div class="legend-item"><span class="legend-color-box chart-mau chart-cot--tra-truoc"></span><span class="legend-text">Trả trước</span></div>
-                <div class="legend-item"><span class="legend-color-box chart-mau chart-cot--thu-khi-giao"></span><span class="legend-text">Thu khi giao</span></div>
-                <div class="legend-item"><span class="legend-line chart-duong--con-lai"></span><span class="legend-text">Còn lại (đã trừ hoàn)</span></div>
-              </div>
+            <div class="tkq-luoi tkq-luoi--2-1">
+              <section class="tkq-khoi">
+                <header class="tkq-khoi__dau"><h2>Tiền mặt theo thời gian</h2></header>
+                <div class="tkq-bd" id="bdTienMat"></div>
+              </section>
+              <section class="tkq-khoi">
+                <header class="tkq-khoi__dau"><h2>Cách trả cước</h2></header>
+                <div id="bdCoCauTien"></div>
+                <div class="tkq-dai tkq-dai--duoi" id="tkTienPhu"></div>
+              </section>
             </div>
 
-            <div class="card-panel chart-panel">
-              <div class="chart-header">
-                <div>
-                  <h3 class="panel-title">🥧 Cách trả cước</h3>
-                  <p class="card-desc">Tỉ lệ tiền cước người gửi trả trước và người nhận trả khi lấy hàng.</p>
-                </div>
-              </div>
-              <div class="column-chart-container" id="bdCoCauTien"></div>
+            <div class="tkq-luoi tkq-luoi--3">
+              <section class="tkq-khoi">
+                <header class="tkq-khoi__dau"><h2>Gửi đi đâu nhiều nhất</h2></header>
+                <div class="tkq-bd" id="bdTheoDiemNhan"></div>
+              </section>
+              <section class="tkq-khoi">
+                <header class="tkq-khoi__dau"><h2>Theo loại hàng</h2></header>
+                <div class="tkq-bd" id="bdTheoLoaiHang"></div>
+              </section>
+              <section class="tkq-khoi">
+                <header class="tkq-khoi__dau"><h2>Lý do hủy đơn</h2></header>
+                <div class="tkq-bd" id="bdHuyLyDo"></div>
+              </section>
             </div>
 
-            <div class="card-panel chart-panel">
-              <div class="chart-header">
-                <div>
-                  <h3 class="panel-title">👤 Tiền mặt theo nhân viên</h3>
-                  <p class="card-desc">Tiền còn trong két của từng người (đã thu − đã hoàn) trong kỳ.</p>
+            <section class="tkq-khoi tkq-khoi--rong" id="tkKhoiDoiSoat">
+              <header class="tkq-khoi__dau">
+                <h2>Đối soát theo nhân viên</h2>
+                <div class="tk-nut-xuat">
+                  <button type="button" class="tkq-nut-phu tk-nut-nho" id="btnXuatCsvDoiSoat">Xuất CSV</button>
+                  <button type="button" class="tkq-nut-phu tk-nut-nho" id="btnInDoiSoat">In</button>
                 </div>
-              </div>
-              <div class="column-chart-container" id="bdTienNhanVien"></div>
-            </div>
-
-            <div class="card-panel tk-bieu-do--rong">
-              <div class="chart-header">
-                <div>
-                  <h3 class="panel-title">🧾 Đối soát tiền mặt theo nhân viên</h3>
-                  <p class="card-desc">Số tiền từng nhân viên đã thu trừ tiền đã hoàn khi hủy đơn trong kỳ — đối chiếu két cuối ca.</p>
-                </div>
-                <div class="toolbar-actions">
-                  <button type="button" class="btn-action-sm" id="btnXuatCsvDoiSoat">⬇️ Xuất CSV</button>
-                  <button type="button" class="btn-action-sm" id="btnInDoiSoat">🖨️ In</button>
-                </div>
-              </div>
-              <div class="data-table-wrapper">
-                <table class="data-table data-table--compact">
+              </header>
+              <div class="tkq-bd" id="bdTienNhanVien"></div>
+              <div class="tkq-bang-cuon">
+                <table class="tkq-bang">
                   <thead>
                     <tr>
                       <th>Nhân viên</th>
-                      <th class="text-right">Trả trước</th>
-                      <th class="text-right">Thu khi giao</th>
-                      <th class="text-right">Hoàn</th>
-                      <th class="text-right">Còn trong két</th>
+                      <th class="so">Tiếp nhận</th>
+                      <th class="so">Giao</th>
+                      <th class="so">Trả trước</th>
+                      <th class="so">Thu khi giao</th>
+                      <th class="so">Hoàn</th>
+                      <th class="so">Còn trong két</th>
                     </tr>
                   </thead>
-                  <tbody id="tbodyDoiSoat"><tr><td colspan="5" class="table-empty">Đang tải...</td></tr></tbody>
-                  <tfoot><tr><th>Tổng cộng</th><th></th><th></th><th class="text-right" id="tkDoiSoatHoan">0 đ</th><th class="text-right" id="tkDoiSoatTong">0 đ</th></tr></tfoot>
+                  <tbody id="tbodyDoiSoat"><tr><td colspan="7" class="table-empty">Đang tải...</td></tr></tbody>
+                  <tfoot><tr><td>Tổng</td><td class="so" id="tkDoiSoatTiepNhan">0</td><td class="so" id="tkDoiSoatGiao">0</td><td class="so" id="tkDoiSoatTraTruoc">0 đ</td><td class="so" id="tkDoiSoatCod">0 đ</td><td class="so" id="tkDoiSoatHoan">0 đ</td><td class="so" id="tkDoiSoatTong">0 đ</td></tr></tfoot>
                 </table>
               </div>
-            </div>
+            </section>
           </div>
         </section>
 
@@ -523,10 +492,15 @@
           <div class="receipt-note">Giao cho người gửi — vui lòng báo MÃ VẬN ĐƠN cho người nhận</div>
           <div class="receipt-barcode" id="bnMaVanDon">DH-</div>
           <svg class="ma-vach" id="bnMaVach" role="img" aria-label="Mã vạch mã vận đơn"></svg>
-          <div class="receipt-note receipt-note--sua" id="bnDaChinhSua" hidden>✏️ Bản đã chỉnh sửa thông tin liên hệ — dùng bản này, bỏ bản in trước.</div>
+          <div class="receipt-note receipt-note--sua" id="bnDaChinhSua" hidden>✏️ Bản đã chỉnh sửa thông tin đơn — dùng bản này, bỏ bản in trước.</div>
         </div>
         <div class="receipt-row"><span>Thời gian tạo đơn:</span><strong id="bnThoiGian">--</strong></div>
-        <div class="receipt-row"><span>Văn phòng gửi:</span><strong id="bnDiemGui">--</strong></div>
+        <div class="receipt-row receipt-row--block">
+          <span>Văn phòng gửi:</span>
+          <strong id="bnDiemGui">--</strong>
+          <small id="bnDiemGuiLienHe"></small>
+        </div>
+        <div class="receipt-row"><span>Nhân viên tiếp nhận:</span><strong id="bnNhanVien">--</strong></div>
         <div class="receipt-row receipt-row--block">
           <span>Nơi nhận hàng:</span>
           <strong id="bnDiemNhan">--</strong>
@@ -539,6 +513,7 @@
         <div class="receipt-row"><span>Hình thức cước:</span><strong id="bnThanhToan">--</strong></div>
         <div class="receipt-row total"><span id="bnTienNhan">ĐÃ THU:</span><span id="bnTien">0 đ</span></div>
         <div class="receipt-footnote">Người nhận mang theo mã vận đơn (hoặc SĐT + họ tên) tới văn phòng nhận để lấy hàng. Hàng lưu tại văn phòng nhận; quá 14 ngày chưa ai lấy, văn phòng sẽ liên hệ người gửi.</div>
+        <div class="receipt-hotline">Tra cứu, khiếu nại: hotline <strong id="bnHotline">--</strong></div>
       </div>
       <div class="receipt-actions">
         <button type="button" class="btn-print" data-in="modalBienNhan">🖨️ In biên nhận</button>
@@ -553,7 +528,7 @@
   <!-- ========================================================== -->
   <div id="modalNhanDan" class="modal-overlay" role="dialog" aria-modal="true">
     <div class="modal-box label-modal-box">
-      <div class="print-area">
+      <div class="print-area" id="ndVungIn">
         <div class="shipping-label-sticker">
           <div class="label-header">
             <div class="label-brand">
@@ -565,11 +540,14 @@
           <div class="label-barcode-section">
             <div class="label-code" id="ndMaVanDon">DH-</div>
             <svg class="ma-vach ma-vach--nhan" id="ndMaVach" role="img" aria-label="Mã vạch mã vận đơn"></svg>
+            <div class="label-kien" data-nhan="kien" hidden></div>
           </div>
+          <div class="label-canh-bao" id="ndCanhBao" hidden></div>
           <div class="label-destination-box">
             <div class="label-dest-caption">NƠI ĐẾN (VĂN PHÒNG NHẬN):</div>
             <div class="label-dest-name" id="ndDiemNhan">--</div>
             <div class="label-route-sub" id="ndTuyen">Tuyến: --</div>
+            <div class="label-route-sub" id="ndGuiTu">--</div>
           </div>
           <div class="label-info-grid">
             <div class="label-info-col">
@@ -580,6 +558,7 @@
             <div class="label-info-col text-right">
               <span class="label-sub-caption">LOẠI HÀNG & KHỐI LƯỢNG:</span>
               <div class="label-strong-text" id="ndLoaiHang">--</div>
+              <div class="label-weight-text" id="ndMoTaHang" hidden></div>
               <div class="label-weight-text" id="ndCanNang">--</div>
             </div>
           </div>
@@ -597,13 +576,46 @@
   <!-- ========================================================== -->
   <!-- MODAL: CHI TIẾT ĐƠN (tra cứu đơn không ở trạng thái giao được) -->
   <!-- ========================================================== -->
-  <div id="modalChiTietDon" class="modal-overlay" role="dialog" aria-modal="true">
-    <div class="modal-box">
-      <h3 class="modal-heading">Chi tiết đơn <span id="ctMaVanDon"></span></h3>
+  <div id="modalChiTietDon" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="ctTieuDe">
+    <div class="modal-box modal-box--chi-tiet">
+      <header class="ct-dau">
+        <div>
+          <div class="ct-dau__nhan" id="ctTieuDe">Chi tiết đơn</div>
+          <div class="ct-dau__ma" id="ctMaVanDon"></div>
+        </div>
+        <div class="ct-dau__phai">
+          <div id="ctTrangThai" class="ct-dau__trang-thai"></div>
+          <button type="button" class="ct-dong" data-dong="modalChiTietDon" aria-label="Đóng">✕</button>
+        </div>
+      </header>
       <div id="ctCanhBao" class="modal-qua-han-box" hidden></div>
-      <div id="ctNoiDung"></div>
-      <div id="ctLichSu" class="lich-su-lien-he"></div>
-      <div id="ctChinhSua" class="lich-su-lien-he"></div>
+      <div class="ct-luoi">
+        <div class="ct-cot">
+          <div id="ctNoiDung"></div>
+        </div>
+        <div class="ct-cot">
+          <section class="ct-khoi ct-khoi--lien-he" id="ctLienHe" hidden>
+            <div class="ct-khoi__dau">
+              <h4 class="ct-khoi__ten">Liên hệ người nhận</h4>
+              <span id="lhChip"></span>
+            </div>
+            <div class="lh-tom-tat" id="lhTomTat"></div>
+            <div id="lhGoiY" class="goi-y-box"></div>
+            <ul id="lhLichSu" class="timeline"><li class="timeline__empty">Đang tải...</li></ul>
+            <form id="formLienHe" class="lh-form">
+              <div class="form-label required">Ghi kết quả lần liên hệ này</div>
+              <div class="radio-list" id="lhLuaChon"></div>
+              <div class="form-group">
+                <label class="form-label" for="lhGhiChu">Ghi chú / hướng xử lý đã thỏa thuận</label>
+                <textarea id="lhGhiChu" class="form-input" rows="2" maxlength="1000" placeholder="VD: Người nhận hẹn thứ Bảy tới lấy; người gửi nhờ em trai lấy hộ..."></textarea>
+              </div>
+              <button type="submit" class="btn-print lh-form__luu" id="btnLuuLienHe">Lưu kết quả</button>
+            </form>
+          </section>
+          <section class="ct-khoi" id="ctLichSu"></section>
+          <section class="ct-khoi" id="ctChinhSua"></section>
+        </div>
+      </div>
       <div class="receipt-actions" id="ctHanhDong">
         <button type="button" class="btn-close-modal" data-dong="modalChiTietDon">Đóng</button>
       </div>
@@ -666,6 +678,7 @@
             <div class="delivery-card-title">📦 Kiện hàng</div>
             <div class="delivery-card-row"><span class="text-muted">Loại hàng:</span><strong id="ghLoaiHang">--</strong></div>
             <div class="delivery-card-row"><span class="text-muted">Cân nặng:</span><strong id="ghCanNang">--</strong></div>
+            <div class="delivery-card-row"><span class="text-muted">Số kiện:</span><strong id="ghSoKien">--</strong></div>
             <div class="delivery-card-row"><span class="text-muted">Người gửi:</span><span id="ghNguoiGui">--</span></div>
           </div>
         </div>
@@ -673,7 +686,7 @@
         <div class="delivery-check-rule">
           <label class="delivery-checkbox-label">
             <input type="checkbox" id="chkKiemTraKienHang">
-            <span>Người nhận đã kiểm tra kiện hàng và đồng ý nhận.</span>
+            <span id="ghNhanKiemTra">Người nhận đã kiểm tra kiện hàng và đồng ý nhận.</span>
           </label>
         </div>
         <div class="delivery-check-rule" id="ghXacNhanCodWrap" hidden>
@@ -706,9 +719,10 @@
         <div class="receipt-row"><span>Thời gian bàn giao:</span><strong id="pxThoiGian">--</strong></div>
         <div class="receipt-row"><span>Văn phòng giao:</span><strong id="pxVanPhong">--</strong></div>
         <div class="receipt-row"><span>Người nhận:</span><strong id="pxNguoiNhan">--</strong></div>
+        <div class="receipt-row"><span>Hàng hóa:</span><strong id="pxHang">--</strong></div>
         <div class="receipt-row"><span>Hình thức cước:</span><strong id="pxThanhToan">--</strong></div>
         <div class="receipt-row total"><span>THU TẠI QUẦY:</span><span id="pxTienThu">0 đ</span></div>
-        <div class="delivery-pledge-box"><em>Người nhận đã kiểm tra kiện hàng và nhận đủ.</em></div>
+        <div class="delivery-pledge-box"><em id="pxCamKet">Người nhận đã kiểm tra kiện hàng và nhận đủ.</em></div>
         <div class="signature-grid">
           <div class="sig-box"><div class="sig-title">NGƯỜI NHẬN HÀNG</div><div class="sig-sub">(Ký, ghi rõ họ tên)</div><div class="sig-space"></div></div>
           <div class="sig-box"><div class="sig-title">NHÂN VIÊN BÀN GIAO</div><div class="sig-sub">(Ký, ghi rõ họ tên)</div><div class="sig-space"></div></div>
@@ -722,41 +736,12 @@
   </div>
 
   <!-- ========================================================== -->
-  <!-- MODAL: GHI KẾT QUẢ LIÊN HỆ             -->
-  <!-- ========================================================== -->
-  <div id="modalLienHe" class="modal-overlay" role="dialog" aria-modal="true">
-    <div class="modal-box modal-box--wide">
-      <h3 class="modal-heading">Liên hệ đơn <span id="lhMaVanDon"></span></h3>
-      <div id="lhGoiY" class="goi-y-box"></div>
-      <div class="lien-he-danh-ba" id="lhDanhBa"></div>
-
-      <form id="formLienHe">
-        <div class="form-label required">Kết quả liên hệ</div>
-        <div class="radio-list" id="lhLuaChon"></div>
-        <div class="form-group">
-          <label class="form-label" for="lhGhiChu">Ghi chú / hướng xử lý đã thỏa thuận</label>
-          <textarea id="lhGhiChu" class="form-input" rows="2" maxlength="1000" placeholder="VD: Người nhận hẹn thứ Bảy tới lấy; người gửi nhờ em trai lấy hộ..."></textarea>
-        </div>
-        <div class="receipt-actions">
-          <button type="button" class="btn-close-modal" data-dong="modalLienHe">Đóng</button>
-          <button type="submit" class="btn-print" id="btnLuuLienHe">💾 Lưu kết quả</button>
-        </div>
-      </form>
-
-      <div class="lich-su-lien-he">
-        <div class="section-subtitle">🕘 Lịch sử liên hệ</div>
-        <ul id="lhLichSu" class="timeline"><li class="timeline__empty">Đang tải...</li></ul>
-      </div>
-    </div>
-  </div>
-
-  <!-- ========================================================== -->
   <!-- MODAL: SỬA THÔNG TIN LIÊN HỆ CỦA ĐƠN                        -->
   <!-- ========================================================== -->
   <div id="modalSuaLienHe" class="modal-overlay" role="dialog" aria-modal="true">
     <div class="modal-box modal-box--wide">
-      <h3 class="modal-heading">Sửa thông tin liên hệ đơn <span id="slMaVanDon"></span></h3>
-      <p class="card-desc">Chỉ sửa được tên và SĐT khi đơn chưa giao. Muốn đổi tuyến, điểm nhận, loại hàng hoặc cước thì hủy đơn và tạo lại. Mọi lần sửa đều được ghi nhật ký. Đổi SĐT người nhận thì đơn quay về "Cần gọi báo" để gọi số mới.</p>
+      <h3 class="modal-heading">Sửa thông tin đơn <span id="slMaVanDon"></span></h3>
+      <p class="card-desc">Chỉ sửa được tên, SĐT và chi tiết hàng khi đơn chưa giao. Muốn đổi tuyến, điểm nhận, loại hàng hoặc cước thì hủy đơn và tạo lại. Mọi lần sửa đều được ghi nhật ký. Đổi SĐT người nhận thì đơn quay về "Chưa gọi lần nào" để gọi số mới.</p>
 
       <form id="formSuaLienHe" novalidate>
         <div class="form-grid-2">
@@ -782,6 +767,10 @@
               <input type="tel" id="slSdtNhan" class="form-input" inputmode="numeric" autocomplete="off">
             </div>
           </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label required" for="slMoTaHang">Chi tiết hàng</label>
+          <input type="text" id="slMoTaHang" class="form-input" maxlength="200" autocomplete="off">
         </div>
         <div class="form-group">
           <label class="form-label" for="slLyDo">Lý do sửa <span class="section-hint">(bắt buộc khi đổi SĐT người nhận — ghi căn cứ xác minh)</span></label>
@@ -904,6 +893,7 @@
   <script src="hang-den.js"></script>
   <script src="don-gui.js"></script>
   <script src="bieu-do.js"></script>
+  <script src="/nhan-vien/quan-ly/thong-ke-bieu-do.js"></script>
   <script src="thong-ke.js"></script>
   <script src="bao-cao.js"></script>
   <script src="phim-tat.js"></script>

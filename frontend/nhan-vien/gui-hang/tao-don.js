@@ -19,8 +19,47 @@ async function taiLoaiHang() {
   }
 }
 
+// Gợi ý nhanh cho ô "Chi tiết hàng" theo loại hàng (khớp theo tên loại; loại mới chưa có trong bảng dùng danh sách chung)
+const GOI_Y_MO_TA_HANG = [
+  { khop: /thông thường/i, ds: ["Quần áo", "Giày dép", "Đồ gia dụng", "Sách vở", "Đồ chơi", "Phụ tùng xe"] },
+  { khop: /dễ vỡ/i, ds: ["Đồ gốm sứ", "Đồ thủy tinh", "Điện thoại", "Máy tính", "Đồ điện tử"] },
+  { khop: /tài liệu|giấy tờ/i, ds: ["Hồ sơ", "Hợp đồng", "Hóa đơn", "Giấy tờ tùy thân"] },
+  { khop: /đông lạnh|thực phẩm/i, ds: ["Hải sản", "Thịt", "Rau củ quả", "Bánh kẹo", "Đặc sản"] },
+];
+const GOI_Y_MO_TA_CHUNG = ["Quần áo", "Giày dép", "Đồ gia dụng", "Đồ điện tử"];
+
+function veGoiYMoTaHang(loai) {
+  const hop = $("goiYMoTaHang");
+  if (!loai || loai.la_hang_cam) {
+    hop.hidden = true;
+    hop.replaceChildren();
+    return;
+  }
+  const ds = GOI_Y_MO_TA_HANG.find(g => g.khop.test(loai.ten))?.ds || GOI_Y_MO_TA_CHUNG;
+  hop.replaceChildren(...ds.map(chu => {
+    const nut = taoEl("button", "goi-y-hang__nut", chu);
+    nut.type = "button";
+    nut.dataset.goiY = chu;
+    return nut;
+  }));
+  hop.hidden = false;
+}
+
+/** Bấm gợi ý: thêm vào cuối ô (cách nhau dấu phẩy), đã có thì thôi; con trỏ về ô để gõ tiếp số lượng. */
+function chenGoiYMoTaHang(e) {
+  const nut = e.target.closest("[data-goi-y]");
+  if (!nut) return;
+  const o = $("mo_ta_hang");
+  const hienTai = o.value.trim().replace(/,\s*$/, "");
+  const daCo = hienTai.split(",").map(s => s.trim().toLowerCase()).some(s => s.endsWith(nut.dataset.goiY.toLowerCase()));
+  if (!daCo) o.value = (hienTai ? `${hienTai}, ${nut.dataset.goiY}` : nut.dataset.goiY).slice(0, 200);
+  o.focus();
+  o.setSelectionRange(o.value.length, o.value.length);
+}
+
 function xuLyChonLoaiHang() {
   const loai = state.loaiHang.find(l => l.id === $("loai_hang_id").value);
+  veGoiYMoTaHang(loai);
   const canhBao = $("canhBaoHangCam");
   const laCam = Boolean(loai && loai.la_hang_cam);
   canhBao.hidden = !laCam;
@@ -170,7 +209,11 @@ function thuThapDuLieuTaoDon() {
   const loai = state.loaiHang.find(l => l.id === $("loai_hang_id").value);
   if (!loai) return loi("Chọn loại hàng hóa.", $("loai_hang_id"));
   if (loai.la_hang_cam) return loi(`"${loai.ten}" là hàng cấm — từ chối tiếp nhận.`, $("loai_hang_id"));
+  const moTa = $("mo_ta_hang").value.trim().replace(/\s+/g, " ").replace(/,\s*$/, "");
+  if (moTa.length < 2) return loi("Nhập chi tiết hàng bên trong (VD: 2 thùng quần áo, 1 đôi giày).", $("mo_ta_hang"));
 
+  const soKienNhap = Number($("so_kien").value);
+  if (!Number.isInteger(soKienNhap) || soKienNhap < 1 || soKienNhap > 99) return loi("Số kiện từ 1 đến 99.", $("so_kien"));
   const canNang = docSoDuong("can_nang_kg");
   if (!canNang || canNang <= 0) return loi("Nhập cân nặng thực tế (kg).", $("can_nang_kg"));
   for (const id of ["dai_cm", "rong_cm", "cao_cm"]) {
@@ -194,6 +237,8 @@ function thuThapDuLieuTaoDon() {
       diem_gui_id: state.vanPhong.id,
       diem_nhan_id: $("diem_nhan_id").value,
       loai_hang_id: loai.id,
+      mo_ta_hang: moTa,
+      so_kien: soKienNhap,
       can_nang_kg: canNang,
       dai_cm: docSoDuong("dai_cm"),
       rong_cm: docSoDuong("rong_cm"),
@@ -233,7 +278,8 @@ function hienXacNhanTaoDon(duLieu, canhBao = "") {
     ${dong("Người nhận:", `${b.ten_nguoi_nhan} — ${b.sdt_nguoi_nhan}`)}
     ${dong("Văn phòng nhận:", duLieu.hienThi.vanPhongNhan)}
     ${dong("Tuyến:", duLieu.hienThi.tuyen)}
-    ${dong("Hàng hóa:", `${duLieu.hienThi.loaiHang} — ${dinhDangKg(b.can_nang_kg)}`)}
+    ${dong("Hàng hóa:", `${duLieu.hienThi.loaiHang} — ${dinhDangKg(b.can_nang_kg)}${b.so_kien > 1 ? ` · ${b.so_kien} kiện` : ""}`)}
+    ${b.mo_ta_hang ? dong("Chi tiết hàng:", b.mo_ta_hang) : ""}
     ${dong("Hình thức:", laCod(b) ? "Người nhận trả cước khi lấy hàng (COD)" : "Người gửi trả trước (đã thu tại quầy)")}
     <div class="receipt-row total"><span>CƯỚC VẬN CHUYỂN:</span><span>${escapeHtml(dinhDangTien(b.gia_cuoc))}</span></div>
     <p class="card-desc">Đọc lại thông tin và cước cho khách. Chỉ bấm tạo đơn khi khách đã đồng ý.</p>`;
@@ -338,7 +384,7 @@ function datLaiFormTaoDon() {
 // Các ô cho biết nhân viên đã bắt đầu nhập 1 đơn (ô chọn sẵn mặc định như hình thức thanh toán không tính)
 const O_NHAP_TAO_DON = [
   "ten_nguoi_gui", "sdt_nguoi_gui", "ten_nguoi_nhan", "sdt_nguoi_nhan",
-  "khu_vuc_den", "loai_hang_id", "can_nang_kg", "dai_cm", "rong_cm", "cao_cm", "gia_cuoc",
+  "khu_vuc_den", "loai_hang_id", "mo_ta_hang", "can_nang_kg", "dai_cm", "rong_cm", "cao_cm", "gia_cuoc",
 ];
 
 function formTaoDonDangNhapDo() {

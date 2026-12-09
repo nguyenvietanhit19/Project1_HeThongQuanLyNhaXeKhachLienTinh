@@ -1030,12 +1030,13 @@
         d.so_bao_hu_hong > 0 ? '<span class="badge badge--cho">⚠ Hư hỏng</span>' : "",
         lau ? '<span class="badge badge--cho">⏳ Chờ lâu</span>' : "",
       ].join("");
-      const tim = chuanHoa([d.ma_van_don, d.ten_nguoi_nhan, d.ten_nguoi_gui, d.ten_diem_nhan, d.ten_diem_gui].join(" "));
+      const tim = chuanHoa([d.ma_van_don, d.ten_nguoi_nhan, d.ten_nguoi_gui, d.ten_diem_nhan, d.ten_diem_gui, d.mo_ta_hang].join(" "));
       return `<button type="button" class="hang-o hang-o--${khoa}${d.vua ? " hang-o--vua" : ""}${coSuCo(d) ? " hang-o--suco" : ""}" data-hang="${esc(d.id)}" data-khoa="${khoa}" data-tim="${esc(tim)}">
         <span class="hang-o__ma">${esc(d.ma_van_don)}</span>
         <span class="hang-o__nguoi">${esc(d.ten_nguoi_nhan)}</span>
         ${d.ten_diem_nhan ? `<span class="hang-o__den">→ ${esc(d.ten_diem_nhan)}</span>` : ""}
-        <span class="hang-o__chan"><b>${esc(d.can_nang_kg)}kg</b>${d.ngay_tao ? `<span class="hang-o__gio">Gửi ${truocDay(d.ngay_tao)}</span>` : ""}</span>
+        ${d.mo_ta_hang ? `<span class="hang-o__den">${esc(d.mo_ta_hang)}</span>` : ""}
+        <span class="hang-o__chan"><b>${esc(d.can_nang_kg)}kg${Number(d.so_kien) > 1 ? ` · ${esc(d.so_kien)} kiện` : ""}</b>${d.ngay_tao ? `<span class="hang-o__gio">Gửi ${truocDay(d.ngay_tao)}</span>` : ""}</span>
         ${nhan ? `<span class="hang-o__nhan">${nhan}</span>` : ""}
       </button>`;
     }
@@ -1277,7 +1278,7 @@
       const dongHang = dsHangChoChat.map((d) => `
         <label class="xn-dong"><input type="checkbox" data-nhom="hang" />
           <span><b>${esc(d.ma_van_don)}</b> → ${esc(d.ten_diem_nhan)}
-          <small class="xn-phu">Khối lượng ${esc(d.can_nang_kg)}kg</small>
+          <small class="xn-phu">${d.mo_ta_hang ? `${esc(d.mo_ta_hang)} · ` : ""}Khối lượng ${esc(d.can_nang_kg)}kg${Number(d.so_kien) > 1 ? ` · ${esc(d.so_kien)} kiện` : ""}</small>
           <small>Xác nhận ĐỂ LẠI hàng này, chờ chuyến sau</small></span></label>`).join("");
       document.getElementById("noi-dung-canh-bao-di-chuyen").innerHTML =
         (dongKhach ? `<h3 class="muc-nho">Khách chưa lên xe (${khachChuaLen.length})</h3>${dongKhach}` : "") +

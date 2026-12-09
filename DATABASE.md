@@ -151,7 +151,7 @@ Tầng chi tiết, nằm trong 1 `khu_vuc` — mọi điểm ở đây đều l�
 
 Không có bảng `ben_xe` riêng — `loai = 'van_phong'` chính là "văn phòng/bến xe" (mục 3.1, tránh trùng lặp dữ liệu).
 
-> **Cột bổ sung** `sdt_lien_he` (TEXT NULLABLE, migration `20261004_0900`): SĐT liên hệ văn phòng, in lên biên nhận gửi hàng cho người gửi (`NGHIEP_VU.md` mục 10.3.1 điểm 1 — "thông tin liên hệ điểm nhận"). Quản lý nhập qua màn quản lý điểm đón/trả (UC-30) — cần bổ sung ô nhập ở màn đó.
+> **Cột bổ sung** `sdt_lien_he` (TEXT NULLABLE, migration `20261004_0900`): SĐT liên hệ văn phòng, in lên biên nhận gửi hàng cho người gửi (`NGHIEP_VU.md` mục 10.3.1 điểm 1 — "thông tin liên hệ điểm nhận"). Quản lý nhập qua màn quản lý điểm đón/trả (UC-30): **bắt buộc với `loai = 'van_phong'`** (8–11 chữ số, lưu dạng chỉ chữ số), luôn `NULL` với `diem_dung` (09/12/2026, kiểm ở schema `DiemDonTraRequest`).
 
 ### 2.3. `tuyen`
 
@@ -444,6 +444,8 @@ Index: `(ve_id, thoi_diem)`. Ràng buộc nghiệp vụ kiểm ở tầng reposi
 | `can_nang_kg` | NUMERIC(8,2) NOT NULL | Vẫn cân thực tế lúc nhận hàng, nhưng chỉ để nhân viên tham khảo lúc định giá cước — **không dùng để tính/chặn sức chứa xe** (mục 10.2, đã bỏ `loai_xe.suc_chua_hang_kg`) |
 | `dai_cm`, `rong_cm`, `cao_cm` | NUMERIC(8,2) NULLABLE | Tùy chọn, dùng tham khảo khi cân/đo (mục 10.1) |
 | `loai_hang_id` | UUID NOT NULL, FK → `loai_hang(id)` | |
+| `mo_ta_hang` | TEXT NULLABLE | Chi tiết hàng bên trong (VD "2 thùng quần áo, 1 đôi giày"), **bắt buộc khi tạo đơn mới** (API kiểm 2–200 ký tự); `NULL` ở đơn tạo trước migration `20261209_1000_don_hang_mo_ta_hang.sql`. Sửa được qua `lich_su_chinh_sua_don` |
+| `so_kien` | INTEGER NOT NULL DEFAULT 1, CHECK 1–99 | Số kiện (thùng / bao) của đơn — mỗi kiện in 1 nhãn "KIỆN i/N" (migration `20261209_1100_don_hang_so_kien.sql`; đơn cũ = 1). Không sửa sau khi tạo |
 | `gia_cuoc` | NUMERIC(12,0) NOT NULL | **Nhân viên gửi hàng tự nhập tay** — không có công thức/bảng giá tự động (mục 10.1) |
 | `ten_nguoi_gui`, `sdt_nguoi_gui` | TEXT NOT NULL | Không cần tài khoản, không thu email (mục 10.1) |
 | `ten_nguoi_nhan`, `sdt_nguoi_nhan` | TEXT NOT NULL | |
@@ -523,7 +525,7 @@ Nhật ký mỗi lần nhân viên sửa **tên / SĐT người gửi, người 
 |---|---|---|
 | `id` | UUID PK | |
 | `don_hang_id` | UUID NOT NULL, FK → `don_hang(id)` ON DELETE CASCADE | |
-| `truong` | TEXT NOT NULL, CHECK IN (`ten_nguoi_gui`, `sdt_nguoi_gui`, `ten_nguoi_nhan`, `sdt_nguoi_nhan`) | |
+| `truong` | TEXT NOT NULL, CHECK IN (`ten_nguoi_gui`, `sdt_nguoi_gui`, `ten_nguoi_nhan`, `sdt_nguoi_nhan`, `mo_ta_hang`) | `mo_ta_hang` thêm 09/12/2026 (migration `20261209_1000`) |
 | `gia_tri_cu` | TEXT NULLABLE | |
 | `gia_tri_moi` | TEXT NOT NULL | |
 | `nguoi_thuc_hien_id` | UUID NOT NULL, FK → `nguoi_dung(id)` | Nhân viên gửi hàng tại văn phòng gửi hoặc văn phòng nhận |

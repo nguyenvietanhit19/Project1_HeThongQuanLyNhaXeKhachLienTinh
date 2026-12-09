@@ -205,6 +205,8 @@ def tao_don_hang(
         "diem_gui_id": diem_gui_id,
         "diem_nhan_id": str(du_lieu.diem_nhan_id),
         "loai_hang_id": str(du_lieu.loai_hang_id),
+        "mo_ta_hang": du_lieu.mo_ta_hang,
+        "so_kien": du_lieu.so_kien,
         "can_nang_kg": du_lieu.can_nang_kg,
         "dai_cm": du_lieu.dai_cm,
         "rong_cm": du_lieu.rong_cm,
@@ -341,7 +343,13 @@ def lay_danh_sach_don(
     tu_khoa: str | None = None,
     limit: int = 20,
     offset: int = 0,
+    tu_ngay: date | None = None,
+    den_ngay: date | None = None,
+    kem_dem_trang_thai: bool = False,
 ) -> dict:
+    if tu_ngay and den_ngay and tu_ngay > den_ngay:
+        raise GiaTriLoi("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc")
+    loc_ngay = {"tu_ngay": tu_ngay, "den_ngay": den_ngay} if (tu_ngay or den_ngay) else {}
     items, total = don_hang_repo.lay_danh_sach_don(
         van_phong_id=van_phong_id,
         huong=huong,
@@ -350,8 +358,15 @@ def lay_danh_sach_don(
         tu_khoa=tu_khoa,
         limit=limit,
         offset=offset,
+        **loc_ngay,
     )
-    return {"items": items, "total": total}
+    ket_qua = {"items": items, "total": total}
+    if kem_dem_trang_thai:
+        ket_qua["dem_theo_trang_thai"] = don_hang_repo.dem_don_theo_trang_thai(
+            van_phong_id=van_phong_id, huong=huong, phuong_thuc_thanh_toan=phuong_thuc_thanh_toan,
+            tu_khoa=tu_khoa, tu_ngay=tu_ngay, den_ngay=den_ngay,
+        )
+    return ket_qua
 
 
 # ====================================================================
@@ -635,6 +650,7 @@ NHAN_TRUONG_LIEN_HE = {
     "sdt_nguoi_gui": "SĐT người gửi",
     "ten_nguoi_nhan": "tên người nhận",
     "sdt_nguoi_nhan": "SĐT người nhận",
+    "mo_ta_hang": "chi tiết hàng",
 }
 
 
@@ -802,6 +818,14 @@ def thong_ke_hang_tai_diem(diem_id: str | None, tu_ngay: date, den_ngay: date) -
     if diem_id and not dia_diem_repo.tim_diem_don_tra_theo_id(diem_id):
         raise GiaTriLoi("Điểm/văn phòng không tồn tại")
     return don_hang_repo.thong_ke_hang_tai_diem(diem_id, tu_ngay, den_ngay)
+
+
+def thong_ke_phan_bo(diem_id: str | None, tu_ngay: date, den_ngay: date) -> dict:
+    """Thống kê chia nhóm trong kỳ: văn phòng nhận, loại hàng, lý do hủy, sự cố, số đơn từng nhân viên."""
+    _kiem_tra_khoang_ngay(tu_ngay, den_ngay)
+    if diem_id and not dia_diem_repo.tim_diem_don_tra_theo_id(diem_id):
+        raise GiaTriLoi("Điểm/văn phòng không tồn tại")
+    return don_hang_repo.thong_ke_phan_bo(diem_id, tu_ngay, den_ngay)
 
 
 def thong_ke_chuoi(diem_id: str | None, tu_ngay: date, den_ngay: date, don_vi: str) -> list[dict]:

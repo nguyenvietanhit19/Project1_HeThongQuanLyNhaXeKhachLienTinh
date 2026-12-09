@@ -156,7 +156,10 @@ def lay_danh_sach_don(
     diem_id: UUID | None = Query(None, description="Chỉ quản lý: văn phòng cần xem"),
     trang_thai: TrangThaiDonHang | None = Query(None),
     phuong_thuc_thanh_toan: PhuongThucThanhToan | None = Query(None),
-    tu_khoa: str | None = Query(None, max_length=100, description="Mã vận đơn, tên hoặc SĐT người gửi/nhận"),
+    tu_khoa: str | None = Query(None, max_length=100, description="Mã vận đơn, tên / SĐT người gửi/nhận, chi tiết hàng"),
+    tu_ngay: date | None = Query(None, description="Ngày tạo đơn từ (giờ Việt Nam)"),
+    den_ngay: date | None = Query(None, description="Ngày tạo đơn đến (giờ Việt Nam)"),
+    kem_dem: bool = Query(False, description="Kèm số đơn theo từng trạng thái"),
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
 ):
@@ -169,6 +172,9 @@ def lay_danh_sach_don(
         tu_khoa=tu_khoa,
         limit=limit,
         offset=offset,
+        tu_ngay=tu_ngay,
+        den_ngay=den_ngay,
+        kem_dem_trang_thai=kem_dem,
     )
 
 
@@ -291,6 +297,17 @@ def thong_ke_chuoi(
 ):
     """Số liệu của /thong-ke chia theo giờ / ngày / tháng (đủ mọi mốc) — vẽ biểu đồ và xuất báo cáo."""
     return gui_hang_service.thong_ke_chuoi(_pham_vi_van_phong(nguoi_dung, diem_id), tu_ngay, den_ngay, don_vi)
+
+
+@router.get("/thong-ke-phan-bo")
+def thong_ke_phan_bo(
+    nguoi_dung: QuyenThongKe,
+    tu_ngay: date = Query(...),
+    den_ngay: date = Query(...),
+    diem_id: UUID | None = Query(None),
+):
+    """Chia nhóm trong kỳ: văn phòng nhận, loại hàng, lý do hủy, sự cố hàng, số đơn từng nhân viên tiếp nhận / giao."""
+    return gui_hang_service.thong_ke_phan_bo(_pham_vi_van_phong(nguoi_dung, diem_id), tu_ngay, den_ngay)
 
 
 @router.get("/doi-soat")

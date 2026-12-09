@@ -51,6 +51,7 @@ function ganSuKien() {
   // Form tạo đơn
   $("formTaoDon").addEventListener("submit", xuLyGuiFormTaoDon);
   $("loai_hang_id").addEventListener("change", xuLyChonLoaiHang);
+  $("goiYMoTaHang").addEventListener("click", chenGoiYMoTaHang);
   $("khu_vuc_den").addEventListener("change", xuLyChonKhuVuc);
   $("diem_nhan_id").addEventListener("change", xuLyChonVanPhongNhan);
   document.querySelectorAll('input[name="phuong_thuc_thanh_toan"]').forEach(r => r.addEventListener("change", capNhatXacNhanThuTruoc));
@@ -70,14 +71,28 @@ function ganSuKien() {
   $("btnTaiLaiHangDen").addEventListener("click", taiHangDen);
   $("btnTaiLaiHangTon").addEventListener("click", taiHangDen);
   $("btnXuatCsvHangTon").addEventListener("click", xuatCsvHangTon);
+  // Ô thống kê: bấm để lọc nhóm đó, bấm lại để bỏ lọc
   $("chipsHangDen").addEventListener("click", e => {
-    const chip = e.target.closest(".quick-filter-chip");
-    if (!chip) return;
-    state.nhomHangDen = chip.dataset.nhom;
-    state.hangDenOffset = 0;
-    document.querySelectorAll("#chipsHangDen .quick-filter-chip").forEach(c => c.classList.toggle("active", c === chip));
-    renderHangDen();
+    const o = e.target.closest(".gh-stat");
+    if (!o) return;
+    state.nhomHangDen = state.nhomHangDen === o.dataset.nhom ? "" : o.dataset.nhom;
+    locLaiHangDen();
   });
+  $("chipsHangTon").addEventListener("click", e => {
+    const o = e.target.closest(".gh-stat");
+    if (!o) return;
+    state.nhomHangTon = state.nhomHangTon === o.dataset.nhom ? "" : o.dataset.nhom;
+    locLaiHangTon();
+  });
+  let henGioLocHangTon = null;
+  $("inputTimHangTon").addEventListener("input", () => {
+    clearTimeout(henGioLocHangTon);
+    henGioLocHangTon = setTimeout(locLaiHangTon, 150);
+  });
+  ganMenuThaoTac();
+  ganMoChiTietTheoDong("tbodyHangDen");
+  ganMoChiTietTheoDong("tbodyHangTon");
+  ganMoChiTietTheoDong("tbodyDonGui", { tuDonGui: true });
   let henGioLocHangDen = null;
   // Ô quét/tra cứu dùng chung: gõ thì lọc danh sách, Enter thì tra cứu & mở giao hàng (xuLyTraCuuGiao).
   $("inputTraCuuGiao").addEventListener("input", () => {
@@ -91,7 +106,6 @@ function ganSuKien() {
     $("selectThanhToanHangDen").value = "";
     $("selectBaoNguoiNhanHangDen").value = "";
     state.nhomHangDen = "";
-    document.querySelectorAll("#chipsHangDen .quick-filter-chip").forEach(c => c.classList.toggle("active", c.dataset.nhom === ""));
     locLaiHangDen();
   });
   ganPhanTrang("phanTrangHangDen", offset => {
@@ -108,22 +122,37 @@ function ganSuKien() {
   // Đơn gửi đi
   $("btnTaiLaiDonGui").addEventListener("click", taiDonGui);
   $("btnXuatCsvDonGui").addEventListener("click", xuatCsvDonGui);
-  $("selectTrangThaiDonGui").addEventListener("change", locLaiDonGui);
+  $("chipsDonGui").addEventListener("click", e => {
+    const o = e.target.closest(".gh-stat");
+    if (!o) return;
+    state.donGui.trangThai = state.donGui.trangThai === o.dataset.tt ? "" : o.dataset.tt;
+    locLaiDonGui();
+  });
   $("selectThanhToanDonGui").addEventListener("change", locLaiDonGui);
+  $("selectNgayDonGui").addEventListener("change", () => {
+    $("khoangNgayDonGui").hidden = $("selectNgayDonGui").value !== "tuy_chon";
+    locLaiDonGui();
+  });
+  $("inputTuNgayDonGui").addEventListener("change", locLaiDonGui);
+  $("inputDenNgayDonGui").addEventListener("change", locLaiDonGui);
   $("inputTuKhoaDonGui").addEventListener("input", () => {
     clearTimeout(henGioTimDonGui);
     henGioTimDonGui = setTimeout(locLaiDonGui, 350);
   });
   $("btnDatLaiDonGui").addEventListener("click", () => {
-    $("selectTrangThaiDonGui").value = "";
+    state.donGui.trangThai = "";
     $("selectThanhToanDonGui").value = "";
+    $("selectNgayDonGui").value = "";
+    $("inputTuNgayDonGui").value = "";
+    $("inputDenNgayDonGui").value = "";
+    $("khoangNgayDonGui").hidden = true;
     $("inputTuKhoaDonGui").value = "";
     locLaiDonGui();
   });
   ganPhanTrang("phanTrangDonGui", offset => {
     state.donGui.offset = offset;
     taiDonGui();
-  });
+  }, SO_DONG_DON_GUI);
 
   // Thống kê
   // Bộ chọn kỳ thống kê
@@ -133,9 +162,7 @@ function ganSuKien() {
   });
   $("tkLui").addEventListener("click", () => chonKy(dichKy(state.ky, -1)));
   $("tkToi").addEventListener("click", () => { if (!kyChuaHomNay(state.ky)) chonKy(dichKy(state.ky, 1)); });
-  $("tkNgay").addEventListener("change", e => { if (e.target.value) chonKy(taoKy("ngay", e.target.value)); });
-  $("tkThang").addEventListener("change", e => { if (e.target.value) chonKy(taoKy("thang", `${e.target.value}-01`)); });
-  $("tkNam").addEventListener("change", e => chonKy(taoKy("nam", `${e.target.value}-01-01`)));
+  $("tkHienTai").addEventListener("click", () => chonKy(kyHienTai()));
   ["tkTuNgay", "tkDenNgay"].forEach(id => $(id).addEventListener("change", () => {
     const tu = $("tkTuNgay").value, den = $("tkDenNgay").value;
     if (!tu || !den) return;
@@ -152,7 +179,13 @@ function ganSuKien() {
   $("btnXuatExcelThongKe").addEventListener("click", xuatExcelThongKe);
   $("btnInBaoCaoThongKe").addEventListener("click", inBaoCaoThongKe);
   $("btnXuatCsvDoiSoat").addEventListener("click", xuatCsvDoiSoat);
-  $("btnInDoiSoat").addEventListener("click", () => inPhanTu($("tbodyDoiSoat").closest(".card-panel")));
+  $("tkLucNay").addEventListener("click", e => {
+    const o = e.target.closest("[data-den]");
+    if (!o) return;
+    e.preventDefault();
+    moDanhSachTuThongKe(o.dataset.den);
+  });
+  $("btnInDoiSoat").addEventListener("click", () => inPhanTu($("tkKhoiDoiSoat")));
 
   // Nút trong các dòng bảng/modal (event delegation)
   document.addEventListener("click", e => {
@@ -170,16 +203,6 @@ function ganSuKien() {
     if (!btn) return;
     const id = btn.dataset.id;
     switch (btn.dataset.hanhDong) {
-      case "giao": {
-        const don = timDonTrongHangDen(id);
-        if (don) moModalGiaoHang(don);
-        break;
-      }
-      case "lien-he": {
-        const don = timDonTrongHangDen(id);
-        if (don) moModalLienHe(don);
-        break;
-      }
       case "giao-tu-sdt": {
         const don = state.ketQuaSdt.find(d => d.ma_van_don === btn.dataset.ma);
         dongModal("modalKetQuaSdt");
@@ -197,8 +220,13 @@ function ganSuKien() {
         break;
       }
       case "xem-chi-tiet":
-        moChiTietDon(btn.dataset.ma);
+        moChiTietDon(btn.dataset.ma, { tuDonGui: !!btn.closest("#tbodyDonGui") });
         break;
+      case "in-phieu-hoan": {
+        const don = state.donGui.items.find(d => String(d.id) === id);
+        if (don) hienThiPhieuHuy(don);
+        break;
+      }
       case "in-bien-nhan": {
         const don = state.donGui.items.find(d => String(d.id) === id);
         if (don) hienThiBienNhan(don);

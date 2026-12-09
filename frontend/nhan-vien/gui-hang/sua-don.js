@@ -1,4 +1,4 @@
-/* sua-don.js — Sửa tên / SĐT người gửi, người nhận khi đơn chưa giao (+ nhật ký chỉnh sửa).
+/* sua-don.js — Sửa tên / SĐT người gửi, người nhận và chi tiết hàng khi đơn chưa giao (+ nhật ký chỉnh sửa).
  *
  * Chỉ sửa thông tin liên hệ: đổi tuyến, điểm nhận, loại hàng hay cước ảnh hưởng chuyến xe và
  * đối soát tiền nên phải hủy đơn rồi tạo lại. Mọi lần sửa đều được BE ghi nhật ký. */
@@ -8,12 +8,14 @@ const NHAN_TRUONG_SUA = {
   sdt_nguoi_gui: "SĐT người gửi",
   ten_nguoi_nhan: "Tên người nhận",
   sdt_nguoi_nhan: "SĐT người nhận",
+  mo_ta_hang: "Chi tiết hàng",
 };
 const O_NHAP_SUA = {
   ten_nguoi_gui: "slTenGui",
   sdt_nguoi_gui: "slSdtGui",
   ten_nguoi_nhan: "slTenNhan",
   sdt_nguoi_nhan: "slSdtNhan",
+  mo_ta_hang: "slMoTaHang",
 };
 
 /** Có hiện nút sửa cho đơn này không: nhân viên quầy, đơn chưa giao xong và chưa bị hủy. */
@@ -43,6 +45,17 @@ async function luuSuaLienHe(e) {
   const thayDoi = {};
   for (const [truong, idO] of Object.entries(O_NHAP_SUA)) {
     const giaTri = $(idO).value.trim();
+    if (truong === "mo_ta_hang") {
+      // Đơn cũ chưa có chi tiết hàng: để trống thì giữ nguyên
+      if (giaTri === "" && !don.mo_ta_hang) continue;
+      if (giaTri.length < 2) {
+        showToast("warning", "Thông tin chưa hợp lệ", "Chi tiết hàng cần ít nhất 2 ký tự.");
+        $(idO).focus();
+        return;
+      }
+      if (giaTri !== don.mo_ta_hang) thayDoi.mo_ta_hang = giaTri;
+      continue;
+    }
     const laTen = truong.startsWith("ten_");
     if (laTen ? giaTri === "" : !/^[0-9]{10,11}$/.test(giaTri)) {
       showToast("warning", "Thông tin chưa hợp lệ",
@@ -72,7 +85,7 @@ async function luuSuaLienHe(e) {
     const phaiGoiLai = thayDoi.sdt_nguoi_nhan && ["cho_lay", "qua_han_luu_kho"].includes(don.trang_thai);
     showToast("success", "Đã cập nhật", phaiGoiLai
       ? `Đã đổi SĐT người nhận đơn ${don.ma_van_don} — đơn chuyển về "Cần gọi báo", hãy gọi số mới.`
-      : `Đã sửa thông tin liên hệ đơn ${don.ma_van_don}.`);
+      : `Đã sửa thông tin đơn ${don.ma_van_don}.`);
     lamMoiTabHienTai();
     if (quayLaiChiTiet) moChiTietDon(don.ma_van_don);
   } catch (err) {
