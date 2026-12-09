@@ -57,8 +57,32 @@ SELECT_DON_HANG_FULL = """
         (SELECT count(*) FROM bao_cao_su_co_hang bc WHERE bc.don_hang_id = d.id)::int AS so_bao_cao_su_co,
         (SELECT count(*) FROM lich_su_chinh_sua_don cs WHERE cs.don_hang_id = d.id)::int AS so_lan_chinh_sua,
         (SELECT max(ls.thoi_gian) FROM lich_su_trang_thai_don ls
-          WHERE ls.don_hang_id = d.id AND ls.den_trang_thai = 'da_len_xe') AS thoi_gian_len_xe
+          WHERE ls.don_hang_id = d.id AND ls.den_trang_thai = 'da_len_xe') AS thoi_gian_len_xe,
+        gl.so_lan_goi_nguoi_nhan, gl.so_lan_khong_duoc_nguoi_nhan, gl.so_lan_goi_nguoi_gui, gl.so_lan_khong_duoc_nguoi_gui,
+        gl.lan_goi_cuoi_luc, gl.lan_goi_cuoi_doi_tuong, gl.lan_goi_cuoi_ket_qua, gl.lan_goi_cuoi_nhan_vien,
+        gl.thoi_gian_bao_duoc, gl.nhan_vien_bao_duoc, gl.ghi_chu_bao_duoc
     FROM don_hang d
+    -- Liên hệ tại văn phòng nhận, tính từ lúc hàng tới (hoặc lần sửa SĐT người nhận gần nhất: số mới coi như chưa gọi lần nào)
+    LEFT JOIN LATERAL (
+        SELECT
+            count(*) FILTER (WHERE l.doi_tuong = 'nguoi_nhan')::int AS so_lan_goi_nguoi_nhan,
+            count(*) FILTER (WHERE l.doi_tuong = 'nguoi_nhan' AND l.ket_qua = 'khong_lien_he_duoc')::int AS so_lan_khong_duoc_nguoi_nhan,
+            count(*) FILTER (WHERE l.doi_tuong = 'nguoi_gui')::int AS so_lan_goi_nguoi_gui,
+            count(*) FILTER (WHERE l.doi_tuong = 'nguoi_gui' AND l.ket_qua = 'khong_lien_he_duoc')::int AS so_lan_khong_duoc_nguoi_gui,
+            max(l.ngay_tao) AS lan_goi_cuoi_luc,
+            (array_agg(l.doi_tuong ORDER BY l.ngay_tao DESC))[1] AS lan_goi_cuoi_doi_tuong,
+            (array_agg(l.ket_qua ORDER BY l.ngay_tao DESC))[1] AS lan_goi_cuoi_ket_qua,
+            (array_agg(nv.ho_ten ORDER BY l.ngay_tao DESC))[1] AS lan_goi_cuoi_nhan_vien,
+            max(l.ngay_tao) FILTER (WHERE l.doi_tuong = 'nguoi_nhan' AND l.ket_qua = 'da_lien_he') AS thoi_gian_bao_duoc,
+            (array_agg(nv.ho_ten ORDER BY l.ngay_tao DESC) FILTER (WHERE l.doi_tuong = 'nguoi_nhan' AND l.ket_qua = 'da_lien_he'))[1] AS nhan_vien_bao_duoc,
+            (array_agg(l.ghi_chu ORDER BY l.ngay_tao DESC) FILTER (WHERE l.doi_tuong = 'nguoi_nhan' AND l.ket_qua = 'da_lien_he'))[1] AS ghi_chu_bao_duoc
+        FROM lich_su_lien_he_don_hang l
+        JOIN nguoi_dung nv ON nv.id = l.nhan_vien_id
+        WHERE l.don_hang_id = d.id
+          AND l.ngay_tao >= GREATEST(
+              d.thoi_gian_den_diem_nhan,
+              (SELECT max(cs.thoi_gian) FROM lich_su_chinh_sua_don cs WHERE cs.don_hang_id = d.id AND cs.truong = 'sdt_nguoi_nhan'))
+    ) gl ON true
     LEFT JOIN loai_hang lh ON d.loai_hang_id = lh.id
     LEFT JOIN tuyen t ON d.tuyen_id = t.id
     LEFT JOIN diem_don_tra dg ON d.diem_gui_id = dg.id

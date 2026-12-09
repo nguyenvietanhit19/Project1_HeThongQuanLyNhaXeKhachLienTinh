@@ -260,6 +260,18 @@ class DonHangResponse(BaseModel):
     ngay_tao: datetime
     ngay_giao: datetime | None = None
     thoi_gian_len_xe: datetime | None = None  # lần gần nhất đơn chuyển sang 'da_len_xe'
+    # Liên hệ tại văn phòng nhận (tính từ lúc hàng tới / lần sửa SĐT người nhận gần nhất) — để danh sách Hàng đến cho biết đã gọi chưa
+    so_lan_goi_nguoi_nhan: int = 0
+    so_lan_khong_duoc_nguoi_nhan: int = 0
+    so_lan_goi_nguoi_gui: int = 0
+    so_lan_khong_duoc_nguoi_gui: int = 0
+    lan_goi_cuoi_luc: datetime | None = None
+    lan_goi_cuoi_doi_tuong: str | None = None
+    lan_goi_cuoi_ket_qua: str | None = None
+    lan_goi_cuoi_nhan_vien: str | None = None
+    thoi_gian_bao_duoc: datetime | None = None
+    nhan_vien_bao_duoc: str | None = None
+    ghi_chu_bao_duoc: str | None = None
 
     # Thông tin hủy (chỉ có khi trang_thai = 'da_huy'); so_tien_hoan NULL = không hoàn (COD / chưa thu)
     ly_do_huy: LyDoHuyDon | None = None
