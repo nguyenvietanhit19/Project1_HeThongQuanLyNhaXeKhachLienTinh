@@ -103,7 +103,7 @@ cho_van_chuyen (đã nhận hàng tại quầy gửi, chuyen_id còn để trố
 5. Cân/đo hàng, nhập cân nặng + kích thước, chọn loại hàng → hệ thống **chặn ngay nếu là hàng cấm**.
 6. Nhân viên **tự nhập cước**, đọc lại thông tin và **báo giá cho khách xác nhận** trước khi tạo đơn.
 7. Chọn hình thức thanh toán: người gửi trả trước (thu tiền mặt ngay, nhân viên xác nhận đã thu) hoặc COD (không thu, người nhận trả).
-8. Xác nhận tạo đơn → sinh mã vận đơn, đơn `cho_van_chuyen`, in **2 bản**: (a) nhãn dán kiện hàng (mã vận đơn + mã vạch + điểm đến + SĐT người nhận), (b) **biên nhận cho người gửi** (mã vận đơn + văn phòng nhận + thông tin liên hệ văn phòng nhận) để họ tự báo mã cho người nhận.
+8. Xác nhận tạo đơn → sinh mã vận đơn, đơn `cho_van_chuyen`, in **2 bản**: (a) nhãn dán kiện hàng (mã vận đơn + mã QR + điểm đến + SĐT người nhận), (b) **biên nhận cho người gửi** (mã vận đơn + văn phòng nhận + thông tin liên hệ văn phòng nhận) để họ tự báo mã cho người nhận.
 9. Dán nhãn, xếp hàng vào khu chờ đúng tuyến.
 
 Hỗ trợ tại quầy (đã có trong code): gợi ý tên khách quen theo SĐT, chống tạo trùng đơn khi bấm 2 lần / mạng chậm.
@@ -116,7 +116,7 @@ Hỗ trợ tại quầy (đã có trong code): gợi ý tên khách quen theo S�
    - ⏳ Đơn *Sắp đến* mà **chuyến chở nó gặp sự cố, đang hoãn hoặc bị hủy** được gắn nhãn cảnh báo (kèm lý do sự cố) và việc cần làm "Hàng sẽ tới trễ" — nếu đã hẹn người nhận thì gọi báo trễ. Chỉ là hiển thị; hệ thống chưa tự gửi thông báo khi chuyến gặp sự cố (chờ phối hợp với phần chuyến xe, xem 9.2).
 2. Với đơn vừa tới: **chủ động gọi điện báo người nhận ngay** (kênh báo tin duy nhất). Gọi được thì **tích "đã thông báo được"**. Chưa gọi được thì tự thử lại vài lần trong 1–2 ngày đầu. Có thể đọc lại mã vận đơn qua điện thoại nếu người nhận chưa có mã.
    - ⏳ Hàng đã tới **hơn 24 giờ** mà vẫn chưa báo được người nhận → hệ thống **nhắc lại nhân viên văn phòng nhận 1 lần** (kèm tên + SĐT người nhận); trên màn "Hàng đến" việc cần làm đổi thành "Gọi lại người nhận". Từ mốc 7 ngày trở đi do cảnh báo UC-25 đảm nhận.
-3. Người nhận tới quầy, đọc **mã vận đơn** (hoặc quét mã vạch). Quên mã → tra theo **SĐT người nhận**, đối chiếu thêm họ tên.
+3. Người nhận tới quầy, đọc **mã vận đơn** (hoặc đưa mã QR trên biên nhận để quét). Quên mã → tra theo **SĐT người nhận**, đối chiếu thêm họ tên.
 4. Hệ thống chỉ cho giao khi đơn đang ở đúng văn phòng mình và ở trạng thái chờ lấy (⏳ hoặc hàng tồn theo thỏa thuận UC-25); chặn nếu hàng chưa tới, đã giao, hoặc 🆕 đã hủy. Nếu đơn có báo cáo thất lạc/hư hỏng của phụ xe (UC-28), hệ thống cảnh báo để kiểm hàng cùng người nhận.
 5. Đơn COD → thu tiền mặt, xác nhận đã thu trước khi giao. Đơn trả trước → giao thẳng.
 6. Xác nhận giao → `da_giao`, ghi thời điểm + nhân viên; in phiếu bàn giao nếu cần.

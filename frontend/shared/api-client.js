@@ -5,8 +5,9 @@
 
 // Tự nhận diện môi trường qua hostname — không cần build step/bundler
 // (ARCHITECTURE.md mục 1: frontend là HTML/JS tĩnh, không qua build).
-const API_BASE_URL = ["localhost", "127.0.0.1"].includes(location.hostname)
-  ? "http://localhost:8000"
+// Mở bằng IP nội bộ (VD điện thoại cùng Wi-Fi quét QR thử ở bản dev) → backend dev trên cùng máy, giống gui-hang/api-client.js.
+const API_BASE_URL = (["localhost", "127.0.0.1"].includes(location.hostname) || /^\d+\.\d+\.\d+\.\d+$/.test(location.hostname))
+  ? `http://${location.hostname}:8000`
   : "https://nha-xe-khach-backend.onrender.com";
 
 async function apiFetch(duong_dan, tuy_chon = {}) {

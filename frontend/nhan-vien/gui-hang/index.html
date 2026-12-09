@@ -491,7 +491,10 @@
           <div class="receipt-title">BIÊN NHẬN GỬI HÀNG</div>
           <div class="receipt-note">Giao cho người gửi — vui lòng báo MÃ VẬN ĐƠN cho người nhận</div>
           <div class="receipt-barcode" id="bnMaVanDon">DH-</div>
-          <svg class="ma-vach" id="bnMaVach" role="img" aria-label="Mã vạch mã vận đơn"></svg>
+          <div class="receipt-qr">
+            <div class="ma-qr" id="bnMaQr" role="img" aria-label="Mã QR tra cứu đơn hàng"></div>
+            <div class="receipt-qr__chu">Quét mã QR để theo dõi hành trình đơn hàng</div>
+          </div>
           <div class="receipt-note receipt-note--sua" id="bnDaChinhSua" hidden>✏️ Bản đã chỉnh sửa thông tin đơn — dùng bản này, bỏ bản in trước.</div>
         </div>
         <div class="receipt-row"><span>Thời gian tạo đơn:</span><strong id="bnThoiGian">--</strong></div>
@@ -537,10 +540,13 @@
             </div>
             <div class="label-title">TEM VẬN CHUYỂN HÀNG HÓA</div>
           </div>
-          <div class="label-barcode-section">
-            <div class="label-code" id="ndMaVanDon">DH-</div>
-            <svg class="ma-vach ma-vach--nhan" id="ndMaVach" role="img" aria-label="Mã vạch mã vận đơn"></svg>
-            <div class="label-kien" data-nhan="kien" hidden></div>
+          <div class="label-barcode-section label-ma">
+            <div class="ma-qr ma-qr--nhan" id="ndMaQr" role="img" aria-label="Mã QR mã vận đơn"></div>
+            <div class="label-ma__chu">
+              <div class="label-code" id="ndMaVanDon">DH-</div>
+              <div class="label-kien" data-nhan="kien" hidden></div>
+              <div class="label-ma__goi-y">Quét QR để tra cứu đơn</div>
+            </div>
           </div>
           <div class="label-canh-bao" id="ndCanhBao" hidden></div>
           <div class="label-destination-box">
@@ -714,7 +720,7 @@
           <img src="../../shared/assets/logo-full.png" alt="Logo Nhà Xe" class="receipt-logo-img" onerror="this.src='/shared/assets/logo-full.png'" />
           <div class="receipt-title">PHIẾU BÀN GIAO HÀNG</div>
           <div class="receipt-barcode" id="pxMaVanDon">DH-</div>
-          <svg class="ma-vach" id="pxMaVach" role="img" aria-label="Mã vạch mã vận đơn"></svg>
+          <div class="ma-qr ma-qr--phieu" id="pxMaQr" role="img" aria-label="Mã QR tra cứu đơn hàng"></div>
         </div>
         <div class="receipt-row"><span>Thời gian bàn giao:</span><strong id="pxThoiGian">--</strong></div>
         <div class="receipt-row"><span>Văn phòng giao:</span><strong id="pxVanPhong">--</strong></div>
@@ -830,7 +836,7 @@
           <img src="../../shared/assets/logo-full.png" alt="Logo Nhà Xe" class="receipt-logo-img" onerror="this.src='/shared/assets/logo-full.png'" />
           <div class="receipt-title">PHIẾU HỦY ĐƠN GỬI HÀNG</div>
           <div class="receipt-barcode" id="phMaVanDon">DH-</div>
-          <svg class="ma-vach" id="phMaVach" role="img" aria-label="Mã vạch mã vận đơn"></svg>
+          <div class="ma-qr ma-qr--phieu" id="phMaQr" role="img" aria-label="Mã QR tra cứu đơn hàng"></div>
         </div>
         <div class="receipt-row"><span>Thời gian hủy:</span><strong id="phThoiGian">--</strong></div>
         <div class="receipt-row"><span>Văn phòng gửi:</span><strong id="phVanPhong">--</strong></div>
@@ -885,7 +891,7 @@
   <script src="api-client.js"></script>
   <script src="nav.js"></script>
   <script src="tai-khoan.js"></script>
-  <script src="vendor/JsBarcode.code128.min.js"></script>
+  <script src="vendor/qrcode-generator.js"></script>
   <script src="ma-vach.js"></script>
   <script src="core.js"></script>
   <script src="tao-don.js"></script>

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="icon" type="image/png" href="/shared/assets/favicon.png" />
+<title>Tra cứu đơn gửi hàng — GoBus</title>
+<link rel="stylesheet" href="/shared/design-tokens.css" />
+<link rel="stylesheet" href="/khach-hang/trang-chu.css" />
+<link rel="stylesheet" href="/khach-hang/tra-cuu-don.css" />
+</head>
+<body class="tcd-trang">
+  <header class="tc-nav" id="tc-nav-goc"></header>
+
+  <main class="tcd-main">
+    <section class="tcd-dau">
+      <h1>Tra cứu đơn gửi hàng</h1>
+      <form class="tcd-tim" id="tcdForm" autocomplete="off">
+        <input type="text" id="tcdMa" class="tcd-tim__o" placeholder="Nhập mã vận đơn, VD: DH-20261209-A1B2C3" aria-label="Mã vận đơn" maxlength="200" />
+        <button type="submit" class="tcd-tim__nut">Tra cứu</button>
+      </form>
+    </section>
+
+    <section class="tcd-ket-qua" id="tcdKetQua" aria-live="polite"></section>
+  </main>
+
+  <footer class="tc-chan" id="tc-chan-goc"></footer>
+
+  <script src="/shared/api-client.js"></script>
+  <script src="/shared/so-dien-thoai.js"></script>
+  <script src="/khach-hang/khung-trang.js"></script>
+  <script src="/khach-hang/ho-so.js"></script>
+  <script src="/khach-hang/tra-cuu-don.js"></script>
+</body>
+</html>

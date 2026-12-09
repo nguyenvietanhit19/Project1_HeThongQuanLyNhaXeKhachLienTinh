@@ -300,6 +300,13 @@ class DonHangTraCuuCongKhaiResponse(BaseModel):
     thoi_gian_den_diem_nhan: datetime | None = None
     ngay_tao: datetime
     ngay_giao: datetime | None = None
+    # Cho trang tra cứu của khách (quét QR trên biên nhận / nhãn): các mốc hành trình + hotline văn phòng nhận.
+    # Văn phòng là thông tin công khai; tên / SĐT người gửi, người nhận và cước KHÔNG đưa vào đây.
+    thoi_gian_len_xe: datetime | None = None
+    thoi_gian_huy: datetime | None = None
+    sdt_diem_nhan: str | None = None
+    ten_loai_hang: str | None = None
+    so_kien: int = 1
 
 
 # ---------------------------------------------------------

@@ -146,7 +146,7 @@ Cách ghi: mỗi ca đánh **Đạt / Lỗi / Bỏ qua** vào phiếu (mục 5).
 
 | Mã | Tài khoản | Bước | Kết quả mong đợi |
 |---|---|---|---|
-| B1 **[Khói]** | NV Mỹ Đình | Tạo đơn tới VP Yên Bái, hàng thông thường 3 kg, cước 50.000, **trả trước**, tích đã thu → Xác nhận | Hộp xác nhận đọc lại đúng thông tin; tạo xong in **2 bản**: nhãn dán (mã vận đơn + mã vạch + điểm đến + SĐT người nhận) và biên nhận (mã vận đơn + văn phòng nhận + SĐT văn phòng nhận); đơn ở trạng thái Chờ xếp xe |
+| B1 **[Khói]** | NV Mỹ Đình | Tạo đơn tới VP Yên Bái, hàng thông thường 3 kg, cước 50.000, **trả trước**, tích đã thu → Xác nhận | Hộp xác nhận đọc lại đúng thông tin; tạo xong in **2 bản**: nhãn dán (mã vận đơn + mã QR + điểm đến + SĐT người nhận) và biên nhận (mã vận đơn + văn phòng nhận + SĐT văn phòng nhận); đơn ở trạng thái Chờ xếp xe |
 | B2 **[Khói]** | NV Mỹ Đình | Tạo đơn **COD** (người nhận trả cước) tới VP Sa Pa | Không có ô "đã thu"; biên nhận ghi người nhận trả cước |
 | B3 | NV Mỹ Đình | Chọn khu vực Lào Cai → VP Lào Cai | Có **2 tuyến** để chọn; chưa chọn tuyến thì không tạo được |
 | B4 | NV Lào Cai | Mở danh sách khu vực đến | **Không** có khu vực Lào Cai (VP Sa Pa cùng khu vực không xuất hiện); Km 140 không bao giờ xuất hiện |
