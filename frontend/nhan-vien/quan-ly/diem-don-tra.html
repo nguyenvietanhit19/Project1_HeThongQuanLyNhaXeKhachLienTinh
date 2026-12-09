@@ -89,6 +89,13 @@
             </div>
           </div>
 
+          <div class="nv-form-row" id="nhom-hotline">
+            <div>
+              <label class="nv-label" for="sdt_lien_he">Hotline văn phòng</label>
+              <input class="input-field" type="tel" id="sdt_lien_he" inputmode="tel" maxlength="20" placeholder='VD "0241234567"' />
+            </div>
+          </div>
+
           <div id="loi-form" class="text-error" hidden></div>
           <div class="nv-modal__actions">
             <button type="button" class="nv-btn-secondary" id="btn-huy">Hủy</button>
@@ -212,7 +219,7 @@
         if (oLocTinh.value && khuVucTheoId(d.khu_vuc_id)?.tinh_thanh !== oLocTinh.value) return false;
         if (!tk) return true;
         const kv = khuVucTheoId(d.khu_vuc_id);
-        return boDau(`${d.ten} ${d.ma} ${d.dia_chi} ${kv?.ten || ""} ${kv?.tinh_thanh || ""}`).includes(tk);
+        return boDau(`${d.ten} ${d.ma} ${d.dia_chi} ${d.sdt_lien_he || ""} ${kv?.ten || ""} ${kv?.tinh_thanh || ""}`).includes(tk);
       });
 
       if (!dsDiem.length) {
@@ -256,6 +263,7 @@
                       <div class="kv-item__chinh">
                         <strong class="kv-item__ten">${esc(d.ten)}</strong>
                         <span class="dd-item__dia-chi">${esc(d.dia_chi)}</span>
+                        ${d.loai === "van_phong" ? `<span class="dd-item__hotline${d.sdt_lien_he ? "" : " dd-item__hotline--thieu"}">${d.sdt_lien_he ? `Hotline ${esc(d.sdt_lien_he)}` : "Chưa có hotline"}</span>` : ""}
                         <span class="kv-item__phu">${htmlMa(esc(d.ma))}${nhanLoai(d.loai)}</span>
                       </div>
                       <div class="kv-item__nut">
@@ -305,7 +313,19 @@
     const form = document.getElementById("form-diem");
     const loiForm = document.getElementById("loi-form");
 
+    const oLoai = document.getElementById("loai");
+    const oHotline = document.getElementById("sdt_lien_he");
+
+    // Hotline chỉ dành cho văn phòng (bắt buộc) — điểm dừng không có.
+    function capNhatHotline() {
+      const laVanPhong = oLoai.value === "van_phong";
+      document.getElementById("nhom-hotline").hidden = !laVanPhong;
+      oHotline.required = laVanPhong;
+    }
+    oLoai.addEventListener("change", capNhatHotline);
+
     function moModal() {
+      capNhatHotline();
       loiForm.hidden = true;
       modalOverlay.hidden = false;
     }
@@ -332,6 +352,7 @@
       document.getElementById("ten").value = diem.ten;
       document.getElementById("dia_chi").value = diem.dia_chi;
       document.getElementById("loai").value = diem.loai;
+      oHotline.value = diem.sdt_lien_he || "";
       moModal();
     }
 
@@ -354,8 +375,18 @@
         khu_vuc_id: document.getElementById("khu_vuc_id").value,
         ten: document.getElementById("ten").value.trim(),
         dia_chi: document.getElementById("dia_chi").value.trim(),
-        loai: document.getElementById("loai").value,
+        loai: oLoai.value,
       };
+      if (duLieu.loai === "van_phong") {
+        const sdt = oHotline.value.replace(/[\s.\-]/g, "");
+        if (!/^[0-9]{8,11}$/.test(sdt)) {
+          loiForm.textContent = "Số hotline văn phòng gồm 8–11 chữ số.";
+          loiForm.hidden = false;
+          oHotline.focus();
+          return;
+        }
+        duLieu.sdt_lien_he = sdt;
+      }
 
       const btnSubmit = form.querySelector("button[type=submit]");
       btnSubmit.classList.add("is-loading");

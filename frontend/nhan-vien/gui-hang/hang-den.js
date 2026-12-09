@@ -28,7 +28,7 @@ function vanDeChuyen(d) {
   if (d.trang_thai !== "da_len_xe") return null;
   if (d.trang_thai_chuyen === "gap_su_co") {
     return {
-      tag: '<span class="tag-danger" title="Chuyến chở đơn này đang gặp sự cố">⚠️ Chuyến gặp sự cố</span>',
+      tag: '<span class="tag-danger" title="Chuyến chở đơn này đang gặp sự cố">Chuyến gặp sự cố</span>',
       viec: "⚠️ Hàng sẽ tới trễ",
       sub: d.ly_do_su_co_chuyen || "Chuyến gặp sự cố dọc đường",
       goiY: "Chuyến chở đơn này gặp sự cố dọc đường — nếu đã hẹn người nhận thì gọi báo hàng sẽ tới trễ.",
@@ -36,7 +36,7 @@ function vanDeChuyen(d) {
   }
   if (d.trang_thai_chuyen === "da_huy") {
     return {
-      tag: '<span class="tag-danger">⛔ Chuyến đã hủy</span>',
+      tag: '<span class="tag-danger">Chuyến đã hủy</span>',
       viec: "⛔ Chuyến chở hàng đã hủy",
       sub: "Hỏi điều độ / quản lý hướng xử lý",
       goiY: "Chuyến chở đơn này đã bị hủy — hỏi điều độ viên hoặc quản lý hàng sẽ được chở bằng chuyến nào.",
@@ -44,7 +44,7 @@ function vanDeChuyen(d) {
   }
   if (d.chuyen_dang_hoan) {
     return {
-      tag: '<span class="tag-warn">⏸ Chuyến đang hoãn</span>',
+      tag: '<span class="tag-warn">Chuyến đang hoãn</span>',
       viec: "⏸ Hàng sẽ tới trễ",
       sub: "Chuyến đang hoãn chưa xuất phát",
       goiY: "Chuyến chở đơn này đang hoãn — nếu đã hẹn người nhận thì gọi báo hàng sẽ tới trễ.",
@@ -88,7 +88,7 @@ async function taiHangDen() {
   try {
     state.hangDen = await apiGet(`/gui-hang/hang-den${taoQuery(phamViQuery())}`);
   } catch (err) {
-    hienTrangThaiBang(tbodyId, 6, `Lỗi tải dữ liệu: ${err.message}`, "table-empty table-error");
+    hienTrangThaiBang(tbodyId, 7, `Lỗi tải dữ liệu: ${err.message}`, "table-empty table-error");
     return;
   }
   // Chạm giới hạn: số đếm các nhóm và danh sách có thể thiếu — nói rõ thay vì im lặng.
@@ -104,6 +104,7 @@ async function taiHangDen() {
 
   capNhatChipHangDen();
   renderHangDen();
+  capNhatChipHangTon();
   renderHangTon();
 }
 
@@ -124,15 +125,21 @@ function locHangDenTheoBoLoc() {
       if ((baoNguoiNhan === "da_bao") !== Boolean(d.da_thong_bao_nguoi_nhan)) return false;
     }
     if (!tuKhoa) return true;
-    return [d.ma_van_don, d.ten_nguoi_nhan, d.sdt_nguoi_nhan, d.ten_nguoi_gui, d.sdt_nguoi_gui]
-      .some(v => boDau(v).includes(tuKhoa));
+    return khopTuKhoa(d, tuKhoa);
   });
 }
 
-/** Số trên từng chip = số đơn của nhóm đó trong kết quả đã qua ô tìm kiếm/dropdown. */
+/** Tìm theo mã, tên / SĐT 2 bên, chi tiết hàng (tuKhoa đã bỏ dấu). */
+function khopTuKhoa(d, tuKhoa) {
+  return [d.ma_van_don, d.ten_nguoi_nhan, d.sdt_nguoi_nhan, d.ten_nguoi_gui, d.sdt_nguoi_gui, d.mo_ta_hang]
+    .some(v => boDau(v).includes(tuKhoa));
+}
+
+/** Số trên từng ô thống kê = số đơn của nhóm đó trong kết quả đã qua ô tìm kiếm/dropdown. Ô đang chọn sáng lên. */
 function capNhatChipHangDen() {
   const dem = demTheoNhom(locHangDenTheoBoLoc());
-  document.querySelectorAll("#chipsHangDen [data-dem]").forEach(el => { el.textContent = dem[el.dataset.dem]; });
+  capNhatOThongKe("chipsHangDen", dem, state.nhomHangDen);
+  datText("demHangDen", `${dem[""]} đơn`);
 }
 
 function locLaiHangDen() {
@@ -141,14 +148,24 @@ function locLaiHangDen() {
   renderHangDen();
 }
 
-function nutThaoTacDon(d) {
-  if (laQuanLyXem()) return "";
-  const nutSua = `<button type="button" class="btn-action-icon" data-hanh-dong="sua-lien-he" data-id="${escapeHtml(d.id)}" title="Sửa tên / SĐT người gửi, người nhận">✏️</button>`;
-  if (d.trang_thai === "da_len_xe") return nutSua; // chưa tới văn phòng: chưa liên hệ/giao được, nhưng vẫn sửa được SĐT
-  return `
-    ${nutSua}
-    <button type="button" class="btn-action-sm" data-hanh-dong="lien-he" data-id="${escapeHtml(d.id)}">📞 Liên hệ</button>
-    <button type="button" class="btn-action-deliver" data-hanh-dong="giao" data-id="${escapeHtml(d.id)}">🚚 Giao</button>`;
+/** Nút chính hiện thẳng (Giao, Liên hệ); việc phụ (sửa, xem chi tiết) gom vào menu ⋯.
+ * Hàng chưa tới văn phòng (đang trên xe) chưa liên hệ / giao được nhưng vẫn sửa được SĐT. */
+function nutThaoTacDon(d, { uuTienLienHe = false } = {}) {
+  const id = escapeHtml(d.id);
+  const muc = [`<button type="button" data-hanh-dong="xem-chi-tiet" data-ma="${escapeHtml(d.ma_van_don)}">🔍 Xem chi tiết</button>`];
+  if (coTheSuaDon(d)) muc.push(`<button type="button" data-hanh-dong="sua-lien-he" data-id="${id}">✏️ Sửa thông tin đơn</button>`);
+  const menu = menuThaoTac(muc);
+  if (laQuanLyXem() || d.trang_thai === "da_len_xe") return `<div class="dg-thao-tac">${menu}</div>`;
+  const lienHe = `<button type="button" class="btn-action-sm" data-hanh-dong="lien-he" data-id="${id}">📞 Liên hệ</button>`;
+  const giao = `<button type="button" class="btn-action-deliver" data-hanh-dong="giao" data-id="${id}">Giao hàng</button>`;
+  return `<div class="dg-thao-tac">${uuTienLienHe ? lienHe + giao : giao + lienHe}${menu}</div>`;
+}
+
+/** Ô "Thu khi giao": số tiền phải thu của người nhận nổi bật; đã trả trước / đã thu thì mờ đi. */
+function oThuKhiGiao(d) {
+  if (!laCod(d)) return `<td class="text-right"><span class="gh-tien gh-tien--xong">Đã trả trước</span><div class="cell-sub">${escapeHtml(dinhDangTien(d.gia_cuoc))}</div></td>`;
+  if (d.da_thu_tien) return `<td class="text-right"><span class="gh-tien gh-tien--xong">Đã thu</span><div class="cell-sub">${escapeHtml(dinhDangTien(d.gia_cuoc))}</div></td>`;
+  return `<td class="text-right"><span class="gh-tien gh-tien--thu">${escapeHtml(dinhDangTien(d.gia_cuoc))}</span><div class="cell-sub">người nhận trả</div></td>`;
 }
 
 /** Đếm ngược tới mốc 7 ngày (cảnh báo) hoặc 14 ngày (hàng tồn), tính từ lúc hàng tới văn phòng nhận.
@@ -181,13 +198,14 @@ function moTaTinhTrang(d) {
     const chuyen = [d.ma_chuyen, d.bien_so_xe].filter(Boolean).join(" · ");
     const vanDe = vanDeChuyen(d);
     return `<div class="hd-trang-thai">${badgeTrangThai(d.trang_thai)}${vanDe ? vanDe.tag : ""}</div>
-      <div class="cell-sub">${escapeHtml(chuyen || "Đã xếp lên xe")}${d.gio_khoi_hanh ? ` — xuất phát ${escapeHtml(dinhDangThoiGian(d.gio_khoi_hanh))}` : ""}</div>`;
+      <div class="cell-sub">${escapeHtml(chuyen || "Đã xếp lên xe")}</div>
+      ${d.gio_khoi_hanh ? `<div class="cell-sub">Xuất phát ${escapeHtml(dinhDangThoiGian(d.gio_khoi_hanh))}</div>` : ""}`;
   }
   const soNgay = soNgayTu(d.thoi_gian_den_diem_nhan);
   const thongBao = d.da_thong_bao_nguoi_nhan
-    ? '<span class="tag-ok" title="Đã báo được người nhận">✅ Đã báo</span>'
-    : '<span class="tag-warn" title="Chưa báo được người nhận">❗ Chưa báo</span>';
-  const suCo = d.so_bao_cao_su_co ? `<span class="tag-danger">⚠️ ${escapeHtml(d.so_bao_cao_su_co)} báo cáo sự cố</span>` : "";
+    ? '<span class="tag-ok" title="Đã báo được người nhận">Đã báo</span>'
+    : '<span class="tag-warn" title="Chưa báo được người nhận">Chưa báo</span>';
+  const suCo = d.so_bao_cao_su_co ? `<span class="tag-danger">${escapeHtml(d.so_bao_cao_su_co)} báo cáo sự cố</span>` : "";
   return `<div class="hd-trang-thai">${badgeTrangThai(d.trang_thai)}${thongBao}${suCo}</div>
     <div class="cell-sub">Tới ${escapeHtml(dinhDangNgay(d.thoi_gian_den_diem_nhan))}${soNgay !== null ? ` · ${soNgay} ngày` : ""}</div>
     ${dongDemNguoc(d)}`;
@@ -200,6 +218,14 @@ function sapXepHangDen(ds) {
 }
 
 // Các ô dùng chung cho bảng Hàng đến và bảng Hàng chờ lâu.
+function oHangHoa(d, phu = "") {
+  return `<td>
+    <div class="goods-name">${escapeHtml(d.ten_loai_hang || "Hàng hóa")}</div>
+    ${d.mo_ta_hang ? `<div class="goods-detail">${escapeHtml(d.mo_ta_hang)}</div>` : ""}
+    <div class="cell-sub">${escapeHtml(dinhDangKg(d.can_nang_kg))}${soKien(d) > 1 ? ` · <strong>${soKien(d)} kiện</strong>` : ""}</div>${phu}
+  </td>`;
+}
+
 function oMaVanDon(d, phu) {
   return `<td><strong class="order-code-badge hd-ma">${escapeHtml(d.ma_van_don)}</strong>${phu}</td>`;
 }
@@ -212,10 +238,10 @@ function oNguoi(ten, sdt, phu = "") {
 function dongHangDen(d, cacORieng) {
   const x = xuLyCuaDon(d);
   return `
-    <tr class="hd-row hd-row--${nhomCuaDon(d)}${vanDeChuyen(d) ? " hd-row--tre" : ""}">
+    <tr class="hd-row hd-row--${nhomCuaDon(d)}${vanDeChuyen(d) ? " hd-row--tre" : ""} dg-row" data-ma="${escapeHtml(d.ma_van_don)}" tabindex="0">
       ${cacORieng}
       <td title="${escapeHtml(x.goiY)}"><div class="viec ${x.cls}">${escapeHtml(x.viec)}</div>${x.sub ? `<span class="viec__sub">${escapeHtml(x.sub)}</span>` : ""}</td>
-      <td class="text-center"><div class="table-actions-cell">${nutThaoTacDon(d)}</div></td>
+      <td class="text-center">${nutThaoTacDon(d, { uuTienLienHe: x.doiTuong !== null })}</td>
     </tr>`;
 }
 
@@ -231,17 +257,14 @@ function renderHangDen() {
   }
   veThanhPhanTrang("phanTrangHangDen", ds.length, state.hangDenOffset);
   if (!ds.length) {
-    hienTrangThaiBang("tbodyHangDen", 6, state.hangDen.length ? "Không có đơn nào phù hợp." : "Chưa có hàng nào gửi tới văn phòng.");
+    hienTrangThaiBang("tbodyHangDen", 7, state.hangDen.length ? "Không có đơn nào phù hợp." : "Chưa có hàng nào gửi tới văn phòng.");
     return;
   }
   tbody.innerHTML = ds.slice(state.hangDenOffset, state.hangDenOffset + SO_DONG_MOI_TRANG).map(d => dongHangDen(d, `
       ${oMaVanDon(d, `<div class="cell-sub">từ ${escapeHtml(d.ten_diem_gui || "--")}</div>`)}
-      ${oNguoi(d.ten_nguoi_nhan, d.sdt_nguoi_nhan)}
-      <td>
-        <div class="goods-name">${escapeHtml(d.ten_loai_hang || "Hàng hóa")}</div>
-        <div class="cell-sub">${escapeHtml(dinhDangKg(d.can_nang_kg))}</div>
-        <div class="hd-cuoc"><span class="price-tag">${escapeHtml(dinhDangTien(d.gia_cuoc))}</span>${badgeThanhToan(d)}</div>
-      </td>
+      ${oNguoi(d.ten_nguoi_nhan, d.sdt_nguoi_nhan, `<div class="cell-sub">Gửi: ${escapeHtml(d.ten_nguoi_gui)}</div>`)}
+      ${oHangHoa(d)}
+      ${oThuKhiGiao(d)}
       <td>${moTaTinhTrang(d)}</td>`)).join("");
 }
 
@@ -249,25 +272,52 @@ function laHangChoLau(d) {
   return ["qua_7_ngay", "hang_ton"].includes(nhomCuaDon(d));
 }
 
+/** Nhóm việc ở tab Hàng chờ lâu: quá 7 ngày chia theo đã từng báo được người nhận hay chưa (gọi ai). */
+function nhomHangTon(d) {
+  if (nhomCuaDon(d) === "hang_ton") return "hang_ton";
+  return d.da_thong_bao_nguoi_nhan ? "goi_nhan" : "goi_gui";
+}
+
+function locHangTon() {
+  const tuKhoa = boDau($("inputTimHangTon")?.value.trim() || "");
+  return state.hangDen.filter(d => laHangChoLau(d) && (!tuKhoa || khopTuKhoa(d, tuKhoa)));
+}
+
+function capNhatChipHangTon() {
+  const ds = locHangTon();
+  const dem = { goi_nhan: 0, goi_gui: 0, hang_ton: 0 };
+  ds.forEach(d => dem[nhomHangTon(d)]++);
+  capNhatOThongKe("chipsHangTon", dem, state.nhomHangTon);
+  datText("demHangTon", `${ds.length} đơn`);
+}
+
 function renderHangTon() {
   const tbody = $("tbodyHangTon");
   if (!tbody) return;
-  const ds = sapXepHangDen(state.hangDen.filter(laHangChoLau));
+  const ds = sapXepHangDen(locHangTon().filter(d => !state.nhomHangTon || nhomHangTon(d) === state.nhomHangTon));
   if (!ds.length) {
-    hienTrangThaiBang("tbodyHangTon", 6, "✅ Không có đơn nào chờ quá 7 ngày.", "table-empty table-ok");
+    const coDon = state.hangDen.some(laHangChoLau);
+    hienTrangThaiBang("tbodyHangTon", 7, coDon ? "Không có đơn nào phù hợp." : "Không có đơn nào chờ quá 7 ngày.", coDon ? "table-empty" : "table-empty table-ok");
     return;
   }
   tbody.innerHTML = ds.map(d => {
     const soNgay = soNgayTu(d.thoi_gian_den_diem_nhan);
     const daBao = d.da_thong_bao_nguoi_nhan
-      ? '<span class="tag-ok">✅ Từng báo được</span>'
-      : '<span class="tag-warn">❗ Chưa từng báo được</span>';
+      ? '<span class="tag-ok">Từng báo được</span>'
+      : '<span class="tag-warn">Chưa từng báo được</span>';
+    const thu = laCod(d) && !d.da_thu_tien ? `<div class="cell-sub">Thu khi giao <strong class="gh-tien--thu">${escapeHtml(dinhDangTien(d.gia_cuoc))}</strong></div>` : "";
     return dongHangDen(d, `
-      ${oMaVanDon(d, `<div>${badgeTrangThai(d.trang_thai)}</div>`)}
+      ${oMaVanDon(d, `<div class="cell-tags">${badgeTrangThai(d.trang_thai)}</div>`)}
       ${oNguoi(d.ten_nguoi_nhan, d.sdt_nguoi_nhan, `<div class="cell-tags">${daBao}</div>`)}
-      ${oNguoi(d.ten_nguoi_gui, d.sdt_nguoi_gui, `<div class="cell-sub">gửi từ ${escapeHtml(d.ten_diem_gui || "--")}</div>`)}
+      ${oNguoi(d.ten_nguoi_gui, d.sdt_nguoi_gui, `<div class="cell-sub">từ ${escapeHtml(d.ten_diem_gui || "--")}</div>`)}
+      ${oHangHoa(d, thu)}
       <td><span class="badge-days ${d.trang_thai === "qua_han_luu_kho" ? "badge-days-danger" : "badge-days-warning"}">${soNgay ?? "?"} ngày</span><div class="cell-sub">tới ${escapeHtml(dinhDangNgay(d.thoi_gian_den_diem_nhan))}</div>${dongDemNguoc(d)}</td>`);
   }).join("");
+}
+
+function locLaiHangTon() {
+  capNhatChipHangTon();
+  renderHangTon();
 }
 
 function timDonTrongHangDen(id) {
@@ -305,7 +355,7 @@ async function traCuuTheoSdt(sdt) {
       <div class="pick-item">
         <div>
           <div class="party-name">${escapeHtml(d.ten_nguoi_nhan)}</div>
-          <div class="cell-sub">${escapeHtml(d.ma_van_don)} · ${escapeHtml(d.ten_loai_hang || "")} ${escapeHtml(dinhDangKg(d.can_nang_kg))} · từ ${escapeHtml(d.ten_diem_gui || "--")} · gửi bởi ${escapeHtml(d.ten_nguoi_gui)}</div>
+          <div class="cell-sub">${escapeHtml(d.ma_van_don)} · ${escapeHtml(d.mo_ta_hang ? tenHang(d) : d.ten_loai_hang || "")} ${escapeHtml(dinhDangKg(d.can_nang_kg))} · từ ${escapeHtml(d.ten_diem_gui || "--")} · gửi bởi ${escapeHtml(d.ten_nguoi_gui)}</div>
         </div>
         ${laQuanLyXem() ? "" : `<button type="button" class="btn-action-deliver" data-hanh-dong="giao-tu-sdt" data-ma="${escapeHtml(d.ma_van_don)}">Đúng người — Giao</button>`}
       </div>`).join("");
@@ -320,7 +370,7 @@ async function traCuuTheoSdt(sdt) {
 
 /** Tra 1 đơn theo mã: nếu giao được tại văn phòng mình thì mở thẳng modal giao,
  * ngược lại hiện chi tiết kèm lý do (chặn hàng chưa tới / đã giao / giao ở văn phòng khác). */
-async function moChiTietDon(ma, { uuTienGiao = false } = {}) {
+async function moChiTietDon(ma, { uuTienGiao = false, tuDonGui = false } = {}) {
   let don;
   try {
     don = await apiGet(`/gui-hang/noi-bo/tra-cuu/${encodeURIComponent(ma)}`);
@@ -337,7 +387,11 @@ async function moChiTietDon(ma, { uuTienGiao = false } = {}) {
   }
 
   let canhBao = "";
-  if (don.trang_thai === "da_giao") canhBao = `Đơn đã giao lúc ${dinhDangThoiGian(don.ngay_giao)} — không giao lại.`;
+  if (tuDonGui) {
+    // Mở từ tab Đơn gửi đi (văn phòng gửi): chỉ nhắc việc liên quan tới hàng đang đi, không nói chuyện giao hàng
+    if (choXepLau(don)) canhBao = `Đơn đã chờ xếp xe ${khoangTu(don.ngay_tao)} — kiểm tra lại với phụ xe / điều độ tuyến ${don.ten_tuyen || ""}.`;
+    else if (vanDeChuyen(don)) canhBao = vanDeChuyen(don).goiY;
+  } else if (don.trang_thai === "da_giao") canhBao = `Đơn đã giao lúc ${dinhDangThoiGian(don.ngay_giao)} — không giao lại.`;
   else if (don.trang_thai === "da_huy") canhBao = `Đơn đã hủy tại văn phòng gửi lúc ${dinhDangThoiGian(don.thoi_gian_huy)} — không có hàng để giao.`;
   else if (["cho_van_chuyen", "da_len_xe"].includes(don.trang_thai)) canhBao = "Hàng chưa tới văn phòng nhận — chưa thể giao.";
   else if (!taiVanPhongNhan) canhBao = `Đơn này giao tại văn phòng khác: ${don.ten_diem_nhan || ""}.`;
@@ -350,13 +404,15 @@ async function moChiTietDon(ma, { uuTienGiao = false } = {}) {
     <div class="receipt-row"><span>Trạng thái:</span>${badgeTrangThai(don.trang_thai)}</div>
     ${dong("Lộ trình:", `${don.ten_diem_gui || "--"} ➔ ${don.ten_diem_nhan || "--"}`)}
     ${dong("Tuyến:", don.ten_tuyen || "--")}
-    ${don.ma_chuyen ? dong("Chuyến / xe:", [don.ma_chuyen, don.bien_so_xe].filter(Boolean).join(" · ")) : ""}
+    ${don.ma_chuyen ? dong("Chuyến / xe:", [don.ma_chuyen, don.bien_so_xe, don.gio_khoi_hanh && `chạy ${dinhDangThoiGian(don.gio_khoi_hanh)}`].filter(Boolean).join(" · ")) : ""}
     ${dong("Người gửi:", `${don.ten_nguoi_gui} (${don.sdt_nguoi_gui})`)}
     ${dong("Người nhận:", `${don.ten_nguoi_nhan} (${don.sdt_nguoi_nhan})`)}
     ${dong("Hàng hóa:", moTaHang(don))}
     ${dong("Cước:", `${dinhDangTien(don.gia_cuoc)} — ${laCod(don) ? "người nhận trả" : "trả trước"}`)}
-    ${dong("Tạo lúc:", dinhDangThoiGian(don.ngay_tao))}
+    ${dong("Tạo lúc:", dinhDangThoiGian(don.ngay_tao) + (don.ten_nhan_vien_gui ? ` — ${don.ten_nhan_vien_gui}` : ""))}
+    ${don.thoi_gian_len_xe ? dong("Lên xe lúc:", dinhDangThoiGian(don.thoi_gian_len_xe)) : ""}
     ${don.thoi_gian_den_diem_nhan ? dong("Tới văn phòng nhận:", dinhDangThoiGian(don.thoi_gian_den_diem_nhan)) : ""}
+    ${don.ngay_giao ? dong("Giao lúc:", dinhDangThoiGian(don.ngay_giao)) : ""}
     ${dongThongTinHuy(don)}`;
 
   taiLichSuTrangThai(don);
@@ -377,7 +433,7 @@ async function moChiTietDon(ma, { uuTienGiao = false } = {}) {
     themNut("🚚 Giao hàng", "btn-print", () => { dongModal("modalChiTietDon"); moModalGiaoHang(don); });
   }
   if (coTheSuaDon(don)) {
-    themNut("✏️ Sửa thông tin liên hệ", "btn-action-sm", () => { dongModal("modalChiTietDon"); moModalSuaLienHe(don, { quayLaiChiTiet: true }); });
+    themNut("✏️ Sửa thông tin đơn", "btn-action-sm", () => { dongModal("modalChiTietDon"); moModalSuaLienHe(don, { quayLaiChiTiet: true }); });
   }
   if (!laQuanLyXem() && state.vanPhong && String(don.diem_gui_id) === String(state.vanPhong.id)) {
     if (don.trang_thai === "da_huy") {
@@ -421,12 +477,12 @@ function xuatCsvHangTon() {
   }
   xuatCsv(`hang-ton-${ngayISO(new Date())}.csv`,
     ["Mã vận đơn", "Nhóm", "Tên người nhận", "SĐT người nhận", "Tên người gửi", "SĐT người gửi", "Văn phòng gửi",
-      "Tới văn phòng nhận", "Số ngày chờ", "Đã từng báo được người nhận", "Cước (VNĐ)", "Hình thức"],
+      "Tới văn phòng nhận", "Số ngày chờ", "Đã từng báo được người nhận", "Loại hàng", "Chi tiết hàng", "Số kiện", "Cước (VNĐ)", "Hình thức"],
     ds.map(d => [
       d.ma_van_don, nhomCuaDon(d) === "hang_ton" ? "Hàng tồn (>14 ngày)" : "Quá 7 ngày",
       d.ten_nguoi_nhan, d.sdt_nguoi_nhan, d.ten_nguoi_gui, d.sdt_nguoi_gui, d.ten_diem_gui || "",
       dinhDangThoiGian(d.thoi_gian_den_diem_nhan), soNgayTu(d.thoi_gian_den_diem_nhan) ?? "",
-      d.da_thong_bao_nguoi_nhan ? "Có" : "Chưa", d.gia_cuoc,
+      d.da_thong_bao_nguoi_nhan ? "Có" : "Chưa", d.ten_loai_hang || "", d.mo_ta_hang || "", soKien(d), d.gia_cuoc,
       laCod(d) ? "Người nhận trả cước" : "Trả trước",
     ]));
 }
@@ -440,8 +496,12 @@ async function moModalGiaoHang(don) {
   $("ghHangTon").hidden = don.trang_thai !== "qua_han_luu_kho";
   datText("ghTenNhan", don.ten_nguoi_nhan);
   datText("ghSdtNhan", `📞 ${don.sdt_nguoi_nhan}`);
-  datText("ghLoaiHang", don.ten_loai_hang || "Hàng hóa");
+  datText("ghLoaiHang", tenHang(don));
   datText("ghCanNang", dinhDangKg(don.can_nang_kg));
+  datText("ghSoKien", `${soKien(don)} kiện`);
+  datText("ghNhanKiemTra", soKien(don) > 1
+    ? `Người nhận đã kiểm tra đủ ${soKien(don)} kiện hàng và đồng ý nhận.`
+    : "Người nhận đã kiểm tra kiện hàng và đồng ý nhận.");
   datText("ghNguoiGui", `${don.ten_nguoi_gui} (${don.sdt_nguoi_gui})`);
 
   const hop = $("ghThanhToan");

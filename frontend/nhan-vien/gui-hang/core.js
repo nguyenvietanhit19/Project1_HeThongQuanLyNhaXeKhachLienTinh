@@ -20,7 +20,7 @@ const TRANG_THAI = {
 };
 
 const TAB_HOP_LE = ["tao-don", "hang-den", "don-gui", "hang-ton", "thong-ke"];
-const SO_DONG_MOI_TRANG = 10;
+const SO_DONG_MOI_TRANG = 20;
 
 const state = {
   tab: null,
@@ -32,9 +32,10 @@ const state = {
   diemNhan: [],            // [{khu_vuc_id, ten_khu_vuc, van_phong: [...]}]
   hangDen: [],
   nhomHangDen: "",
+  nhomHangTon: "",         // ô thống kê đang chọn ở tab Hàng chờ lâu: "" | goi_nhan | goi_gui | hang_ton
   ketQuaSdt: [],           // kết quả tra cứu theo SĐT đang hiện trong modal
   luaChonLienHe: [],       // các lựa chọn kết quả liên hệ đang hiện trong modal
-  donGui: { offset: 0, total: 0, items: [] },
+  donGui: { offset: 0, total: 0, items: [], trangThai: "" },  // trangThai: chip đang chọn ("" = tất cả)
   hangDenOffset: 0,        // vị trí dòng đầu của trang đang xem ở tab Hàng đến (phân trang phía client)
   donDangGiao: null,
   donDangLienHe: null,
@@ -140,7 +141,21 @@ function kichThuocHang(d) {
 }
 
 function moTaHang(d) {
-  return `${d.ten_loai_hang || "Hàng hóa"} — ${dinhDangKg(d.can_nang_kg)}${kichThuocHang(d)}`;
+  return `${tenHang(d)} — ${dinhDangKg(d.can_nang_kg)}${kichThuocHang(d)}${soKien(d) > 1 ? ` · ${soKien(d)} kiện` : ""}`;
+}
+
+/** Số kiện của đơn (đơn cũ chưa có cột → 1). */
+function soKien(d) {
+  return Number(d.so_kien) > 1 ? Number(d.so_kien) : 1;
+}
+
+// Cùng số với trang khách hàng (khach-hang/khung-trang.js SO_HOTLINE) — đổi thì đổi cả hai
+const SO_HOTLINE_NHA_XE = "0123459999";
+
+/** "Hàng thông thường: 2 thùng quần áo" — đơn cũ chưa có chi tiết hàng thì chỉ tên loại. */
+function tenHang(d) {
+  const loai = d.ten_loai_hang || "Hàng hóa";
+  return d.mo_ta_hang ? `${loai}: ${d.mo_ta_hang}` : loai;
 }
 
 /** Khóa ngẫu nhiên 8–64 ký tự [A-Za-z0-9_-] cho header Idempotency-Key. */
@@ -202,11 +217,11 @@ window.addEventListener("afterprint", () => {
 });
 
 /** Thanh phân trang dùng chung (Đơn gửi đi, Hàng đến). Nút mang data-trang — người gọi tự bắt sự kiện click. */
-function veThanhPhanTrang(containerId, total, offset) {
-  const tongTrang = Math.max(1, Math.ceil(total / SO_DONG_MOI_TRANG));
-  const trang = Math.floor(offset / SO_DONG_MOI_TRANG) + 1;
+function veThanhPhanTrang(containerId, total, offset, soDong = SO_DONG_MOI_TRANG) {
+  const tongTrang = Math.max(1, Math.ceil(total / soDong));
+  const trang = Math.floor(offset / soDong) + 1;
   $(containerId).innerHTML = `
-    <div class="pagination-left"><div class="pagination-info">${total ? `Hiển thị <strong>${offset + 1} - ${Math.min(offset + SO_DONG_MOI_TRANG, total)}</strong> / <strong>${total}</strong> đơn` : "0 đơn"}</div></div>
+    <div class="pagination-left"><div class="pagination-info">${total ? `Hiển thị <strong>${offset + 1} - ${Math.min(offset + soDong, total)}</strong> / <strong>${total}</strong> đơn` : "0 đơn"}</div></div>
     <div class="pagination-controls">
       <button type="button" class="pagination-btn" data-trang="${trang - 1}" ${trang <= 1 ? "disabled" : ""}>❮ Trước</button>
       <span class="pagination-info">Trang ${trang}/${tongTrang}</span>
@@ -215,11 +230,11 @@ function veThanhPhanTrang(containerId, total, offset) {
 }
 
 /** Bắt click nút phân trang trong containerId, gọi chonTrang(offsetMoi). */
-function ganPhanTrang(containerId, chonTrang) {
+function ganPhanTrang(containerId, chonTrang, soDong = SO_DONG_MOI_TRANG) {
   $(containerId).addEventListener("click", e => {
     const btn = e.target.closest("[data-trang]");
     if (!btn || btn.disabled) return;
-    chonTrang((Number(btn.dataset.trang) - 1) * SO_DONG_MOI_TRANG);
+    chonTrang((Number(btn.dataset.trang) - 1) * soDong);
   });
 }
 
@@ -247,6 +262,16 @@ function veTimeline(ul, ds, chuyenDoi) {
 
 function timelineTrong(ul, thongDiep) {
   ul.replaceChildren(taoEl("li", "timeline__empty", thongDiep));
+}
+
+/** Ghi số vào thanh thống kê bấm-để-lọc: ô đang chọn sáng, ô bằng 0 mờ đi. khoa: tên data-* của ô (nhom / tt). */
+function capNhatOThongKe(containerId, dem, dangChon, khoa = "nhom") {
+  document.querySelectorAll(`#${containerId} .gh-stat`).forEach(o => {
+    const so = dem[o.dataset[khoa]] || 0;
+    o.querySelector(".gh-stat__so").textContent = so;
+    o.classList.toggle("la-0", so === 0);
+    o.classList.toggle("is-active", o.dataset[khoa] === dangChon);
+  });
 }
 
 function hienTrangThaiBang(tbodyId, soCot, noiDung, cls = "table-empty") {

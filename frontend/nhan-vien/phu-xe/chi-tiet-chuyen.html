@@ -261,7 +261,8 @@
             <span class="row-btn__chinh">
               <span class="name">${esc(d.ma_van_don)} — ${esc(d.ten_nguoi_nhan)}</span>
               <span class="sub">${esc(d.ten_diem_gui)} → ${esc(d.ten_diem_nhan)}</span>
-              <span class="sub sub--phu">Khối lượng <b>${esc(d.can_nang_kg)}kg</b>
+              ${d.mo_ta_hang ? `<span class="sub">${esc(d.mo_ta_hang)}</span>` : ""}
+              <span class="sub sub--phu">Khối lượng <b>${esc(d.can_nang_kg)}kg</b>${Number(d.so_kien) > 1 ? ` · <b>${esc(d.so_kien)} kiện</b>` : ""}
                 ${d.so_bao_cao_su_co > 0 ? `<b class="canh-bao">⚠ ${d.so_bao_cao_su_co} báo cáo</b>` : ""}</span>
             </span>
             ${badge(HANG, d.trang_thai)}
@@ -294,7 +295,7 @@
             <dt>Người gửi</dt><dd>${esc(d.ten_nguoi_gui)}<br>${goi(d.sdt_nguoi_gui)}</dd>
             <dt>Người nhận</dt><dd>${esc(d.ten_nguoi_nhan)}<br>${goi(d.sdt_nguoi_nhan)}</dd>
             <dt>Lộ trình</dt><dd>${esc(d.ten_diem_gui)} → ${esc(d.ten_diem_nhan)}</dd>
-            <dt>Hàng</dt><dd>${esc(d.ten_loai_hang || "—")}<br>${esc(d.can_nang_kg)}kg</dd>
+            <dt>Hàng</dt><dd>${esc(d.ten_loai_hang || "—")}${d.mo_ta_hang ? `: ${esc(d.mo_ta_hang)}` : ""}<br>${esc(d.can_nang_kg)}kg${Number(d.so_kien) > 1 ? ` · <b>${esc(d.so_kien)} kiện</b>` : ""}</dd>
             <dt>Cước</dt><dd>${tien(d.gia_cuoc)}<br>${d.phuong_thuc_thanh_toan === "cod_nguoi_nhan_tra" ? "Người nhận trả (COD)" : "Người gửi đã trả"}</dd>
             ${d.thoi_gian_den_diem_nhan ? `<dt>Dỡ xuống lúc</dt><dd>${gio(d.thoi_gian_den_diem_nhan)}</dd>` : ""}
           </dl>

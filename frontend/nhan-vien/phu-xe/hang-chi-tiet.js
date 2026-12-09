@@ -92,7 +92,7 @@
           <dt>Người gửi</dt><dd>${esc(d.ten_nguoi_gui)}<br>${goi(d.sdt_nguoi_gui)}</dd>
           <dt>Người nhận</dt><dd>${esc(d.ten_nguoi_nhan)}<br>${goi(d.sdt_nguoi_nhan)}</dd>
           <dt>Tuyến</dt><dd>${esc(d.ten_tuyen || `${d.ten_diem_gui} → ${d.ten_diem_nhan}`)}</dd>
-          <dt>Hàng</dt><dd>${esc(d.ten_loai_hang || "—")}<br>${esc(d.can_nang_kg)}kg</dd>
+          <dt>Hàng</dt><dd>${esc(d.ten_loai_hang || "—")}${d.mo_ta_hang ? `: ${esc(d.mo_ta_hang)}` : ""}<br>${esc(d.can_nang_kg)}kg${Number(d.so_kien) > 1 ? ` · <b>${esc(d.so_kien)} kiện</b>` : ""}</dd>
           <dt>Cước</dt><dd>${Number(d.gia_cuoc || 0).toLocaleString("vi-VN")}đ<br>${d.phuong_thuc_thanh_toan === "cod_nguoi_nhan_tra" ? "Người nhận trả (COD)" : "Người gửi đã trả"}</dd>
           ${d.thoi_gian_den_diem_nhan ? `<dt>Dỡ xuống lúc</dt><dd>${gio(d.thoi_gian_den_diem_nhan)}</dd>` : ""}
         </dl>

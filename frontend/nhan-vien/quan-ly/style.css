@@ -5619,3 +5619,14 @@ body.nv-nen-trang .nv-btn-secondary:hover {
 .cyn-xe-thay { display: inline-block; margin-bottom: 3px; padding: 2px 8px; border-radius: 999px; background: #FEF3C7; color: #B45309;
   font-size: 11.5px; font-weight: 800; white-space: nowrap; }
 .cyn-the--xe-thay { outline: 2px dashed #F59E0B; outline-offset: -2px; }
+
+.dd-item__hotline {
+  display: block;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+.dd-item__hotline--thieu {
+  color: #b45309;
+  font-weight: 600;
+}
+.nv-form-row[hidden] { display: none; }
