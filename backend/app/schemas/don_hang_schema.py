@@ -246,6 +246,7 @@ class DonHangResponse(BaseModel):
     co_canh_bao_cho_lau: bool = False
     so_bao_cao_su_co: int = 0
     so_lan_chinh_sua: int = 0
+    trang_thai_khieu_nai: str | None = None  # 'cho_chi' / 'hoan_tat' khi đơn có biên bản khiếu nại (KHIEU_NAI_DON_HANG_GUI.md)
 
     # Thông tin chuyến đang chở (chỉ có khi đơn đã lên xe) — màn "Hàng sắp đến"
     ma_chuyen: str | None = None
