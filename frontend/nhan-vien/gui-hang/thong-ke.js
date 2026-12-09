@@ -143,7 +143,7 @@ async function taiThongKe() {
   const phien = ++state.phienThongKe;
   const q = { tu_ngay: ky.tu, den_ngay: ky.den, ...phamViQuery() };
   const kyTruoc = kySoSanh(ky);
-  $("tkNoiDung").classList.add("is-dang-tai");
+  $("tkVungSoLieu").classList.add("is-dang-tai");
   const [tk, chuoi, doiSoat, phanBo, tkTruoc] = await Promise.allSettled([
     apiGet(`/gui-hang/thong-ke${taoQuery(q)}`),
     apiGet(`/gui-hang/thong-ke-chuoi${taoQuery({ ...q, don_vi: ky.donVi })}`),
@@ -152,7 +152,7 @@ async function taiThongKe() {
     apiGet(`/gui-hang/thong-ke${taoQuery({ ...q, tu_ngay: kyTruoc.tu, den_ngay: kyTruoc.den })}`),
   ]);
   if (phien !== state.phienThongKe) return; // đã chọn kỳ khác trong lúc chờ — bỏ kết quả cũ
-  $("tkNoiDung").classList.remove("is-dang-tai");
+  $("tkVungSoLieu").classList.remove("is-dang-tai");
   const giaTri = r => (r.status === "fulfilled" ? r.value : null);
   const loi = r => (r.status === "rejected" ? r.reason?.message || "Lỗi không xác định" : "");
   state.thongKe = {
