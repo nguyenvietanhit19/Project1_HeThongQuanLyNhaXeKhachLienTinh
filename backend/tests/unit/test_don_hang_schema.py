@@ -15,6 +15,7 @@ def test_tao_don_hang_schema_hop_le():
         "diem_gui_id": uuid4(),
         "diem_nhan_id": uuid4(),
         "loai_hang_id": uuid4(),
+        "mo_ta_hang": "2 thùng quần áo",
         "can_nang_kg": Decimal("10.5"),
         "gia_cuoc": 150000,
         "ten_nguoi_gui": "Nguyen Van A",
@@ -35,6 +36,7 @@ def test_tao_don_hang_schema_can_nang_am_loi():
         "diem_gui_id": uuid4(),
         "diem_nhan_id": uuid4(),
         "loai_hang_id": uuid4(),
+        "mo_ta_hang": "2 thùng quần áo",
         "can_nang_kg": Decimal("-5.0"),  # Sai: phải > 0
         "gia_cuoc": 100000,
         "ten_nguoi_gui": "A",
@@ -63,6 +65,7 @@ def _du_lieu_tao_don(**ghi_de):
         "diem_gui_id": uuid4(),
         "diem_nhan_id": uuid4(),
         "loai_hang_id": uuid4(),
+        "mo_ta_hang": "2 thùng quần áo",
         "can_nang_kg": Decimal("2"),
         "gia_cuoc": 50000,
         "ten_nguoi_gui": "Nguyen Van A",
@@ -171,3 +174,49 @@ def test_huy_don_chan_ly_do_la_va_ghi_chu_qua_dai():
         HuyDonRequest(ly_do="khong_thich")
     with pytest.raises(ValidationError):
         HuyDonRequest(ly_do="khac", ghi_chu="x" * 201)
+
+
+# Chi tiết hàng (chốt 09/12/2026): bắt buộc khi tạo đơn, cắt khoảng trắng, 2–200 ký tự; sửa được qua API sửa đơn
+def _don_mau(**ghi_de):
+    data = {
+        "tuyen_id": uuid4(), "diem_gui_id": uuid4(), "diem_nhan_id": uuid4(), "loai_hang_id": uuid4(),
+        "mo_ta_hang": "2 thùng quần áo", "can_nang_kg": Decimal("3"), "gia_cuoc": 50000,
+        "ten_nguoi_gui": "An", "sdt_nguoi_gui": "0912345678", "ten_nguoi_nhan": "Bình", "sdt_nguoi_nhan": "0987654321",
+        "phuong_thuc_thanh_toan": "cod_nguoi_nhan_tra",
+    }
+    data.update(ghi_de)
+    return data
+
+
+def test_tao_don_cat_khoang_trang_chi_tiet_hang():
+    assert TaoDonHangRequest(**_don_mau(mo_ta_hang="  Quần áo, giày dép  ")).mo_ta_hang == "Quần áo, giày dép"
+
+
+@pytest.mark.parametrize("mo_ta", [None, "", "   ", "a", "x" * 201])
+def test_tao_don_chan_chi_tiet_hang_thieu_hoac_sai_do_dai(mo_ta):
+    data = _don_mau()
+    if mo_ta is None:
+        data.pop("mo_ta_hang")
+    else:
+        data["mo_ta_hang"] = mo_ta
+    with pytest.raises(ValidationError):
+        TaoDonHangRequest(**data)
+
+
+def test_sua_don_nhan_rieng_chi_tiet_hang():
+    req = SuaThongTinLienHeRequest(mo_ta_hang="  1 đôi giày  ")
+    assert req.mo_ta_hang == "1 đôi giày" and req.sdt_nguoi_nhan is None
+    with pytest.raises(ValidationError):
+        SuaThongTinLienHeRequest(mo_ta_hang=" ")
+
+
+# Số kiện (chốt 09/12/2026): mặc định 1, 1–99
+def test_tao_don_so_kien_mac_dinh_1_va_nhan_gia_tri_hop_le():
+    assert TaoDonHangRequest(**_don_mau()).so_kien == 1
+    assert TaoDonHangRequest(**_don_mau(so_kien=3)).so_kien == 3
+
+
+@pytest.mark.parametrize("so_kien", [0, -1, 100, 2.5])
+def test_tao_don_chan_so_kien_sai(so_kien):
+    with pytest.raises(ValidationError):
+        TaoDonHangRequest(**_don_mau(so_kien=so_kien))

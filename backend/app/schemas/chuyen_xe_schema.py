@@ -180,6 +180,8 @@ class HangHoaResponse(BaseModel):
     ten_diem_gui: str
     ten_diem_nhan: str
     ten_loai_hang: str | None = None
+    mo_ta_hang: str | None = None
+    so_kien: int = 1
     ngay_tao: datetime | None = None
     diem_gui_id: str | None = None
     diem_nhan_id: str | None = None
@@ -264,6 +266,8 @@ class ChiTietDonHangResponse(BaseModel):
     trang_thai: str
     can_nang_kg: float
     ten_loai_hang: str | None = None
+    mo_ta_hang: str | None = None
+    so_kien: int = 1
     ten_tuyen: str | None = None
     ten_nguoi_gui: str
     sdt_nguoi_gui: str

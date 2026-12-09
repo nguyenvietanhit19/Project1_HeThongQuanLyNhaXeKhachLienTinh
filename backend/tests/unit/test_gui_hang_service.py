@@ -17,6 +17,7 @@ def du_lieu_tao_don_mau():
         diem_gui_id=uuid4(),
         diem_nhan_id=uuid4(),
         loai_hang_id=uuid4(),
+        mo_ta_hang="2 thùng quần áo",
         can_nang_kg=Decimal("5.0"),
         dai_cm=Decimal("20"),
         rong_cm=Decimal("15"),
@@ -486,6 +487,8 @@ def test_tao_don_hang_ghi_nhan_nhan_vien_thu_tien_tra_truoc(du_lieu_tao_don_mau)
             assert payload["da_thu_tien"] is True
             assert payload["nhan_vien_thu_id"] == nhan_vien_id
             assert payload["diem_gui_id"] == str(du_lieu_tao_don_mau.diem_gui_id)
+            assert payload["mo_ta_hang"] == "2 thùng quần áo"
+            assert payload["so_kien"] == 1
     finally:
         for m in mocks:
             m.stop()
@@ -901,6 +904,37 @@ def test_lay_danh_sach_don_tra_items_va_total():
         )
 
 
+def test_lay_danh_sach_don_kem_dem_va_loc_ngay():
+    van_phong_id = str(uuid4())
+    tu, den = date(2026, 12, 1), date(2026, 12, 9)
+    with patch("app.repositories.don_hang_repository.lay_danh_sach_don") as mock_ds,          patch("app.repositories.don_hang_repository.dem_don_theo_trang_thai") as mock_dem:
+        mock_ds.return_value = ([], 0)
+        mock_dem.return_value = {"cho_van_chuyen": 3, "da_giao": 5}
+        res = gui_hang_service.lay_danh_sach_don(
+            van_phong_id, huong="gui", trang_thai="da_giao", tu_khoa="giày",
+            tu_ngay=tu, den_ngay=den, kem_dem_trang_thai=True,
+        )
+        assert res["dem_theo_trang_thai"] == {"cho_van_chuyen": 3, "da_giao": 5}
+        assert mock_ds.call_args.kwargs["tu_ngay"] == tu and mock_ds.call_args.kwargs["den_ngay"] == den
+        # Bộ đếm bỏ lọc trạng thái để chip nào cũng có số
+        mock_dem.assert_called_once_with(
+            van_phong_id=van_phong_id, huong="gui", phuong_thuc_thanh_toan=None,
+            tu_khoa="giày", tu_ngay=tu, den_ngay=den,
+        )
+
+
+def test_lay_danh_sach_don_khong_kem_dem_thi_khong_dem():
+    with patch("app.repositories.don_hang_repository.lay_danh_sach_don", return_value=([], 0)),          patch("app.repositories.don_hang_repository.dem_don_theo_trang_thai") as mock_dem:
+        res = gui_hang_service.lay_danh_sach_don(None)
+        assert "dem_theo_trang_thai" not in res
+        mock_dem.assert_not_called()
+
+
+def test_lay_danh_sach_don_ngay_bat_dau_sau_ngay_ket_thuc():
+    with pytest.raises(GiaTriLoi):
+        gui_hang_service.lay_danh_sach_don(None, tu_ngay=date(2026, 12, 9), den_ngay=date(2026, 12, 1))
+
+
 def test_thong_ke_hang_tai_diem_toan_he_thong():
     tu, den = date(2026, 10, 1), date(2026, 10, 3)
     with patch("app.repositories.don_hang_repository.thong_ke_hang_tai_diem") as mock_thong_ke:
@@ -941,6 +975,27 @@ def test_doi_soat_tien_cong_tong_tien_hoan():
 # ---------------------------------------------------------------------
 # Thống kê chia theo giờ / ngày / tháng (KE_HOACH_SUA_GUI_HANG.md mục 10)
 # ---------------------------------------------------------------------
+
+def test_thong_ke_phan_bo_truyen_xuong_repo():
+    tu, den = date(2026, 12, 1), date(2026, 12, 9)
+    with patch("app.repositories.don_hang_repository.thong_ke_phan_bo") as mock_pb:
+        mock_pb.return_value = {"theo_diem_nhan": []}
+        assert gui_hang_service.thong_ke_phan_bo(None, tu, den) == {"theo_diem_nhan": []}
+        mock_pb.assert_called_once_with(None, tu, den)
+
+
+def test_thong_ke_phan_bo_chan_khoang_ngay_nguoc_va_qua_mot_nam():
+    with pytest.raises(GiaTriLoi):
+        gui_hang_service.thong_ke_phan_bo(None, date(2026, 12, 9), date(2026, 12, 1))
+    with pytest.raises(GiaTriLoi, match="1 năm"):
+        gui_hang_service.thong_ke_phan_bo(None, date(2025, 1, 1), date(2026, 12, 1))
+
+
+def test_thong_ke_phan_bo_diem_khong_ton_tai():
+    with patch("app.repositories.dia_diem_repository.tim_diem_don_tra_theo_id", return_value=None):
+        with pytest.raises(GiaTriLoi, match="không tồn tại"):
+            gui_hang_service.thong_ke_phan_bo(str(uuid4()), date(2026, 12, 1), date(2026, 12, 9))
+
 
 def test_thong_ke_chuoi_truyen_dung_tham_so_xuong_repo():
     tu, den = date(2026, 11, 1), date(2026, 11, 30)
@@ -1111,3 +1166,13 @@ def test_gan_van_phong_chan_vai_tro_khong_gan_van_phong(vai_tro):
         with pytest.raises(GiaTriLoi):
             gui_hang_service.gan_van_phong_can_bo("nv", "vp")
         mock_gan.assert_not_called()
+
+
+def test_sua_chi_tiet_hang_khong_can_ly_do_va_bao_van_phong_con_lai():
+    gui, nhan = str(uuid4()), str(uuid4())
+    don = _don_sua(trang_thai="cho_van_chuyen", gui=gui, nhan=nhan, mo_ta_hang=None)
+    don_moi = {**don, "mo_ta_hang": "2 thùng quần áo, 1 đôi giày"}
+    with patch("app.repositories.don_hang_repository.tim_theo_id", return_value=don),          patch("app.repositories.don_hang_repository.sua_thong_tin_lien_he", return_value=don_moi) as mock_sua,          patch("app.repositories.don_hang_repository.danh_sach_nhan_vien_gui_hang_tai_diem", return_value=["nv-nhan"]),          patch("app.services.gui_hang_service._gui_thong_bao") as mock_tb:
+        gui_hang_service.sua_thong_tin_lien_he(don["id"], "nv-gui", gui, SuaThongTinLienHeRequest(mo_ta_hang="2 thùng quần áo, 1 đôi giày"))
+    mock_sua.assert_called_once_with(don["id"], {"mo_ta_hang": "2 thùng quần áo, 1 đôi giày"}, "nv-gui", None)
+    assert "chi tiết hàng" in mock_tb.call_args.args[1]

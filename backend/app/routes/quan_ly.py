@@ -98,12 +98,12 @@ def xoa_khu_vuc(khu_vuc_id: UUID):
 # ---------------------------------------------------------
 @router.post("/diem-don-tra", response_model=DiemDonTraResponse, status_code=201)
 def tao_diem_don_tra(du_lieu: DiemDonTraRequest):
-    return service.tao_diem_don_tra(str(du_lieu.khu_vuc_id), du_lieu.ten, du_lieu.dia_chi, du_lieu.loai)
+    return service.tao_diem_don_tra(str(du_lieu.khu_vuc_id), du_lieu.ten, du_lieu.dia_chi, du_lieu.loai, du_lieu.sdt_lien_he)
 
 
 @router.put("/diem-don-tra/{diem_id}")
 def sua_diem_don_tra(diem_id: UUID, du_lieu: DiemDonTraRequest):
-    service.sua_diem_don_tra(str(diem_id), str(du_lieu.khu_vuc_id), du_lieu.ten, du_lieu.dia_chi, du_lieu.loai)
+    service.sua_diem_don_tra(str(diem_id), str(du_lieu.khu_vuc_id), du_lieu.ten, du_lieu.dia_chi, du_lieu.loai, du_lieu.sdt_lien_he)
     return {"thong_bao": "Cập nhật điểm đón/trả thành công"}
 
 

@@ -24,6 +24,9 @@ SoDienThoai = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"
 KICH_THUOC_TOI_DA = Decimal("999999.99")
 CUOC_TOI_DA = 999_999_999_999
 
+# Chi tiết hàng bên trong (chốt 09/12/2026, mục 10.1) — VD "2 thùng quần áo, 1 đôi giày"; bắt buộc khi tạo đơn mới.
+MoTaHang = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=200)]
+
 
 # ---------------------------------------------------------
 # 1. Schemas cho Loại hàng (Hàng thường, dễ vỡ, hàng cấm...)
@@ -42,6 +45,8 @@ class TaoDonHangRequest(BaseModel):
     diem_gui_id: UUID = Field(..., description="Văn phòng gửi (nơi tiếp nhận)")
     diem_nhan_id: UUID = Field(..., description="Văn phòng nhận hàng")
     loai_hang_id: UUID = Field(..., description="Loại hàng hóa")
+    mo_ta_hang: MoTaHang = Field(..., description="Chi tiết hàng bên trong, VD: 2 thùng quần áo, 1 đôi giày")
+    so_kien: int = Field(1, ge=1, le=99, description="Số kiện (thùng / bao) — mỗi kiện dán 1 nhãn Kiện i/N")
 
     can_nang_kg: Decimal = Field(..., gt=0, le=KICH_THUOC_TOI_DA, decimal_places=2, description="Khối lượng hàng (kg)")
     dai_cm: Decimal | None = Field(None, gt=0, le=KICH_THUOC_TOI_DA, decimal_places=2, description="Chiều dài (cm, tùy chọn)")
@@ -75,17 +80,19 @@ class GiaoHangRequest(BaseModel):
 # ---------------------------------------------------------
 # 3b. Schemas Sửa thông tin liên hệ của đơn (tên / SĐT người gửi, người nhận)
 # ---------------------------------------------------------
-TRUONG_LIEN_HE = ("ten_nguoi_gui", "sdt_nguoi_gui", "ten_nguoi_nhan", "sdt_nguoi_nhan")
+# Các trường sửa được sau khi tạo đơn (tên lịch sử: ban đầu chỉ có liên hệ; thêm chi tiết hàng 09/12/2026)
+TRUONG_LIEN_HE = ("ten_nguoi_gui", "sdt_nguoi_gui", "ten_nguoi_nhan", "sdt_nguoi_nhan", "mo_ta_hang")
 
 
 class SuaThongTinLienHeRequest(BaseModel):
-    """Chỉ gửi những trường cần sửa. Không có tuyến/điểm nhận/loại hàng/cước — đổi các thứ đó
+    """Chỉ gửi những trường cần sửa (tên / SĐT, chi tiết hàng). Không có tuyến/điểm nhận/loại hàng/cước — đổi các thứ đó
     ảnh hưởng chuyến xe và đối soát tiền nên phải hủy đơn rồi tạo lại."""
 
     ten_nguoi_gui: HoTen | None = None
     sdt_nguoi_gui: SoDienThoai | None = None
     ten_nguoi_nhan: HoTen | None = None
     sdt_nguoi_nhan: SoDienThoai | None = None
+    mo_ta_hang: MoTaHang | None = None
     ly_do: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] | None = Field(
         None, description="Lý do sửa (tùy chọn, hiện trong nhật ký chỉnh sửa)"
     )
@@ -203,12 +210,17 @@ class DonHangResponse(BaseModel):
     diem_nhan_id: UUID
     loai_hang_id: UUID
     ten_loai_hang: str | None = None
+    mo_ta_hang: str | None = None
+    so_kien: int = 1
     ten_tuyen: str | None = None
     ten_diem_gui: str | None = None
     ten_diem_nhan: str | None = None
     dia_chi_diem_gui: str | None = None
+    sdt_diem_gui: str | None = None
     dia_chi_diem_nhan: str | None = None
     sdt_diem_nhan: str | None = None
+    ten_nhan_vien_gui: str | None = None
+    ma_nhan_vien_gui: str | None = None
 
     can_nang_kg: float
     dai_cm: float | None = None
@@ -247,6 +259,7 @@ class DonHangResponse(BaseModel):
 
     ngay_tao: datetime
     ngay_giao: datetime | None = None
+    thoi_gian_len_xe: datetime | None = None  # lần gần nhất đơn chuyển sang 'da_len_xe'
 
     # Thông tin hủy (chỉ có khi trang_thai = 'da_huy'); so_tien_hoan NULL = không hoàn (COD / chưa thu)
     ly_do_huy: LyDoHuyDon | None = None
@@ -260,6 +273,8 @@ class DonHangResponse(BaseModel):
 class DanhSachDonHangResponse(BaseModel):
     items: list[DonHangResponse]
     total: int
+    # Số đơn theo trạng thái (cùng bộ lọc, bỏ lọc trạng thái) — chỉ có khi gọi kem_dem=true
+    dem_theo_trang_thai: dict[str, int] | None = None
 
 
 class DonHangTraCuuCongKhaiResponse(BaseModel):
@@ -287,6 +302,9 @@ class DonHangChoChatResponse(BaseModel):
     ten_diem_nhan: str
     diem_nhan_id: str | None = None
     can_nang_kg: float
+    ten_loai_hang: str | None = None
+    mo_ta_hang: str | None = None
+    so_kien: int = 1
     ngay_tao: datetime
     so_bao_hu_hong: int = 0
     so_bao_that_lac: int = 0
@@ -299,6 +317,8 @@ class DonHangChoDoResponse(BaseModel):
     ma_van_don: str
     ten_nguoi_nhan: str
     can_nang_kg: float
+    mo_ta_hang: str | None = None
+    so_kien: int = 1
     ngay_tao: datetime | None = None
     so_bao_hu_hong: int = 0
     so_bao_that_lac: int = 0
