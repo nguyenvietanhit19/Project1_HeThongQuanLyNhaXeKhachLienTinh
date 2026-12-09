@@ -151,6 +151,15 @@ Hỗ trợ tại quầy (đã có trong code): gợi ý tên khách quen theo S�
 - Mỗi lần sửa ghi **nhật ký** (trường nào, cũ → mới, ai sửa, lúc nào, lý do). Văn phòng còn lại nhận thông báo để gọi đúng số.
 - ⏳ **Đổi SĐT người nhận** = đổi người được báo và được giao hàng, nên **bắt buộc ghi lý do / căn cứ xác minh** (vd: người gửi gọi báo số mới). Đơn quay về **"cần gọi báo"** (đã báo cho số cũ không có nghĩa số mới đã được báo) và được nhắc lại sau 24 giờ theo mốc mới; lịch sử liên hệ cũ vẫn giữ nguyên. Văn phòng gửi đổi số khi hàng đã ở văn phòng nhận thì thông báo cho văn phòng nhận ghi rõ "gọi báo lại theo số mới". Chỉ sửa chính tả tên thì không cần lý do, không đổi tình trạng đã báo.
 
+### 5.6. Khiếu nại hàng thiếu / hỏng bên trong kiện *(chốt 09/12/2026, đặc tả `KHIEU_NAI_DON_HANG_GUI.md`)*
+
+- Người nhận về mở hàng, thấy **thiếu số lượng bên trong** (đủ kiện) hoặc **hỏng hàng bên trong**, mang tới **văn phòng nhận** khiếu nại. Chỉ bao bì ngoài hỏng mà hàng bên trong ổn thì không có gì để khiếu nại.
+- **Điều kiện:** đơn đã giao, trong **72 giờ** kể từ lúc giao, và người nhận xuất trình **đủ cả video đóng hàng lẫn video mở hàng** có sẵn (không bổ sung sau). Thiếu video → **không lập biên bản**, nhân viên chỉ ghi một dòng "chưa đủ điều kiện" vào lịch sử đơn.
+- Nhân viên **gọi quản lý cùng xử lý bên ngoài**. Chỉ khi **quản lý đã đồng ý, nhà xe nhận lỗi** thì **nhân viên gửi hàng (văn phòng nhận) lập biên bản** trong hộp Chi tiết đơn (tick đã xem hai video, loại, mô tả, người khiếu nại + CCCD/CMND, tài khoản nhận tiền, **số tiền đền bù thêm đã thống nhất**). **Không có bước quản lý xác nhận trong hệ thống**; quản lý ký trên biên bản in. Quản lý không chấp nhận → không lập, chỉ ghi lịch sử.
+- Xác nhận = **hoàn 100% cước (hệ thống tự điền) + đền bù thêm** cho người đến khiếu nại; **kế toán chuyển khoản một khoản gộp** rồi bấm "đã chi" kèm mã giao dịch (chưa có kế toán thì khoản ở "Chờ chi"). Không chi tiền mặt, **không đụng két quầy**.
+- Đơn vẫn là `da_giao`, chỉ có biên bản và nhật ký đi kèm.
+- **In biên bản như văn bản thật (A4):** quốc hiệu – tiêu ngữ, **số biên bản** `KN-YYYYMMDD-NNNN`, thời gian – địa điểm, thành phần (bên A nhà xe, bên B người khiếu nại kèm **số CCCD/CMND**), thông tin đơn, nội dung khiếu nại + bằng chứng đã xem, ý kiến/kết luận của nhà xe (số tiền kèm **bằng chữ**), hình thức hoàn tiền (tài khoản nhận), ký tên 3 bên (người khiếu nại, nhân viên lập, quản lý). In được ở mọi trạng thái: chưa quản lý xác nhận thì phần ý kiến để chấm trống viết tay.
+
 ---
 
 ## 6. Tiền, thống kê và đối soát
