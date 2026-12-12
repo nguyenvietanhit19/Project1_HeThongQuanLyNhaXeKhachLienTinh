@@ -218,10 +218,21 @@ Dùng WebSocket có sẵn trong FastAPI, không polling:
   - Đổi xe trước giờ khởi hành / đổi ghế (`NGHIEP_VU.md` mục 3.3) → báo khách có vé trên chuyến đó.
   - Chuyến chuyển `gap_su_co` → báo điều độ viên phụ trách tuyến của chuyến ngay lập tức (tuyến chưa có ai thì báo mọi điều độ viên đang hoạt động, không có thì báo quản lý).
   - Phụ xe xác nhận đến từng điểm trung gian → cập nhật ETA cho khách đang chờ đón ở điểm phía sau (`NGHIEP_VU.md` mục 8.2 điểm 5).
-- **2 loại tin trên cùng 1 đường dây** (mỗi người chỉ giữ 1 kết nối — `websocket_manager`):
+- **2 loại tin trên cùng 1 đường dây** (từ 12/12/2026 mỗi người giữ được **nhiều kết nối** — nhiều tab cùng nhận; trước đó tab sau ghi đè tab trước):
   - **Thông báo** `{"noi_dung": ...}` (`broadcast_sync`): đã lưu `thong_bao` trước, hiện ở chuông.
   - **Tín hiệu** `{"loai": ..., ...}` (`gui_su_kien_sync`): KHÔNG lưu, không hiện ở chuông — chỉ báo trang đang mở tải lại. Chuông thông báo (`quan-ly/thong-bao.js`) nhận và phát lại thành sự kiện trang `nv-tin-hieu`. Hiện có `chuyen_cap_nhat` (chốt 07/12/2026): sau **mọi thao tác ghi thành công của phụ xe trên 1 chuyến** (dependency chung của router `/phu-xe`, `services/cap_nhat_truc_tiep_service.py`) → điều độ viên phụ trách tuyến nhận tín hiệu, trang Điều hành / Tổng quan tải lại ngay (không đợi lượt tự làm mới), hộp chi tiết đang mở đúng chuyến đó cũng làm mới.
 - Route `routes/websocket.py` chỉ lo việc nhận/giữ kết nối, xác thực token lúc connect — không chứa nghiệp vụ.
+
+### 6.1. Real-time theo chủ đề (chốt 12/12/2026)
+
+- **Nguồn tín hiệu ở DB:** trigger trên `ve`, `chuyen_xe`, `don_hang` (migration `20261212_1100`) gọi `pg_notify('thay_doi', {"chu_de": [...]})` mỗi khi có dòng đổi — bắt được **mọi** thay đổi, kể cả job nền, không phải sửa từng chỗ trong service. Postgres tự gộp các NOTIFY trùng trong 1 giao dịch.
+- **Chủ đề:** `chuyen:<id>` (vé / chuyến / đơn trên chuyến), `tuyen:<id>` (chuyến của tuyến), `van_phong:<id>` (vé theo điểm đón, đơn theo văn phòng gửi / nhận).
+- **Backend:** 1 luồng nền giữ 1 kết nối Postgres riêng `LISTEN thay_doi` (tự nối lại, giữ sống qua pooler — Supabase **Session pooler** hỗ trợ LISTEN), chuyển tín hiệu về vòng lặp chính; `websocket_manager` gộp tín hiệu 0,4 giây rồi gửi `{"loai": "thay_doi", "chu_de": [...]}` **chỉ tới kết nối đang theo dõi đúng chủ đề**. Chỉ báo "có thay đổi", **không gửi dữ liệu** — trang tự gọi API (có kiểm tra quyền), nên không lộ dữ liệu giữa văn phòng / tuyến.
+- **Kết nối không đăng nhập** được phép (khách xem sơ đồ ghế) — chỉ nhận tín hiệu theo chủ đề, không nhận thông báo. Token sai / hết hạn vẫn bị từ chối.
+- **Gửi từ code đồng bộ** (route sync chạy trong threadpool): `broadcast_sync` / `gui_su_kien_sync` đưa coroutine về đúng vòng lặp chính (`run_coroutine_threadsafe`), lỗi ghi log (trước đây `asyncio.run` + bỏ qua lỗi im lặng). Kết nối chết tự gỡ khi gửi lỗi.
+- **Giao diện:** `frontend/shared/thoi-gian-thuc.js` (`ThoiGianThuc.theoDoi(khoa, chuDe, fn, {ban})`) — kết nối riêng, đăng ký chủ đề, gộp 600 ms, **hoãn khi người dùng đang thao tác** (hộp hỏi đang mở, đang gõ, hoặc `ban()` của trang), tự nối lại (chờ tăng dần) và tải lại 1 lần sau khi nối lại.
+- **Màn hình đang dùng:** sơ đồ ghế khách đặt vé + quầy bán vé (`chuyen:`; ghế đang chọn bị người khác lấy thì bỏ và báo), trang Gán xe (`tuyen:` các tuyến phụ trách), màn chuyến đang chạy của phụ xe (`chuyen:`), danh sách lượt vé ở quầy (`van_phong:` văn phòng mình), tab Hàng đến / Hàng chờ lâu / Đơn gửi đi của gửi hàng (`van_phong:` văn phòng đang xem). Không dùng cho thống kê, danh mục, báo cáo.
+- **Nhiều tiến trình:** mỗi tiến trình tự LISTEN nên vẫn đúng khi chạy nhiều tiến trình; riêng thông báo cá nhân (`broadcast_sync`) vẫn chỉ tới kết nối nằm cùng tiến trình — khi cần chạy nhiều tiến trình thì chuyển thông báo sang cùng cơ chế NOTIFY.
 
 ---
 

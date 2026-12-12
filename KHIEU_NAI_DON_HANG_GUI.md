@@ -16,7 +16,7 @@ Chỉ xử lý **khiếu nại của người nhận tại văn phòng nhận**,
 | 3b | Bao bì ngoài hỏng **và** hàng bên trong hư hại | Tính như tình huống 2 |
 
 **Ngoài phạm vi (làm sau hoặc xử lý bên ngoài):**
-- Thiếu **số kiện** (đối chiếu nhãn "KIỆN i/N"), việc phụ xe báo hư hỏng / thất lạc (UC-28), điều tra phụ xe. Tạm gác, có thể bỏ UC-28.
+- Thiếu **số kiện** (đối chiếu nhãn "KIỆN i/N"), điều tra phụ xe. Việc phụ xe báo hư hỏng / thất lạc (UC-28) **đã bỏ 12/12/2026**: sự cố hàng chỉ còn đi qua biên bản khiếu nại.
 - Khiếu nại do **người gửi** hoặc ở văn phòng khác.
 - Lưu **file video** (hệ thống chỉ ghi nhận đã xem, không lưu video).
 - Quyết định **mức đền bù thêm**: xử lý bên ngoài, hệ thống chỉ ghi số tiền.

@@ -122,7 +122,6 @@ frontend/nhan-vien/
   quay-ve/             # người 2 — tự có nav.js/api-client.js/auth-check.js/css riêng, không import từ quan-ly/
   phu-xe/
     chuyen-dang-chay.html   # người 3 — gộp UC-12, UC-13, UC-15, UC-17, UC-26, UC-27
-    bao-su-co-hang.html       # người 3 — UC-28
   dieu-do/             # người 4 — tự có file riêng
   gui-hang/  ke-toan/  # người 5 — tự có file riêng
 ```
@@ -153,7 +152,7 @@ jobs/quet_hoan_tien_tu_dong.py   # người 5 — UC-19 (chỉ ĐỌC chuyen_xe 
 
 ### 5.3. `websocket_manager.py` — hạ tầng dùng chung, xây 1 lần, không ai sửa lại
 
-Người 1 xây file này lúc dựng khung dự án (mục 5.4), với 1 hàm duy nhất kiểu `broadcast(nguoi_dung_id, noi_dung)`. Các người khác chỉ **gọi hàm này**, không sửa file — giống hệt cách dùng `auth_middleware`.
+Người 1 xây file này lúc dựng khung dự án (mục 5.4), với 1 hàm duy nhất kiểu `broadcast(nguoi_dung_id, noi_dung)`. Các người khác chỉ **gọi hàm này**, không sửa file — giống hệt cách dùng `auth_middleware`. *(Cập nhật 12/12/2026: thêm real-time theo chủ đề — `dang_ky`, `nhan_tin_hieu_db`, `bat_dau_nghe_db`; thông báo cá nhân vẫn gọi `broadcast_sync(nguoi_dung_id, noi_dung)` / `gui_su_kien_sync(...)`. Trang muốn tự cập nhật thì dùng `frontend/shared/thoi-gian-thuc.js`, không tự mở WebSocket riêng — chi tiết `ARCHITECTURE.md` mục 6.1.)*
 
 ### 5.4. `main.py`, `db.py`, `config.py`, migration đầu tiên — người 1 dựng khung dự án ngày đầu tiên
 
