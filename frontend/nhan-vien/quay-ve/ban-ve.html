@@ -217,6 +217,7 @@
     </dialog>
     <div id="print-sheet" aria-hidden="true"></div>
     <script src="api-client.js"></script>
+    <script src="/shared/thoi-gian-thuc.js?v=1"></script>
     <script src="auth-check.js"></script>
     <script src="/nhan-vien/quan-ly/thong-bao.js"></script>
     <script src="nav.js"></script>
@@ -297,6 +298,17 @@ function qvCloseSeatDialog(){
   if($("#seat-dialog").open)$("#seat-dialog").close();
   qvTrip=null;qvDetail=null;qvRoute=null;qvVerifiedDropoffId=null;qvSeatSelection.clear();
   document.body.classList.remove("qv-seat-modal-open");
+  ThoiGianThuc.boTheoDoi("so-do-quay");
+}
+// Real-time: có người khác giữ / mua / trả ghế trên chuyến đang mở → tải lại sơ đồ ngầm; ghế đang chọn bị lấy mất thì bỏ và báo rõ
+async function qvTaiLaiSoDoNgam(){
+  const trip=qvTrip;
+  if(!trip||!qvVerifiedDropoffId||!$("#seat-dialog").open)return;
+  const truoc=[...qvSeatSelection];
+  try{await loadSeatMap(trip,qvDestinationArea,qvVerifiedDropoffId);}catch(_){return;}
+  if(qvTrip!==trip)return;
+  const mat=truoc.filter(seat=>!qvSeatSelection.has(seat));
+  if(mat.length)showError($("#seat-warning"),`Ghế ${mat.join(", ")} vừa có người khác đặt — đã bỏ khỏi lựa chọn, vui lòng chọn lại.`);
 }
 function qvUpdateStopPreview(){
   const option=$("#dropoff").selectedOptions[0];
@@ -554,6 +566,7 @@ async function qvChooseTrip(trip){
   $("#seat-trip-badges").innerHTML=`<span>${escapeHtml(trip.ten_loai_xe)}</span><span>${dinhDangTien(trip.gia)}${Number(trip.gia)!==Number(trip.gia_cao_nhat)?" trở lên":""}/ghế</span><span class="qv-seat-dialog__available">Còn ${Number(trip.so_ghe_trong)}/${Number(trip.tong_ghe)} ghế</span>${trip.bien_so?`<span>Xe ${escapeHtml(trip.bien_so)}</span>`:""}<button type="button" id="view-trip-route" class="qv-seat-dialog__route">Xem lộ trình</button>`;
   if(!$("#seat-dialog").open)$("#seat-dialog").showModal();
   document.body.classList.add("qv-seat-modal-open");
+  ThoiGianThuc.theoDoi("so-do-quay",[`chuyen:${trip.id}`],qvTaiLaiSoDoNgam,{ban:()=>$("#route-dialog").open});
   showError($("#search-error"), "");
   try {
     const hotline=qvSaleMode==="hotline";

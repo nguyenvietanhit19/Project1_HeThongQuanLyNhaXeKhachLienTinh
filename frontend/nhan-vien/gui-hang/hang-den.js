@@ -268,8 +268,7 @@ function moTaTinhTrang(d) {
       ${d.gio_khoi_hanh ? `<div class="cell-sub">Xuất phát ${escapeHtml(dinhDangThoiGian(d.gio_khoi_hanh))}</div>` : ""}`;
   }
   const soNgay = soNgayTu(d.thoi_gian_den_diem_nhan);
-  const suCo = d.so_bao_cao_su_co ? `<span class="tag-danger">${escapeHtml(d.so_bao_cao_su_co)} báo cáo sự cố</span>` : "";
-  return `<div class="hd-trang-thai">${badgeTrangThai(d.trang_thai)}${suCo}</div>
+  return `<div class="hd-trang-thai">${badgeTrangThai(d.trang_thai)}</div>
     <div class="cell-sub">Tới ${escapeHtml(dinhDangNgay(d.thoi_gian_den_diem_nhan))}${soNgay !== null ? ` · ${soNgay} ngày` : ""}</div>
     ${dongDemNguoc(d)}`;
 }
@@ -678,25 +677,7 @@ async function moModalGiaoHang(don) {
   $("chkXacNhanThuCOD").checked = false;
   $("ghXacNhanCodWrap").hidden = !cod;
 
-  const hopSuCo = $("ghSuCo");
-  hopSuCo.hidden = true;
   moModal("modalGiaoHangCOD");
-
-  if (don.so_bao_cao_su_co) {
-    try {
-      const ds = await apiGet(`/gui-hang/don-hang/${encodeURIComponent(don.id)}/su-co`);
-      if (ds.length && state.donDangGiao === don) {
-        hopSuCo.innerHTML = "<strong>⚠️ Phụ xe đã báo sự cố với kiện hàng này — kiểm tra kỹ cùng người nhận:</strong><ul></ul>";
-        const ul = hopSuCo.querySelector("ul");
-        ds.forEach(bc => {
-          const li = document.createElement("li");
-          li.textContent = `${dinhDangThoiGian(bc.ngay_tao)} — ${bc.mo_ta}${bc.ten_nguoi_bao_cao ? ` (${bc.ten_nguoi_bao_cao})` : ""}`;
-          ul.appendChild(li);
-        });
-        hopSuCo.hidden = false;
-      }
-    } catch (_) {}
-  }
 }
 
 async function xacNhanGiaoHang() {

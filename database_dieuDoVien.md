@@ -17,7 +17,7 @@
 | `lich_chay_dinh_ky` | **Người 1** | **Chỉ đọc** — `quan_ly` thiết lập (UC-18) và tự bấm "Sinh chuyến" (UC-47); **không còn job nền** sinh chuyến. Điều độ viên chỉ nhận các chuyến đã sinh sẵn để gán xe (UC-44) |
 | `ve` | **Người 2** | **Không tự viết SQL** — chỉ gọi `ve_repository.tim_ve_da_thanh_toan_theo_chuyen(chuyen_id)` khi cần tìm vé bị ảnh hưởng lúc chuyến `da_huy` (UC-19) |
 | `lich_su_hoan_tien` | **Người 5** | **Không chạm** — điều độ viên chỉ gọi `hoan_tien_service.tao_hoan_tien(ve_id, ly_do)`, không tự insert |
-| `thong_bao` | Hạ tầng dùng chung (người 1 dựng `websocket_manager`) | Chỉ gọi `broadcast(...)`, không tự viết SQL cho bảng này |
+| `thong_bao` | Hạ tầng dùng chung (người 1 dựng `websocket_manager`) | Chỉ gọi `broadcast_sync(...)` / `thong_bao_khach_service.gui(...)`, không tự viết SQL cho bảng này. Trang Gán xe tự cập nhật qua chủ đề `tuyen:<id>` (`ARCHITECTURE.md` mục 6.1) |
 
 **2. Migration.** Các bảng danh mục (`khu_vuc`, `diem_don_tra`, `tuyen`, `tuyen_diem_don_tra`, `loai_xe`, `xe`, `xe_nhan_su`, `lich_chay_dinh_ky`) đã do Trưởng nhóm tạo trong migration thật; **không còn migration tạm** nào (bản nháp cũ nhắc tới `..._tam_thoi.sql` đã bỏ). `chuyen_xe` đã được mở rộng thêm `loai_xe_id`, `lich_chay_dinh_ky_id`, `chieu`, `ma` — xem mục 4.
 

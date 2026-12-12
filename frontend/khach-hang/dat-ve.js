@@ -44,6 +44,7 @@ function dongHan() {
   datCho = null;
   chuyenXem = null;
   gheDangChon = new Set();
+  if (typeof ThoiGianThuc !== "undefined") ThoiGianThuc.boTheoDoi("so-do");
   modalSoDo.hidden = true;
   document.body.style.overflow = "";
   if (typeof capNhatGioHang === "function") capNhatGioHang();
@@ -116,6 +117,10 @@ async function moSoDo(chuyenId, gheChonSan = []) {
     const trong = new Set(ct.so_do_ghe.filter((g) => g.trang_thai === "trong").map((g) => g.ma_ghe));
     gheDangChon = new Set(gheChonSan.filter((g) => trong.has(g)));
     veSoDo();
+    // Real-time: người khác giữ / mua / trả ghế trên chuyến này → tải lại sơ đồ ngầm (đang mở hộp hỏi thoát thì đợi)
+    if (typeof ThoiGianThuc !== "undefined") {
+      ThoiGianThuc.theoDoi("so-do", [`chuyen:${chuyenId}`], taiLaiSoDoNgam, { ban: () => !!modalSoDo.querySelector(".tc-xn") });
+    }
   } catch (err) {
     noiDungSoDo.innerHTML = `<div class="tc-trong tc-trong--loi"><strong>Chưa tải được sơ đồ ghế</strong>${esc(err.message)}</div>`;
   }
@@ -261,6 +266,25 @@ function veLoTrinh(lt) {
       <button type="button" class="tc-btn tc-btn--chinh" id="btn-lo-trinh-quay-lai">Quay lại chọn ghế</button>
     </div>`;
   document.getElementById("btn-lo-trinh-quay-lai").addEventListener("click", () => veSoDo());
+}
+
+// Real-time: chỉ tải lại khi đang ở bước ① (sơ đồ ghế) — đã giữ ghế (bước ②③) thì ghế là của mình, không cần.
+// Ghế đang chọn mà vừa có người khác lấy → bỏ khỏi lựa chọn và báo rõ.
+async function taiLaiSoDoNgam() {
+  if (modalSoDo.hidden || !chuyenXem || datCho || !document.getElementById("tc-khu-ghe")) return;
+  const id = chuyenXem.id;
+  let ct;
+  try {
+    ct = await apiGet(`/chuyen/${id}/so-do-ghe?diem_di_id=${lanTim.di.id}&diem_den_id=${lanTim.den.id}`);
+  } catch (_) {
+    return; // lỗi mạng: giữ nguyên sơ đồ đang thấy
+  }
+  if (!chuyenXem || chuyenXem.id !== id || datCho || !document.getElementById("tc-khu-ghe")) return; // đã chuyển bước / đóng
+  chuyenXem = ct;
+  const trong = new Set(ct.so_do_ghe.filter((g) => g.trang_thai === "trong").map((g) => g.ma_ghe));
+  const mat = [...gheDangChon].filter((g) => !trong.has(g));
+  mat.forEach((g) => gheDangChon.delete(g));
+  veSoDo(mat.length ? `Ghế ${mat.join(", ")} vừa có người khác đặt — đã bỏ khỏi lựa chọn của bạn` : "");
 }
 
 // ----- Bước 1: chọn ghế (chưa khóa gì) -----

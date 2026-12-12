@@ -186,14 +186,6 @@ class GoiYKhachResponse(BaseModel):
     lan_cuoi: datetime
 
 
-class BaoCaoSuCoHangResponse(BaseModel):
-    id: UUID
-    mo_ta: str
-    ten_nguoi_bao_cao: str | None = None
-    ngay_tao: datetime
-    loai: str = "hu_hong"
-
-
 class GanVanPhongCanBoRequest(BaseModel):
     van_phong_id: UUID
 
@@ -244,7 +236,6 @@ class DonHangResponse(BaseModel):
     thoi_gian_den_diem_nhan: datetime | None = None
     da_thong_bao_nguoi_nhan: bool = False
     co_canh_bao_cho_lau: bool = False
-    so_bao_cao_su_co: int = 0
     so_lan_chinh_sua: int = 0
     trang_thai_khieu_nai: str | None = None  # 'cho_chi' / 'hoan_tat' khi đơn có biên bản khiếu nại (KHIEU_NAI_DON_HANG_GUI.md)
 
@@ -326,8 +317,6 @@ class DonHangChoChatResponse(BaseModel):
     mo_ta_hang: str | None = None
     so_kien: int = 1
     ngay_tao: datetime
-    so_bao_hu_hong: int = 0
-    so_bao_that_lac: int = 0
 
 
 class DonHangChoDoResponse(BaseModel):
@@ -340,8 +329,6 @@ class DonHangChoDoResponse(BaseModel):
     mo_ta_hang: str | None = None
     so_kien: int = 1
     ngay_tao: datetime | None = None
-    so_bao_hu_hong: int = 0
-    so_bao_that_lac: int = 0
 
 
 class DonHangHoanTacResponse(BaseModel):
@@ -352,14 +339,7 @@ class DonHangHoanTacResponse(BaseModel):
     ten_nguoi_nhan: str
     can_nang_kg: float
     loai: Literal["chat", "do"]
-    so_bao_hu_hong: int = 0
-    so_bao_that_lac: int = 0
 
 
 class XacNhanChatHangRequest(BaseModel):
     chuyen_id: str
-
-
-class BaoSuCoHangRequest(BaseModel):
-    mo_ta: str
-    loai: Literal["hu_hong", "that_lac"] = "hu_hong"

@@ -31,7 +31,7 @@ const CHI_SO_TRONG_KY = [
   ["tb_gio_cho_xep_xe", "Thời gian chờ xếp xe TB (giờ)"],
   ["so_don_huy", "Đơn hủy"],
   ["so_don_bi_sua", "Đơn phải sửa thông tin"],
-  ["so_bao_cao_su_co", "Báo cáo sự cố hàng"],
+  ["so_bien_ban_khieu_nai", "Biên bản khiếu nại (hàng nhận về)"],
 ];
 const CHI_SO_TIEN = [
   ["tien_cuoc_gui_tra_truoc", "Cước người gửi trả trước"],
@@ -147,9 +147,6 @@ function taoWorkbookThongKe(XLSX, s, nguoiXuat, thoiDiem) {
     [],
     [_oChu("LÝ DO HỦY"), _oChu("Số đơn"), _oChu("Tiền hoàn (VNĐ)")],
     ...phanBo.huy_theo_ly_do.map(x => [_oChu(LY_DO_HUY[x.ly_do_huy] || x.ly_do_huy), _o("so_don", x.so_don), _o("tien_hoan", x.tien_hoan)]),
-    [],
-    [_oChu("SỰ CỐ HÀNG"), _oChu("Số báo cáo")],
-    ...phanBo.su_co_theo_loai.map(x => [_oChu(x.loai === "that_lac" ? "Thất lạc" : "Hư hỏng"), _o("so", x.so_bao_cao)]),
   ], [36, 12, 18]), "Phân bổ");
 
   return { wb, tenFile: `thong-ke-gui-hang_${ky.slug}.xlsx` };

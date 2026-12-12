@@ -1,5 +1,7 @@
 # Hàng gửi khi chuyến bị hủy giữa đường — tài liệu để nhóm chốt
 
+> **Ghi chú 12/12/2026:** UC-28 (phụ xe báo thất lạc / hư hỏng) **đã bỏ** — các chỗ dưới đây nhắc "báo thất lạc theo UC-28" nay hiểu là: hàng thiếu / hỏng được xử lý bằng biên bản khiếu nại ở văn phòng gửi hàng (`KHIEU_NAI_DON_HANG_GUI.md`).
+
 > **Trạng thái: CHƯA CHỐT.** Tài liệu này liệt kê các trường hợp và đề xuất phương án để nhóm thảo luận.
 > Khi nhóm chốt xong, nội dung sẽ được chép vào `NGHIEP_VU_GUI_HANG.md` (ký hiệu 🆕) và các quyết định ghi vào mục 6 dưới đây.
 >

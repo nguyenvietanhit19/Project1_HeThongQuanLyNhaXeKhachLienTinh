@@ -187,8 +187,8 @@ Hỗ trợ tại quầy (đã có trong code): gợi ý tên khách quen theo S�
 
 | Vai trò | Liên quan tới gửi hàng |
 |---|---|
-| Phụ xe | Chất hàng (UC-26), dỡ hàng (UC-27), báo thất lạc/hư hỏng (UC-28) — tự quyết đơn nào lên xe. Đơn đã hủy tự biến mất khỏi danh sách chờ chất |
-| `quan_ly` | Cấu hình danh mục loại hàng / hàng cấm; **chỉ xem** đơn, hàng đến, hàng tồn, thống kê (không tạo/giao/hủy); nhận báo cáo hàng tồn để thanh lý; nhận báo cáo sự cố hàng |
+| Phụ xe | Chất hàng (UC-26), dỡ hàng (UC-27) — tự quyết đơn nào lên xe. **Không** báo thất lạc / hư hỏng (UC-28 đã bỏ 12/12/2026). Đơn đã hủy tự biến mất khỏi danh sách chờ chất |
+| `quan_ly` | Cấu hình danh mục loại hàng / hàng cấm; **chỉ xem** đơn, hàng đến, hàng tồn, thống kê (không tạo/giao/hủy); nhận báo cáo hàng tồn để thanh lý; xem biên bản khiếu nại hàng thiếu / hỏng |
 | `quan_ly_nhan_su` | Tạo/khóa tài khoản nhân viên gửi hàng (UC-36: chọn văn phòng lúc tạo, mật khẩu ban đầu mặc định, nhân viên đổi sau khi đăng nhập); đổi văn phòng khi điều chuyển (chưa có code); xem thống kê. `quan_ly` cũng tạo/đổi được |
 | Kế toán | **Không liên quan.** Hoàn tiền hủy đơn hàng trả tiền mặt ngay tại quầy, khác luồng hoàn tiền vé (UC-22) |
 | Điều độ viên | Không theo dõi khối lượng hàng (đã bỏ từ thiết kế lại 16/09) |
@@ -208,7 +208,7 @@ Hỗ trợ tại quầy (đã có trong code): gợi ý tên khách quen theo S�
 | UC-25 | Xử lý hàng quá hạn lưu kho *(gồm cơ chế UC-46 cũ)* | ❌ | ❌ | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ |
 | UC-26 | Xác nhận chất hàng lên xe | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | UC-27 | Xác nhận dỡ hàng khỏi xe | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| UC-28 | Báo thất lạc/hư hỏng hàng | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| UC-28 | ~~Báo thất lạc/hư hỏng hàng~~ (đã bỏ 12/12/2026) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | UC-39 | Xem thống kê doanh thu/vận hành | ❌ | ✅ (chuyến mình) | — | ✅ (vé, điểm mình) | ✅ (hàng, điểm mình) | ✅ (điểm/tuyến mình) | ❌ | ✅ (toàn hệ thống) | ✅ (toàn hệ thống) |
 | 🆕 UC-54 | Hủy đơn gửi hàng (hoàn cước trả trước tại quầy) | ❌ | ❌ | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ |
 
@@ -264,11 +264,11 @@ Hỗ trợ tại quầy (đã có trong code): gợi ý tên khách quen theo S�
 
 **Nhánh kèm theo — job tự động (UC-46 cũ)**: actor là hệ thống. Đơn `cho_lay` đủ 7 ngày kể từ lúc tới điểm nhận → bật cờ cảnh báo, nhắc nhân viên (nội dung nhắc tùy đã/chưa báo được người nhận). Đủ 14 ngày → chuyển hàng tồn, nhắc liên hệ người gửi. **Không có nhánh nào tự hủy hay thanh lý.**
 
-### 8.5. UC-26, UC-27, UC-28 (phụ xe — tóm tắt)
+### 8.5. UC-26, UC-27 (phụ xe — tóm tắt; UC-28 đã bỏ)
 
 - **UC-26 Chất hàng lên xe**: chuyến chưa khởi hành/đang chạy, đang đứng tại điểm gửi. Phụ xe xem đơn chờ cùng tuyến, cùng chiều, tại điểm đang đứng (cũ trước), tự chọn đơn chất lên → gán chuyến, `da_len_xe`. Đơn không chọn giữ nguyên chờ chuyến sau.
 - **UC-27 Dỡ hàng**: xe tới đúng điểm nhận của đơn → xác nhận dỡ → `cho_lay`, ghi thời điểm tới (mốc tính 7/14 ngày), thông báo nhân viên văn phòng nhận gọi báo người nhận.
-- **UC-28 Báo thất lạc/hư hỏng**: ghi báo cáo, chuyển thông báo tới nhân viên gửi hàng (văn phòng gửi nếu chưa lên xe, văn phòng nhận nếu đã lên xe) và `quan_ly`. Không đổi trạng thái đơn, không chặn UC-26/27.
+- **UC-28 Báo thất lạc/hư hỏng — ĐÃ BỎ (12/12/2026, Vanh):** phụ xe không báo trên hệ thống nữa. Hàng thiếu / hỏng bên trong kiện do người nhận khiếu nại tại văn phòng nhận (mục 5.6, `KHIEU_NAI_DON_HANG_GUI.md`).
 
 ### 8.6. UC-39. Xem thống kê (phần nhân viên gửi hàng)
 

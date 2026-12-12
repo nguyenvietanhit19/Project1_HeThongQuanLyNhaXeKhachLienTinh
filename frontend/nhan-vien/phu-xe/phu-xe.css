@@ -66,7 +66,7 @@ body.phu-xe-page {
 }
 
 /* Nút "quay lại" — dạng viên thuốc để nhìn ra là nút bấm, không phải chữ trang trí.
-   Chuyến-đang-chạy → danh sách chuyến; báo thất lạc → về lại chuyến đang xử lý. */
+   Chuyến-đang-chạy → danh sách chuyến. */
 .topbar .back-link {
   display: inline-flex;
   align-items: center;
@@ -2202,7 +2202,6 @@ body[data-phan] .tab-tren-xe { display: none; }   /* mỗi phần chỉ có 1 da
 .hang-o--chat { --hang-mau: #f5a623; background: #fffaf0; }
 .hang-o--do { --hang-mau: #e5484d; background: #fff6f6; }
 .hang-o--tren { --hang-mau: #7a5cc7; background: #faf8ff; }
-.hang-o--suco { border-color: #e5484d; }
 .hang-o > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hang-o__ma { font-size: 12px; font-weight: 800; letter-spacing: 0.02em; color: var(--color-text-muted); }
 .hang-o__nguoi { font-size: 15px; font-weight: 800; }

@@ -185,9 +185,6 @@ class HangHoaResponse(BaseModel):
     ngay_tao: datetime | None = None
     diem_gui_id: str | None = None
     diem_nhan_id: str | None = None
-    so_bao_cao_su_co: int = 0
-    so_bao_hu_hong: int = 0
-    so_bao_that_lac: int = 0
 
 
 class ThongTinChuyenResponse(BaseModel):
@@ -250,16 +247,8 @@ class LichSuTrangThaiDonResponse(BaseModel):
     ten_nguoi_thuc_hien: str | None = None  # None = hệ thống tự chuyển
 
 
-class BaoCaoSuCoHangResponse(BaseModel):
-    id: str
-    mo_ta: str
-    ngay_tao: datetime
-    ten_nguoi_bao_cao: str | None = None
-    loai: str = "hu_hong"
-
-
 class ChiTietDonHangResponse(BaseModel):
-    """Thông tin đầy đủ 1 đơn hàng + các mốc đổi trạng thái + báo cáo thất lạc/hư hỏng."""
+    """Thông tin đầy đủ 1 đơn hàng + các mốc đổi trạng thái."""
 
     id: str
     ma_van_don: str
@@ -281,7 +270,6 @@ class ChiTietDonHangResponse(BaseModel):
     bien_so_xe: str | None = None
     thoi_gian_den_diem_nhan: datetime | None = None
     lich_su_trang_thai: list[LichSuTrangThaiDonResponse]
-    bao_cao_su_co: list[BaoCaoSuCoHangResponse]
 
 
 class DongNghiepResponse(BaseModel):

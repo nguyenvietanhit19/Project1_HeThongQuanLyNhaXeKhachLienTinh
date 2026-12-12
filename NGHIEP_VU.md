@@ -13,7 +13,7 @@ Một nhà xe khách liên tỉnh vận hành nhiều **tuyến cố định** (
 1. **Không bán trùng ghế** khi nhiều khách cùng thao tác một lúc (race condition khi đặt vé).
 2. **Không xếp chồng lịch** xe/tài xế/phụ xe giữa các chuyến, và **vị trí xe phải liên tục** giữa 2 chuyến kế tiếp (xe chạy A→B thì chuyến sau chỉ có thể xuất phát từ B).
 3. **Bán vé theo chặng trên cùng 1 chuyến** — 1 chuyến A→C thật ra đi qua nhiều điểm đón/trả trung gian (VD A→B→C); phải bán được vé A→C, A→B, và B→C **trên cùng những chỗ ngồi**, miễn hành trình của 2 vé không giẫm lên nhau trên xe.
-4. **Xử lý phát sinh vận hành thực tế**: xe hỏng giữa đường, xe hỏng trước giờ chạy, tài xế nghỉ đột xuất, khách không lên xe (no-show). **Chuyến đã lên lịch luôn chạy, không hủy vì lý do ít khách** dù chỉ bán được 1 vé hay không vé nào — đảm bảo uy tín, khách đặt vé luôn tin tưởng chuyến sẽ chạy đúng giờ. **Kể cả khi xe hỏng trước giờ chạy hoặc giữa đường do lỗi nhà xe mà chưa xử lý được kịp, chuyến cũng chỉ hoãn/chờ để tiếp tục tìm xe, LUÔN tìm được cuối cùng, không bao giờ hủy toàn bộ** (mục 3.3, mục 4) — vé được xem như 1 cam kết chắc chắn với khách, đặc biệt quan trọng vào dịp cao điểm khi khách không còn lựa chọn nào khác (nhà xe khác cũng hết vé) nếu bị hủy hẳn. Chỉ **sự cố khách quan giữa đường** (thiên tai, sạt lở...) mới có khả năng thực sự không thể hoàn thành (mục 4).
+4. **Xử lý phát sinh vận hành thực tế**: xe hỏng giữa đường, xe hỏng trước giờ chạy, tài xế nghỉ đột xuất, khách không lên xe (no-show). **Chuyến đã lên lịch luôn chạy, không hủy vì lý do ít khách** dù chỉ bán được 1 vé hay không vé nào — đảm bảo uy tín, khách đặt vé luôn tin tưởng chuyến sẽ chạy đúng giờ. **Kể cả khi xe hỏng trước giờ chạy hoặc giữa đường do lỗi nhà xe mà chưa xử lý được kịp, chuyến cũng chỉ hoãn/chờ để tiếp tục tìm xe, LUÔN tìm được cuối cùng, không bao giờ hủy toàn bộ** (mục 3.3, mục 4) — vé được xem như 1 cam kết chắc chắn với khách, đặc biệt quan trọng vào dịp cao điểm khi khách không còn lựa chọn nào khác (nhà xe khác cũng hết vé) nếu bị hủy hẳn. Chỉ **bất khả kháng** (thiên tai, sạt lở...) mới có khả năng thực sự không thể hoàn thành: giữa đường thì hủy cho xe quay về (mục 4); **chưa khởi hành mà đường không đi được thì điều độ viên được hủy chuyến trước giờ chạy** (chốt 12/12/2026, mục 3.3).
 5. **Tiền**: giữ chỗ có thời hạn trước khi thanh toán (hủy tự do nếu chưa trả tiền), giá vé tính theo cặp điểm đi/điểm đến (không đổi theo điểm đón/trả cụ thể), **vé đã thanh toán không hủy/không đổi để lấy lại tiền** — chỉ hoàn 100% trong 3 trường hợp ngoại lệ: chuyến hoãn trước giờ chạy, chuyến gặp sự cố do lỗi nhà xe giữa đường, hoặc sự cố khách quan giữa đường thực sự không thể hoàn thành (mục 7).
 
 ---
@@ -104,6 +104,11 @@ Thực tế vận hành: mỗi xe có **biên chế cố định** — đúng **
   - `quan_ly` chỉ can thiệp trực tiếp khi thay đổi biên chế **cố định lâu dài** (`loai = co_dinh` — VD nhân viên nghỉ việc hẳn, cần biên chế lại xe với người mới hoàn toàn), không phải các thay đổi `tam_thoi` mang tính phản ứng nhanh hàng ngày.
 
 ### 3.3. Vị trí xe — ràng buộc nối chuyến
+
+> **Bổ sung 12/12/2026 (Vanh) — chuyến sau của xe vừa bị hủy cho quay về:** VD chuyến xuôi Hà Nội → Bắc Hà bị hủy giữa đường vì sạt lở, xe quay về Hà Nội; chuyến ngược 06:00 sáng hôm sau xuất phát ở Bắc Hà vẫn gán xe đó. Hệ thống **báo khẩn (đỏ)** cho điều độ viên: "Xe … đã quay về Hà Nội sau khi hủy chuyến … — không chạy được chuyến … từ Bắc Hà: đổi xe, báo hoãn hoặc hủy chuyến". Hệ thống **chỉ báo, không tự đổi xe hay tự hủy**. Điều độ viên chọn:
+> - Đường vẫn chạy được (thông lại, hoặc có đường khác) → **xe khác (đang ở Bắc Hà) chạy thay**; chưa có xe thì **báo hoãn**.
+> - Đường vẫn không đi được → **Hủy chuyến (bất khả kháng)** trước giờ chạy: **chỉ điều độ viên**, bắt buộc ghi lý do; vé đã trả tiền **hoàn 100%** (`bat_kha_khang_khong_hoan_thanh`), vé giữ chỗ chưa trả tiền bị hủy, khách được báo; **đơn hàng đã chất lên xe trả về văn phòng gửi**, ở trạng thái chờ xếp xe để đi chuyến sau. Các chuyến khác của xe **không tự hủy theo** — chuyến nào không chạy được thì hủy từng chuyến.
+> - **Ai được báo khi hủy chuyến** (cả hủy trước giờ chạy lẫn hủy giữa đường cho xe quay về, chốt 12/12/2026): khách có tài khoản (vé hoàn / vé giữ chỗ bị hủy); phụ xe của xe; **nhân viên quầy vé ở từng điểm đón** (kèm danh sách khách **không có tài khoản** — mua tại quầy / hotline — gồm tên, SĐT, ghế, mã vé để gọi báo; điểm đón không có quầy thì báo quầy của văn phòng đã thu tiền, không có ai thì ghi vào thông báo cho quản lý); **quản lý** (tóm tắt: lý do, người hủy, số vé hoàn + tổng tiền, hàng); **kế toán** (vé chưa hoàn tự động được qua VNPay, chờ chuyển khoản); **nhân viên gửi hàng văn phòng nhận** của đơn đang trên xe (đơn sẽ không tới) — hủy giữa đường thì báo cả **văn phòng gửi** (hàng được chở về); văn phòng gửi có hàng đã chất bị trả về (hủy trước giờ chạy); **điều độ viên khác** cùng phụ trách tuyến (không báo lại chính người hủy).
 
 Một xe không "dịch chuyển tức thời" — chuyến tiếp theo gán cho 1 xe **bắt buộc phải xuất phát đúng từ nơi xe đó đang/sẽ có mặt**, không phải xuất phát từ điểm gốc hay bất kỳ điểm nào điều độ viên muốn.
 
@@ -250,6 +255,7 @@ da_thanh_toan   ← từ đây KHÔNG còn đường quay lại het_han/hủy do
 - Khách mua tại quầy (`nhan_vien_quay_ve`) đi thẳng `giu_cho` → `da_thanh_toan` gần như ngay lập tức, không áp dụng hạn giữ chỗ nào ở trên (tiền mặt trả ngay tại chỗ).
 - **Điểm đón/trả hợp lệ**: `diem_don`/`diem_tra` phải nằm trong tập điểm của đúng tuyến chuyến đó chạy qua (`tuyen_diem_don_tra`), `diem_don` phải có `loai = 'van_phong'`, và `diem_don` phải đứng trước `diem_tra` theo `thu_tu` — Service chặn nếu khách gửi lên cặp điểm không hợp lệ (ví dụ điểm trả đứng trước điểm đón, điểm không thuộc tuyến, hoặc chọn điểm đón là `diem_dung`).
 
+- **Sơ đồ ghế tự cập nhật (từ 12/12/2026):** khi khách khác (online hoặc tại quầy) giữ / mua / trả ghế trên cùng chuyến, sơ đồ đang mở tự làm mới, không cần tải lại trang. Ghế khách đang bôi đen mà vừa bị người khác khóa thì tự bỏ chọn và báo "Ghế … vừa có người khác đặt". Chỉ là tiện ích hiển thị — **chốt chặn bán trùng vẫn là bước khóa ghế ở "Tiếp tục"** như trên. Cơ chế kỹ thuật: `ARCHITECTURE.md` mục 6.1.
 ---
 
 ## 7. Chính sách hoàn tiền
@@ -279,6 +285,8 @@ da_thanh_toan   ← từ đây KHÔNG còn đường quay lại het_han/hủy do
 ---
 
 ## 8. Luồng nghiệp vụ theo vai trò
+
+> **Màn hình tự cập nhật (từ 12/12/2026):** các màn hình nhiều người cùng thao tác tự làm mới khi dữ liệu đổi — sơ đồ ghế (khách, quầy), danh sách lượt vé ở quầy, trang Gán xe của điều độ viên, màn chuyến đang chạy của phụ xe, các tab Hàng đến / Hàng chờ lâu / Đơn gửi đi của gửi hàng. Đang mở hộp thoại hoặc đang gõ thì đợi xong mới làm mới. Thông báo (chuông) vẫn như cũ.
 
 ### 8.1. Khách hàng (`khach_hang`)
 
@@ -447,7 +455,7 @@ Ngoài chở khách, nhà xe còn nhận gửi hàng hóa độc lập — ngư�
 - **Giá cước KHÔNG tính tự động** (khác hẳn `gia_ve` — mục 3.1, vốn cố định do `quan_ly` cấu hình): `nhan_vien_gui_hang` **tự nhập tay** `gia_cuoc` trực tiếp khi tạo đơn, dựa trên kinh nghiệm về cân nặng/kích thước/loại hàng/điểm đến — hệ thống chỉ lưu lại đúng số nhân viên nhập, không có công thức hay bảng giá nào ràng buộc/gợi ý.
 - **Chi tiết hàng** (`mo_ta_hang`, chốt 09/12/2026): ngoài loại hàng, nhân viên **bắt buộc** ghi bên trong có gì (VD "2 thùng quần áo, 1 đôi giày", 2–200 ký tự) — có nút gợi ý nhanh theo loại hàng, bấm là chèn vào ô, vẫn sửa được. Chi tiết hàng hiện ở danh sách đơn, hàng đến, biên nhận, nhãn dán, màn phụ xe; tìm đơn được theo chi tiết hàng. Sửa được như tên / SĐT khi đơn chưa giao, chưa hủy (không cần lý do, có nhật ký, văn phòng còn lại được báo). Đơn tạo trước ngày này để trống.
 - **Số kiện và giấy tờ in** (`so_kien`, chốt 09/12/2026): khách gửi nhiều thùng / bao trong 1 đơn thì nhân viên nhập **số kiện** (1–99, mặc định 1). In **biên nhận** (đưa người gửi: mã vận đơn + mã QR, giờ gửi, văn phòng gửi kèm địa chỉ / SĐT, **nhân viên tiếp nhận**, văn phòng nhận kèm địa chỉ / SĐT, tuyến, người gửi / nhận, hàng hóa + số kiện, cước, **hotline nhà xe**) và **mỗi kiện 1 nhãn dán** "KIỆN i/N" cùng mã vận đơn (nơi đến, gửi từ văn phòng nào lúc nào, người nhận, hàng hóa, cước COD; hàng dễ vỡ / đông lạnh có dòng cảnh báo xếp dỡ in to). Lúc giao, nhân viên xác nhận người nhận đã kiểm đủ N kiện; phiếu bàn giao ghi số kiện. **Mã QR thay mã vạch** (chốt 09/12/2026): biên nhận, nhãn từng kiện, phiếu bàn giao, phiếu hủy chỉ in QR chứa đường dẫn `https://project1-he-thong-quan-ly-nha-xe-kh.vercel.app/khach-hang/tra-cuu-don.html?ma=<mã vận đơn>` — khách / người nhận quét bằng camera điện thoại để xem hành trình đơn (trang công khai, không có tên / SĐT / cước); nhân viên dùng máy quét 2D thì ô "Quét hoặc gõ mã vận đơn" (tab Hàng đến) tự tách mã từ đường dẫn, không có máy 2D thì gõ mã in chữ to cạnh QR. Số kiện không sửa được sau khi tạo (in lại nhãn sai số) — nhập nhầm thì hủy đơn tạo lại.
-- **Khiếu nại hàng thiếu / hỏng bên trong kiện** (chốt 09/12/2026): người nhận mang đủ video đóng hàng + mở hàng tới văn phòng nhận trong **72 giờ** kể từ lúc giao → gọi quản lý xử lý bên ngoài; **quản lý đồng ý, nhà xe nhận lỗi thì nhân viên gửi hàng mới lập biên bản** (không có bước quản lý xác nhận trong hệ thống) → hoàn 100% cước + đền bù thêm (đã thống nhất bên ngoài, nhập ngay lúc lập), **kế toán chuyển khoản một khoản gộp** (`ke_toan` bấm "đã chi"), không đụng két quầy. Thiếu video thì không lập biên bản, chỉ ghi lịch sử đơn. Bảng `khieu_nai_don_hang`, `lich_su_khieu_nai_don` (`DATABASE.md` 5.3b); chi tiết `KHIEU_NAI_DON_HANG_GUI.md`. Phần phụ xe báo hư hỏng (UC-28) và thiếu số kiện chưa đụng tới.
+- **Khiếu nại hàng thiếu / hỏng bên trong kiện** (chốt 09/12/2026): người nhận mang đủ video đóng hàng + mở hàng tới văn phòng nhận trong **72 giờ** kể từ lúc giao → gọi quản lý xử lý bên ngoài; **quản lý đồng ý, nhà xe nhận lỗi thì nhân viên gửi hàng mới lập biên bản** (không có bước quản lý xác nhận trong hệ thống) → hoàn 100% cước + đền bù thêm (đã thống nhất bên ngoài, nhập ngay lúc lập), **kế toán chuyển khoản một khoản gộp** (`ke_toan` bấm "đã chi"), không đụng két quầy. Thiếu video thì không lập biên bản, chỉ ghi lịch sử đơn. Bảng `khieu_nai_don_hang`, `lich_su_khieu_nai_don` (`DATABASE.md` 5.3b); chi tiết `KHIEU_NAI_DON_HANG_GUI.md`. Phụ xe báo hư hỏng (UC-28) đã bỏ 12/12/2026; thiếu số kiện chưa đụng tới.
 
 ### 10.2. Chất hàng lên xe — chọn tuyến trước, xác định chuyến cụ thể lúc xếp hàng thực tế
 
@@ -536,7 +544,7 @@ Trách nhiệm cụ thể theo từng vai trò đã mô tả tại đúng mục 
 | UC-25 | Xử lý hàng quá hạn lưu kho *(gồm cơ chế UC-46 cũ)* | ❌ | ❌ | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ |
 | UC-26 | Xác nhận chất hàng lên xe | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | UC-27 | Xác nhận dỡ hàng khỏi xe | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| UC-28 | Báo thất lạc/hư hỏng hàng | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| UC-28 | ~~Báo thất lạc/hư hỏng hàng~~ (đã bỏ 12/12/2026) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | UC-29 | Quản lý khu vực | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
 | UC-30 | Quản lý điểm đón/trả | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
 | UC-31 | Tạo tuyến | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
@@ -1140,7 +1148,7 @@ Khách lỗi nhà xe chờ tiếp thì **không hoàn** (vẫn được chở t�
   3. Với mỗi đơn đã chất xong ngoài thực tế → bấm xác nhận trên hệ thống.
   4. Hệ thống gán `chuyen_id` = chuyến này cho đơn đó, chuyển `da_len_xe`.
 - **Luồng rẽ nhánh**:
-  - Phát hiện hư hỏng ngay lúc chất hàng → xem UC-28 (không chặn luồng chính).
+  - Phát hiện hư hỏng ngay lúc chất hàng → không báo trên hệ thống (UC-28 đã bỏ); nếu người nhận thấy hàng thiếu / hỏng thì khiếu nại tại văn phòng nhận.
   - Đơn hàng không được chọn (hết chỗ, hoặc không xếp vừa) → giữ nguyên `cho_van_chuyen`, `chuyen_id` vẫn để trống, tiếp tục hợp lệ cho chuyến sau cùng tuyến — không cần thao tác gì thêm.
 - **Hậu điều kiện**: Đơn hàng được chọn chuyển `da_len_xe`, gắn đúng `chuyen_id`; đơn chưa được chọn vẫn `cho_van_chuyen`, chờ chuyến tiếp theo.
 
@@ -1152,10 +1160,12 @@ Khách lỗi nhà xe chờ tiếp thì **không hoàn** (vẫn được chở t�
   1. Xác nhận dỡ hàng khỏi xe.
   2. Đơn hàng chuyển `cho_lay`, ghi nhận thời điểm này (mốc bắt đầu tính 7/14 ngày cho UC-25, mục 10.3.1) — dẫn sang UC-24.
 - **Luồng rẽ nhánh**:
-  - Phát hiện thất lạc/hư hỏng lúc dỡ hàng → xem UC-28 (không chặn luồng chính).
+  - Phát hiện thất lạc/hư hỏng lúc dỡ hàng → không báo trên hệ thống (UC-28 đã bỏ); nếu người nhận thấy hàng thiếu / hỏng thì khiếu nại tại văn phòng nhận.
 - **Hậu điều kiện**: Đơn hàng `cho_lay`.
 
-### UC-28. Báo thất lạc/hư hỏng hàng
+### UC-28. Báo thất lạc/hư hỏng hàng — **ĐÃ BỎ (12/12/2026, Vanh)**
+
+> Phụ xe **không còn** báo thất lạc / hư hỏng hàng trên hệ thống. Hàng bị thiếu / hỏng bên trong kiện do **người nhận khiếu nại tại văn phòng nhận**, nhân viên gửi hàng lập biên bản (`KHIEU_NAI_DON_HANG_GUI.md`). Bảng `bao_cao_su_co_hang` giữ lại dữ liệu cũ nhưng không dùng nữa. Mô tả cũ bên dưới chỉ để tham khảo.
 
 - **Actor**: Phụ xe.
 - **Tiền điều kiện**: Phát hiện thất lạc/hư hỏng trong lúc UC-26 hoặc UC-27.

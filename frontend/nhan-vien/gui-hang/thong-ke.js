@@ -283,7 +283,6 @@ function renderSoLieu(tk) {
   const cu = k => (tr ? tr[k] : null);
   const kg = n => `${soVN(n)} kg`;
   const giaoTrong7 = phanTram(tk.so_don_giao_trong_7_ngay, tk.so_don_da_giao);
-  const suCo = (s.phanBo?.su_co_theo_loai || []).map(x => `${x.so_bao_cao} ${x.loai === "that_lac" ? "thất lạc" : "hư hỏng"}`).join(" · ");
   const conLai = tk.tong_don_gui_di - tk.so_don_huy;
   const coKieuNai = Number(tk.so_bien_ban_khieu_nai) || 0;
   $("tkKpi").innerHTML = [
@@ -298,9 +297,9 @@ function renderSoLieu(tk) {
           phu: tk.so_don_len_xe ? `trên ${tk.so_don_len_xe} đơn lên xe` : "",
           giaiThich: "Thời gian trung bình từ lúc tạo đơn tới lúc hàng được xếp lên xe, tính trên các đơn lên xe trong kỳ. Càng ngắn càng tốt." }),
         theSo({ nhan: "Đơn hủy", gt: tk.so_don_huy, cu: cu("so_don_huy"), hienThi: soVN, tot: "giam",
-          phu: [tk.so_don_bi_sua ? `${tk.so_don_bi_sua} đơn phải sửa` : "", suCo ? `sự cố: ${suCo}` : ""].filter(Boolean).join(" · "),
+          phu: tk.so_don_bi_sua ? `${tk.so_don_bi_sua} đơn phải sửa` : "",
           lop: tk.so_don_huy ? "tkq-the--canh" : "",
-          giaiThich: "Số đơn gửi đi bị hủy trong kỳ, tính theo ngày hủy. Dòng dưới: số đơn tiếp nhận trong kỳ phải sửa thông tin và số báo cáo sự cố hàng." }),
+          giaiThich: "Số đơn gửi đi bị hủy trong kỳ, tính theo ngày hủy. Dòng dưới: số đơn tiếp nhận trong kỳ phải sửa thông tin." }),
       ]),
     nhomThe("Hàng nhận về", "đơn gửi tới văn phòng này, người nhận tới lấy",
       "Các đơn có điểm nhận là văn phòng này: hàng từ văn phòng khác chở tới, người nhận đến quầy lấy.", [

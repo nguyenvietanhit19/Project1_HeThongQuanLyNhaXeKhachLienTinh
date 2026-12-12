@@ -14,7 +14,8 @@ _SELECT_CHUYEN = """
            xt.bien_so AS bien_so_xe_thuc_te, xt.trang_thai AS trang_thai_xe_thuc_te,
            c.co_canh_bao_xung_dot_vi_tri, c.loai_su_co, c.ly_do_su_co, c.ly_do_hoan, c.bao_xe_hong_luc, c.bao_xe_hong_mo_ta,
            c.gio_xac_nhan_xuat_phat, c.gio_hoan_thanh, c.dang_di_chuyen, c.gio_bat_dau_su_co, c.gio_dieu_xe_thay,
-           c.quay_ve_tu_luc, c.quay_ve_xong_luc,
+           c.quay_ve_tu_luc, c.quay_ve_xong_luc, c.huy_truoc_gio_chay_luc, c.ly_do_huy_truoc_gio_chay,
+           qv.ma AS ma_chuyen_quay_ve_truoc, qv.diem_id AS diem_quay_ve_id, qv.ten_diem AS ten_diem_quay_ve,
            CASE WHEN c.trang_thai = 'chua_khoi_hanh' THEN (
                SELECT c2.ma FROM chuyen_xe c2
                WHERE c2.trang_thai = 'gap_su_co' AND c2.id <> c.id
@@ -42,6 +43,21 @@ _SELECT_CHUYEN = """
         SELECT d.diem_don_tra_id AS diem_id, dd.ten FROM tuyen_diem_don_tra d JOIN diem_don_tra dd ON dd.id = d.diem_don_tra_id
         WHERE d.tuyen_id = c.tuyen_id ORDER BY d.thu_tu DESC LIMIT 1
     ) cuoi ON true
+    -- Chuyến gần nhất TRƯỚC đó của cùng xe (bỏ qua chuyến hủy trước giờ chạy — xe không đi): nếu đó là chuyến bị hủy giữa đường cho
+    -- xe quay về thì xe đã về lại điểm xuất phát của chuyến ấy (12/12/2026) → chuyến này phải xuất phát đúng ở đó, không thì cần xử lý.
+    LEFT JOIN LATERAL (
+        SELECT c2.ma, c2.quay_ve_tu_luc, dq.diem_don_tra_id AS diem_id, ddq.ten AS ten_diem
+        FROM chuyen_xe c2
+        JOIN LATERAL (
+            SELECT d.diem_don_tra_id FROM tuyen_diem_don_tra d WHERE d.tuyen_id = c2.tuyen_id
+            ORDER BY CASE WHEN c2.chieu = 'xuoi' THEN d.thu_tu ELSE -d.thu_tu END LIMIT 1
+        ) dq ON true
+        JOIN diem_don_tra ddq ON ddq.id = dq.diem_don_tra_id
+        WHERE c.trang_thai = 'chua_khoi_hanh' AND c2.id <> c.id AND c2.gio_khoi_hanh < c.gio_khoi_hanh
+          AND COALESCE(c2.xe_thuc_te_id, c2.xe_id) = COALESCE(c.xe_thuc_te_id, c.xe_id)
+          AND c2.huy_truoc_gio_chay_luc IS NULL
+        ORDER BY c2.gio_khoi_hanh DESC LIMIT 1
+    ) qv ON qv.quay_ve_tu_luc IS NOT NULL
 """
 
 _SELECT_XE = """
@@ -88,6 +104,39 @@ def danh_sach_chuyen_trong_cua_so(tu_thoi_diem, den_thoi_diem, tuyen_ids: list[s
                       WHERE chu_trinh_id IS NOT NULL AND trang_thai = 'chua_khoi_hanh'
                       GROUP BY chu_trinh_id
                       HAVING (MIN(gio_khoi_hanh) >= %s AND MIN(gio_khoi_hanh) < %s) OR bool_or(dang_hoan)
+                  )"""
+                + loc_tuyen
+                + " ORDER BY c.gio_khoi_hanh, c.chieu DESC",
+                tham_so,
+            )
+            return _thanh_list(cur, cur.fetchall())
+    finally:
+        release_connection(conn)
+
+
+def danh_sach_chuyen_theo_khoang(tu_thoi_diem, den_thoi_diem, tuyen_ids: list[str] | None) -> list[dict]:
+    """Trang Gán xe (sửa 12/12/2026): MỌI chuyến (mọi trạng thái — để điều độ viên quan sát cả chuyến đã qua giờ / đã chạy) của những chu
+    trình có chuyến đầu khởi hành trong [tu, den) (den None = không giới hạn về sau), cộng chu trình còn chuyến ĐANG HOÃN dù giờ đã qua.
+    Sắp theo giờ khởi hành."""
+    if tuyen_ids is not None and not tuyen_ids:
+        return []
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            tham_so: dict = {"tu": tu_thoi_diem, "den": den_thoi_diem}
+            loc_tuyen = ""
+            if tuyen_ids is not None:
+                loc_tuyen = " AND c.tuyen_id = ANY(%(tuyen_ids)s::uuid[])"
+                tham_so["tuyen_ids"] = tuyen_ids
+            cur.execute(
+                _SELECT_CHUYEN
+                + """
+                WHERE c.chu_trinh_id IN (
+                      SELECT chu_trinh_id FROM chuyen_xe
+                      WHERE chu_trinh_id IS NOT NULL
+                      GROUP BY chu_trinh_id
+                      HAVING (MIN(gio_khoi_hanh) >= %(tu)s AND (%(den)s::timestamptz IS NULL OR MIN(gio_khoi_hanh) < %(den)s::timestamptz))
+                          OR bool_or(dang_hoan AND trang_thai = 'chua_khoi_hanh')
                   )"""
                 + loc_tuyen
                 + " ORDER BY c.gio_khoi_hanh, c.chieu DESC",

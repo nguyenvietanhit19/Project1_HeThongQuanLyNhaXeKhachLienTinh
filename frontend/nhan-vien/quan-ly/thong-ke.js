@@ -39,7 +39,7 @@ const TRANG_THAI_DON = {
   cho_van_chuyen: "Chờ xếp xe", da_len_xe: "Đang trên xe", cho_lay: "Chờ lấy", da_giao: "Đã giao", qua_han_luu_kho: "Quá hạn lưu kho", da_huy: "Đã hủy",
 };
 const LOAI_SU_CO = { loi_nha_xe: "Lỗi nhà xe", loi_khach_quan: "Khách quan" };
-const SU_CO_HANG = { hu_hong: "Hư hỏng", that_lac: "Thất lạc" };
+const LOAI_KHIEU_NAI = { thieu_ben_trong: "thiếu hàng bên trong", hu_hong_ben_trong: "hỏng hàng bên trong" };
 const GIAY_TO = { bang_lai: "Bằng lái", giay_kham_suc_khoe: "Giấy khám sức khỏe" };
 
 // ===================================================================================================================
@@ -610,7 +610,8 @@ function veGuiHang(d) {
     theSo({ nhan: "Cước đã thu", gt: t.tien_hang, cu: tc.tien_hang, hienThi: rutGon, nhanCu: tien(tc.tien_hang), phu: tien(t.tien_hang), lop: "tkq-the--chinh" }),
     theSo({ nhan: "Đã giao", gt: h.da_giao, cu: hc.da_giao, hienThi: so, phu: h.da_giao ? `giao trung bình sau ${so(h.gio_giao_tb)} giờ` : "" }),
     theSo({ nhan: "Đơn bị hủy", gt: h.da_huy, cu: hc.da_huy, hienThi: so, tot: "giam", phu: `hoàn ${tien(t.hoan_hang)}` }),
-    theSo({ nhan: "Sự cố hàng", gt: h.su_co_hang, cu: hc.su_co_hang, hienThi: so, tot: "giam" }),
+    theSo({ nhan: "Khiếu nại hàng", gt: h.khieu_nai, cu: hc.khieu_nai, hienThi: so, tot: "giam",
+      phu: h.khieu_nai ? `bồi hoàn ${tien(h.tien_boi_hoan_khieu_nai)}` : "" }),
     theSo({ nhan: "Thu hộ chưa thu", gt: h.tien_cod_chua_thu, hienThi: rutGon, tot: null, phu: `${so(h.cod_chua_thu)} đơn, tính tới hiện tại` }),
   ].join("");
   const hienTai = `<div class="tkq-dai">
@@ -640,7 +641,7 @@ function veGuiHang(d) {
         { ten: "Trạng thái", fn: (r) => TRANG_THAI_DON[r.trang_thai] || r.trang_thai }, { ten: "Số đơn", k: "so_don", kieu: "so" },
         { ten: "Tỷ trọng", fn: (r) => tyLe(r.so_don, h.don_tao), kieu: "pt" },
       ], [...d.theo_trang_thai].sort((a, b) => Object.keys(TRANG_THAI_DON).indexOf(a.trang_thai) - Object.keys(TRANG_THAI_DON).indexOf(b.trang_thai)))
-        + (d.su_co_theo_loai.length ? `<div class="tkq-dai tkq-dai--duoi">${d.su_co_theo_loai.map((r) => chip(`Sự cố ${(SU_CO_HANG[r.loai] || r.loai).toLowerCase()}`, so(r.so_vu), "nguy")).join("")}</div>` : ""))}
+        + (d.khieu_nai_theo_loai.length ? `<div class="tkq-dai tkq-dai--duoi">${d.khieu_nai_theo_loai.map((r) => chip(`Khiếu nại ${LOAI_KHIEU_NAI[r.loai] || r.loai}`, so(r.so_vu), "nguy")).join("")}</div>` : ""))}
     </div>`;
 }
 

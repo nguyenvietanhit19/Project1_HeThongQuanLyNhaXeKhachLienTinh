@@ -26,7 +26,8 @@ class ChuyenTrongChuTrinh(BaseModel):
 class CanChuY(BaseModel):
     """Một việc điều độ viên cần xử lý ở chu trình."""
 
-    ma: Literal["dang_hoan", "chua_gan_sap_toi", "xe_hong", "xe_thieu_nhan_su", "xe_goc_san_sang", "canh_bao_vi_tri", "xe_dang_su_co"]
+    ma: Literal["dang_hoan", "chua_gan_sap_toi", "xe_hong", "xe_thieu_nhan_su", "xe_goc_san_sang", "canh_bao_vi_tri", "xe_dang_su_co",
+              "xe_quay_ve_sai_diem"]
     muc_do: Literal["khan", "canh_bao", "thong_tin"]
     noi_dung: str
     ma_chuyen: str | None = None  # chuyến liên quan
@@ -43,6 +44,35 @@ class ChuTrinhResponse(BaseModel):
     trang_thai_gan: Literal["chua_gan", "mot_phan", "da_gan"]
     can_chu_y: list[CanChuY] = []
     cac_chuyen: list[ChuyenTrongChuTrinh]
+    con_chuyen_chua_chay: bool = True  # False = mọi chuyến đã xuất phát / xong / hủy — chỉ để quan sát (trang Gán xe, 12/12/2026)
+
+
+class ViecCanChuY(CanChuY):
+    """1 việc ở mục "Cần chú ý" của trang Gán xe, kèm chu trình / chuyến để bấm tới."""
+
+    chu_trinh_id: UUID
+    ten_tuyen: str
+    chuyen_id: UUID | None = None
+
+
+class LoaiXeLoc(BaseModel):
+    id: UUID
+    ten: str
+
+
+class TrangChuTrinhResponse(BaseModel):
+    """GET /dieu-do/danh-sach-chu-trinh: 1 trang chu trình theo đoạn ngày + số đếm từng chip + việc cần chú ý của cả khoảng."""
+
+    cac_chu_trinh: list[ChuTrinhResponse]
+    tong: int
+    trang: int
+    so_dong: int
+    dem_tinh_trang: dict[str, int]
+    so_chua_gan: int
+    loai_xe: list[LoaiXeLoc]
+    viec_can_chu_y: list[ViecCanChuY]
+    tu_ngay: date
+    den_ngay: date | None = None
 
 
 class SuCoDangXayRa(BaseModel):
@@ -273,6 +303,8 @@ class TheChuyenDieuHanh(BaseModel):
     gio_dieu_xe_thay: datetime | None = None  # gặp sự cố: đã điều xe thay lúc (xe thay đang tới) — không điều thêm
     du_gio_hoan: bool = False  # lỗi nhà xe, xe dừng ≥ 2 tiếng → khách được hủy vé nhận hoàn 100%
     quay_ve_tu_luc: datetime | None = None  # chuyến đã hủy (khách quan), xe đang quay về trả khách / hàng
+    huy_truoc_gio_chay_luc: datetime | None = None  # chuyến bị hủy TRƯỚC giờ chạy do bất khả kháng (12/12/2026)
+    ly_do_huy_truoc_gio_chay: str | None = None
     quay_ve_xong_luc: datetime | None = None
     bao_xe_hong_luc: datetime | None = None  # phụ xe đang báo xe hỏng (chưa xuất phát)
     bao_xe_hong_mo_ta: str | None = None

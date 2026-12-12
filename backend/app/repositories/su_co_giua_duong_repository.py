@@ -217,6 +217,57 @@ def huy_chuyen_quay_ve(chuyen_id: str) -> tuple[list[dict], int, int]:
         release_connection(conn)
 
 
+def huy_truoc_gio_chay(chuyen_id: str, ly_do: str, nguoi_dung_id: str) -> tuple[list[dict], int, list[dict]]:
+    """Hủy chuyến CHƯA KHỞI HÀNH do bất khả kháng (VD thiên tai chặn đường) — 1 giao dịch:
+    - chuyến chua_khoi_hanh → da_huy, ghi lúc hủy + lý do, bỏ hoãn / báo xe hỏng (xe chưa chạy nên không có "quay về");
+    - vé đã trả tiền (kể cả khách đã được xác nhận lên xe tại điểm đầu) → yêu cầu hoàn 100% ('bat_kha_khang_khong_hoan_thanh') + da_huy;
+    - vé giữ chỗ chưa trả tiền → da_huy;
+    - đơn hàng đã chất lên xe → cho_van_chuyen, gỡ khỏi chuyến (văn phòng gửi giữ, đi chuyến sau).
+    Trả (vé vừa tạo yêu cầu hoàn, số vé giữ chỗ bị hủy, các đơn trả về [{ma_van_don, diem_gui_id}])."""
+    from app.utils.loi import GiaTriLoi
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.nguoi_dung_id', %s, true)", (str(nguoi_dung_id),))
+            cur.execute(
+                """UPDATE chuyen_xe SET trang_thai = 'da_huy', huy_truoc_gio_chay_luc = now(), ly_do_huy_truoc_gio_chay = %s,
+                          dang_hoan = false, bao_xe_hong_luc = NULL, bao_xe_hong_mo_ta = NULL
+                   WHERE id = %s AND trang_thai = 'chua_khoi_hanh'""",
+                (ly_do, chuyen_id),
+            )
+            if cur.rowcount != 1:
+                raise GiaTriLoi("Chuyến đã xuất phát hoặc đã hủy — chỉ hủy được chuyến chưa khởi hành, vui lòng tải lại")
+            cur.execute(
+                f"""
+                INSERT INTO lich_su_hoan_tien (ve_id, ly_do, so_tien, trang_thai)
+                SELECT v.id, 'bat_kha_khang_khong_hoan_thanh', v.gia, 'cho_xu_ly' FROM ve v
+                WHERE v.chuyen_id = %s AND v.trang_thai IN {_VE_CON_PHUC_VU}
+                ON CONFLICT (ve_id) DO NOTHING
+                RETURNING ve_id, id AS hoan_tien_id
+                """,
+                (chuyen_id,),
+            )
+            ket_qua = _ve_hoan(cur, {str(r[0]): str(r[1]) for r in cur.fetchall()})
+            cur.execute(f"UPDATE ve SET trang_thai = 'da_huy', gio_huy = now() WHERE chuyen_id = %s AND trang_thai IN {_VE_CON_PHUC_VU}",
+                        (chuyen_id,))
+            cur.execute("UPDATE ve SET trang_thai = 'da_huy', gio_huy = now() WHERE chuyen_id = %s AND trang_thai = 'giu_cho'", (chuyen_id,))
+            so_giu_cho = cur.rowcount
+            cur.execute(
+                """UPDATE don_hang SET trang_thai = 'cho_van_chuyen', chuyen_id = NULL
+                   WHERE chuyen_id = %s AND trang_thai = 'da_len_xe'
+                   RETURNING id, ma_van_don, diem_gui_id""",
+                (chuyen_id,),
+            )
+            don_tra_ve = _thanh_list(cur, cur.fetchall())
+        conn.commit()
+        return ket_qua, so_giu_cho, don_tra_ve
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        release_connection(conn)
+
+
 def khach_xuong_giua_duong(chuyen_id: str, ve_id: str) -> dict | None:
     """Khách tự xuống khi xe đang gặp sự cố (không hoàn tiền): da_len_xe → da_xuong_xe. None nếu vé không còn trên xe / chuyến không còn
     gặp sự cố."""
@@ -359,5 +410,58 @@ def quay_ve_xong(chuyen_id: str) -> tuple[bool, int, int]:
     except Exception:
         conn.rollback()
         raise
+    finally:
+        release_connection(conn)
+
+
+def anh_chup_truoc_khi_huy(chuyen_id: str) -> dict:
+    """Chụp lại vé còn hiệu lực và đơn hàng đang trên xe của chuyến NGAY TRƯỚC khi hủy (sau khi hủy, vé đã đổi trạng thái) — để báo đúng
+    người: quầy vé từng điểm đón (kèm khách vãng lai không có tài khoản cần gọi), văn phòng nhận của các đơn sẽ không tới (12/12/2026)."""
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """SELECT v.ma_ve, v.so_ghe, v.trang_thai, v.gia, v.khach_hang_id, v.diem_don_id, dd.ten AS ten_diem_don, v.van_phong_thu_id,
+                          COALESCE(nd.ho_ten, v.ten_khach_vang_lai) AS ho_ten, COALESCE(nd.so_dien_thoai, v.sdt_khach_vang_lai) AS so_dien_thoai
+                   FROM ve v
+                   JOIN diem_don_tra dd ON dd.id = v.diem_don_id
+                   LEFT JOIN nguoi_dung nd ON nd.id = v.khach_hang_id
+                   WHERE v.chuyen_id = %s AND v.trang_thai IN ('da_thanh_toan', 'giu_cho', 'da_len_xe')
+                   ORDER BY dd.ten, v.so_ghe""",
+                (chuyen_id,),
+            )
+            ve = _thanh_list(cur, cur.fetchall())
+            cur.execute(
+                """SELECT d.ma_van_don, d.diem_gui_id, d.diem_nhan_id, dn.ten AS ten_diem_nhan, dg.ten AS ten_diem_gui
+                   FROM don_hang d
+                   JOIN diem_don_tra dn ON dn.id = d.diem_nhan_id
+                   JOIN diem_don_tra dg ON dg.id = d.diem_gui_id
+                   WHERE d.chuyen_id = %s AND d.trang_thai = 'da_len_xe'
+                   ORDER BY d.ma_van_don""",
+                (chuyen_id,),
+            )
+            don = _thanh_list(cur, cur.fetchall())
+        return {"ve": ve, "don": don}
+    finally:
+        release_connection(conn)
+
+
+def nhan_vien_theo_vai_tro_tai_diem(vai_tro: str, diem_ids: list[str]) -> dict[str, list[str]]:
+    """{văn phòng: [tài khoản đang hoạt động có vai trò này thuộc văn phòng đó]}."""
+    if not diem_ids:
+        return {}
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """SELECT h.van_phong_id::text, h.nguoi_dung_id::text
+                   FROM ho_so_can_bo_diem h JOIN nguoi_dung nd ON nd.id = h.nguoi_dung_id
+                   WHERE h.van_phong_id = ANY(%s::uuid[]) AND nd.vai_tro = %s AND nd.dang_hoat_dong""",
+                (list(diem_ids), vai_tro),
+            )
+            kq: dict[str, list[str]] = {}
+            for vp, nid in cur.fetchall():
+                kq.setdefault(vp, []).append(nid)
+            return kq
     finally:
         release_connection(conn)

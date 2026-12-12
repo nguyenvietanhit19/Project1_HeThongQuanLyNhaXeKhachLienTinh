@@ -215,6 +215,7 @@
   </div>
 
   <script src="/shared/api-client.js"></script>
+  <script src="/shared/thoi-gian-thuc.js?v=1"></script>
   <script src="phu-xe-pro.js?v=5"></script>
   <script src="../shared/auth-check.js"></script>
   <script src="tai-khoan-menu.js?v=8"></script>
@@ -938,20 +939,12 @@
       );
     }
 
-    // Nhãn tình trạng sự cố hàng đã báo (UC-28) — để phụ xe biết ngay khi chất/dỡ/kiểm kê
-    function nhanSuCoHang(d) {
-      return (d.so_bao_that_lac > 0 ? '<span class="badge badge--loi">⚠ Đã báo thất lạc</span> ' : "") +
-        (d.so_bao_hu_hong > 0 ? '<span class="badge badge--cho">⚠ Đã báo hư hỏng</span> ' : "");
-    }
-
     function veTomTat(tongQuan) {
       const k = tongQuan.hanh_khach, h = tongQuan.hang_hoa, c = tongQuan.chuyen;
       const dem = (...tt) => k.filter((v) => tt.includes(v.trang_thai)).length;
       const demHang = (...tt) => h.filter((d) => tt.includes(d.trang_thai)).length;
       const conTrenXe = dem("da_len_xe"), hangTrenXe = demHang("da_len_xe");
       const hoanTac = k.filter((v) => v.da_hoan_tac).length;
-      const donHuHong = h.filter((d) => d.so_bao_hu_hong > 0).length;
-      const donThatLac = h.filter((d) => d.so_bao_that_lac > 0).length;
 
       let thoiGian = "";
       if (c.gio_xac_nhan_xuat_phat && c.gio_hoan_thanh) {
@@ -974,9 +967,7 @@
         dong("Chưa trả tiền, không lên xe", dem("giu_cho")) +
         dong("Số lần hoàn tác lên/xuống", hoanTac) +
         dong("Đơn hàng trên chuyến", h.length) +
-        dong("Đã dỡ / đã giao", demHang("cho_lay", "da_giao", "qua_han_luu_kho")) +
-        dong("Đơn báo hư hỏng", donHuHong, donHuHong > 0) +
-        dong("Đơn báo thất lạc", donThatLac, donThatLac > 0)
+        dong("Đã dỡ / đã giao", demHang("cho_lay", "da_giao", "qua_han_luu_kho"))
       );
     }
 
@@ -985,9 +976,9 @@
     const GIO_CHO_LAU = 24;   // đơn gửi quá 24 giờ chưa lên xe → gắn nhãn "Chờ lâu"
     const khoHang = { chat: [], do: [], tren: [] };
     const locHang = {   // trạng thái lọc giữ nguyên qua các lần tải lại
-      chat: { sap: "som", lau: false, suco: false },
-      do: { sap: "som", lau: false, suco: false },
-      tren: { sap: "den", lau: false, suco: false },
+      chat: { sap: "som", lau: false },
+      do: { sap: "som", lau: false },
+      tren: { sap: "den", lau: false },
     };
     const CACH_SAP = {
       chat: [["som", "Gửi sớm nhất"], ["moi", "Mới gửi"], ["nang", "Nặng nhất"], ["den", "Điểm đến gần nhất"]],
@@ -1011,13 +1002,12 @@
       return `${ngay} ngày${gio ? ` ${gio} giờ` : ""}`;
     }
     const gioCho = (d) => (d.ngay_tao ? (Date.now() - new Date(d.ngay_tao).getTime()) / 3600000 : 0);
-    const coSuCo = (d) => (d.so_bao_that_lac || 0) + (d.so_bao_hu_hong || 0) > 0;
     const thuTuDen = (d) => (thuTuDiem.has(d.diem_nhan_id) ? thuTuDiem.get(d.diem_nhan_id) : 1e9);
 
     function sapHang(khoa, ds) {
-      const { sap, lau, suco } = locHang[khoa];
+      const { sap, lau } = locHang[khoa];
       const t = (d) => (d.ngay_tao ? new Date(d.ngay_tao).getTime() : 0);
-      let kq = ds.filter((d) => (!lau || gioCho(d) >= GIO_CHO_LAU) && (!suco || coSuCo(d)));
+      let kq = ds.filter((d) => !lau || gioCho(d) >= GIO_CHO_LAU);
       const cmp = { som: (a, b) => t(a) - t(b), moi: (a, b) => t(b) - t(a), nang: (a, b) => b.can_nang_kg - a.can_nang_kg, den: (a, b) => thuTuDen(a) - thuTuDen(b) || t(a) - t(b) }[sap];
       return kq.sort((a, b) => (b.vua ? 1 : 0) - (a.vua ? 1 : 0) || cmp(a, b));
     }
@@ -1026,12 +1016,10 @@
       const lau = khoa === "chat" && gioCho(d) >= GIO_CHO_LAU;
       const nhan = [
         d.vua ? `<span class="badge badge--xong">↩ Vừa ${d.vua === "chat" ? "chất" : "dỡ"}</span>` : "",
-        d.so_bao_that_lac > 0 ? '<span class="badge badge--loi">⚠ Thất lạc</span>' : "",
-        d.so_bao_hu_hong > 0 ? '<span class="badge badge--cho">⚠ Hư hỏng</span>' : "",
         lau ? '<span class="badge badge--cho">⏳ Chờ lâu</span>' : "",
       ].join("");
       const tim = chuanHoa([d.ma_van_don, d.ten_nguoi_nhan, d.ten_nguoi_gui, d.ten_diem_nhan, d.ten_diem_gui, d.mo_ta_hang].join(" "));
-      return `<button type="button" class="hang-o hang-o--${khoa}${d.vua ? " hang-o--vua" : ""}${coSuCo(d) ? " hang-o--suco" : ""}" data-hang="${esc(d.id)}" data-khoa="${khoa}" data-tim="${esc(tim)}">
+      return `<button type="button" class="hang-o hang-o--${khoa}${d.vua ? " hang-o--vua" : ""}" data-hang="${esc(d.id)}" data-khoa="${khoa}" data-tim="${esc(tim)}">
         <span class="hang-o__ma">${esc(d.ma_van_don)}</span>
         <span class="hang-o__nguoi">${esc(d.ten_nguoi_nhan)}</span>
         ${d.ten_diem_nhan ? `<span class="hang-o__den">→ ${esc(d.ten_diem_nhan)}</span>` : ""}
@@ -1041,7 +1029,7 @@
       </button>`;
     }
 
-    // Thanh lọc: 1 nhóm chip "sắp xếp" (chọn 1) + chip bật/tắt "Chờ lâu", "Có báo sự cố"
+    // Thanh lọc: 1 nhóm chip "sắp xếp" (chọn 1) + chip bật/tắt "Chờ lâu"
     function veThanhLoc(khoa, tong) {
       const l = locHang[khoa];
       const chip = (thuocTinh, nhan, bat) => `<button type="button" class="hang-loc__chip${bat ? " is-chon" : ""}" aria-pressed="${bat}" ${thuocTinh}>${nhan}</button>`;
@@ -1049,7 +1037,6 @@
         ${CACH_SAP[khoa].map(([ma, ten]) => chip(`data-sap="${ma}"`, ten, l.sap === ma)).join("")}
         <span class="hang-loc__cach"></span>
         ${khoa === "chat" ? chip('data-bat="lau"', `⏳ Chờ ≥ ${GIO_CHO_LAU}g`, l.lau) : ""}
-        ${chip('data-bat="suco"', "⚠ Có báo sự cố", l.suco)}
       </div>`;
     }
 
@@ -1063,7 +1050,7 @@
         return;
       }
       const ds = sapHang(khoa, kho);
-      const dangLoc = locHang[khoa].lau || locHang[khoa].suco;   // còn bộ lọc bật thì vẫn giữ thanh lọc để tắt được
+      const dangLoc = locHang[khoa].lau;   // còn bộ lọc bật thì vẫn giữ thanh lọc để tắt được
       vung.innerHTML = (kho.length > 1 || dangLoc ? veThanhLoc(khoa, kho.length) : "") +
         (ds.length
           ? `<div class="hang-luoi">${ds.map((d) => veOHang(khoa, d)).join("")}</div>`
@@ -1103,7 +1090,6 @@
         tuyChon.hanhDong = {
           nhan: chat ? "Chất lên xe" : "Dỡ xuống xe",
           tieuDe: chat ? "Chất hàng lên xe?" : "Dỡ hàng xuống xe?",
-          ...(d.so_bao_that_lac > 0 ? { hoi: `Xác nhận ${chat ? "chất" : "dỡ"} đơn ${d.ma_van_don}?`, canhBao: `Đơn ${d.ma_van_don} đã báo THẤT LẠC.` } : {}),
           chay: async () => { await (chat ? chatHang(d.id) : doHang(d.id)); await taiDuLieu(); },
         };
       }
@@ -1864,6 +1850,17 @@
       taiDuLieu().catch(() => {});
     }
     setInterval(tuLamMoi, 30000);
+    // Real-time: chuyến này đổi (điều độ viên đổi xe / báo hoãn / hủy, quầy bán thêm vé, khách hủy, hàng chất lên...) → tải lại ngay.
+    // Đang thao tác (có hộp nào đang mở, đang gõ tình hình, đang gửi) thì đợi xong mới tải.
+    if (chuyenId) {
+      ThoiGianThuc.theoDoi("chuyen-phu-xe", [`chuyen:${chuyenId}`], () => taiDuLieu().catch(() => {}), {
+        ban: () => {
+          const oTinhHinh = document.getElementById("sc-tinh-hinh");
+          return dangXuLy || Boolean(document.querySelector(".modal-overlay:not([hidden])"))
+            || Boolean(oTinhHinh && (oTinhHinh.value.trim() || document.activeElement === oTinhHinh));
+        },
+      });
+    }
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") tuLamMoi();
     });

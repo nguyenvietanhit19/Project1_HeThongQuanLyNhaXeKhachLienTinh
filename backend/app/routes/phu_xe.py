@@ -27,7 +27,6 @@ from app.schemas.chuyen_xe_schema import (
     XacNhanToiDiemResponse,
 )
 from app.schemas.don_hang_schema import (
-    BaoSuCoHangRequest,
     DonHangChoChatResponse,
     DonHangChoDoResponse,
     DonHangHoanTacResponse,
@@ -90,7 +89,7 @@ def tong_quan_chuyen(chuyen_id: str, nguoi_dung: _phu_xe):
 
 @router.get("/don-hang/{don_hang_id}/chi-tiet", response_model=ChiTietDonHangResponse)
 def chi_tiet_don_hang(don_hang_id: str, nguoi_dung: _phu_xe):
-    """Thông tin đơn hàng + các mốc đổi trạng thái + báo cáo thất lạc/hư hỏng."""
+    """Thông tin đơn hàng + các mốc đổi trạng thái."""
     return phu_xe_chi_tiet_service.chi_tiet_don_hang(don_hang_id, nguoi_dung.id)
 
 
@@ -252,7 +251,4 @@ def hoan_tac_do_hang(don_hang_id: str, du_lieu: XacNhanChatHangRequest, nguoi_du
     return {"thong_bao": "Đã hoàn tác, đơn quay lại trên xe"}
 
 
-@router.post("/don-hang/{don_hang_id}/bao-su-co-hang")
-def bao_su_co_hang(don_hang_id: str, du_lieu: BaoSuCoHangRequest, nguoi_dung: _phu_xe):
-    gui_hang_service.bao_su_co_hang(don_hang_id, du_lieu.mo_ta, nguoi_dung.id, du_lieu.loai)
-    return {"thong_bao": "Đã ghi nhận báo cáo"}
+

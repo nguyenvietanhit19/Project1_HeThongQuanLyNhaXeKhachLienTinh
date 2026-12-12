@@ -1,7 +1,7 @@
 /*
  * Khung "Chi tiết đơn hàng" cho màn thao tác của phụ xe (chuyen-dang-chay.html): bấm "Xem chi tiết" ở
- * 1 đơn hàng → hiện người gửi/nhận (có nút sao chép SĐT), tuyến, loại + cân nặng, cước, lịch sử trạng thái và
- * các báo cáo thất lạc/hư hỏng, kèm đường dẫn sang màn báo thất lạc/hư hỏng.
+ * 1 đơn hàng → hiện người gửi/nhận (có nút sao chép SĐT), tuyến, loại + cân nặng, cước và lịch sử trạng thái.
+ * (Bỏ báo thất lạc / hư hỏng của phụ xe 12/12/2026: sự cố hàng xử lý bằng biên bản khiếu nại ở nhân viên gửi hàng.)
  *
  *   moChiTietHang(donHangId, chuyenId)
  *
@@ -75,15 +75,6 @@
               <span class="sub sub--gio"><b>${gio(m.thoi_gian)}</b></span> <span class="sub">${esc(m.ten_nguoi_thuc_hien || "Hệ thống tự chuyển")}</span></li>`)
             .join("")
         : '<li class="sub">Chưa có mốc nào.</li>';
-      const baoCao = d.bao_cao_su_co.length
-        ? d.bao_cao_su_co
-            .map((b) => `<li class="bao-cao"><b>⚠ ${b.loai === "that_lac" ? "THẤT LẠC" : "Hư hỏng"}: ${esc(b.mo_ta)}</b>
-              <span class="sub sub--gio"><b>${gio(b.ngay_tao)}</b></span> <span class="sub">${esc(b.ten_nguoi_bao_cao || "")}</span></li>`)
-            .join("")
-        : '<li class="sub">Chưa có báo cáo thất lạc/hư hỏng.</li>';
-      const lienKetBao = chuyenId
-        ? `&chuyen_id=${encodeURIComponent(chuyenId)}`
-        : "";
       noiDung.innerHTML = `
         <div class="tk-ho-so__dau">
           <div><h2>${esc(d.ma_van_don)}</h2>${badge(d.trang_thai)}</div>
@@ -98,11 +89,7 @@
         </dl>
         <h3 class="muc-nho">Lịch sử trạng thái</h3>
         <ul class="timeline-list">${lichSu}</ul>
-        <h3 class="muc-nho">Báo cáo thất lạc / hư hỏng</h3>
-        <ul class="timeline-list">${baoCao}</ul>
-        ${tuyChon.hanhDong ? `<button class="btn-primary" type="button" id="hct-hanh-dong" style="margin-bottom:8px;">${esc(tuyChon.hanhDong.nhan)}</button>` : ""}
-        <a class="btn-confirm btn-confirm--block" style="display:flex;align-items:center;justify-content:center;text-decoration:none;"
-           href="bao-su-co-hang.html?don_hang_id=${encodeURIComponent(d.id)}&ma_van_don=${encodeURIComponent(d.ma_van_don)}${lienKetBao}">Báo thất lạc / hư hỏng đơn này</a>`;
+        ${tuyChon.hanhDong ? `<button class="btn-primary" type="button" id="hct-hanh-dong" style="margin-bottom:8px;">${esc(tuyChon.hanhDong.nhan)}</button>` : ""}`;
       const nut = noiDung.querySelector("#hct-hanh-dong");
       if (nut) {
         nut.addEventListener("click", async () => {

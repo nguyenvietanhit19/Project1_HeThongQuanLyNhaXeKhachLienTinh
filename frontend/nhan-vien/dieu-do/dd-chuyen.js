@@ -65,6 +65,9 @@ const DdChuyen = (() => {
       return c.gio_xac_nhan_xuat_phat ? `<span>Xuất phát lúc ${gioPhut(c.gio_xac_nhan_xuat_phat)}</span>` : "";
     }
     if (c.trang_thai === "hoan_thanh") return `<span>Hoàn thành ${c.gio_hoan_thanh ? gioPhut(c.gio_hoan_thanh) : ""}</span>`;
+    if (c.huy_truoc_gio_chay_luc) {
+      return `<span class="dd-tre">Hủy trước giờ chạy lúc ${gioPhut(c.huy_truoc_gio_chay_luc)}${c.ly_do_huy_truoc_gio_chay ? ` · ${esc(c.ly_do_huy_truoc_gio_chay)}` : ""}</span>`;
+    }
     return "<span>Đã hủy</span>";
   }
 
@@ -90,7 +93,7 @@ const DdChuyen = (() => {
     if (!c.xe_id) ds.push(["gan", "Gán xe", "btn-primary"]);
     else if (c.xe_thuc_te_id) ds.push(["thay", "Đổi xe chạy thay", "nv-btn-secondary"], ["tra", "Trả về xe gốc", "nv-btn-secondary"]);
     else {
-      const xeHong = c.van_de.some((v) => ["xe_hong", "phu_xe_bao_hong", "xe_dang_su_co"].includes(v.ma));
+      const xeHong = c.van_de.some((v) => ["xe_hong", "phu_xe_bao_hong", "xe_dang_su_co", "xe_quay_ve_sai_diem"].includes(v.ma));
       ds.push(["thay", "Xe hỏng — xe khác chạy thay", xeHong ? "btn-primary" : "nv-btn-secondary"]);
       if (c.bao_xe_hong_luc) ds.push(["xe_on", "Xe vẫn chạy được", "nv-btn-secondary"]);
       ds.push(["gan", "Đổi xe", "nv-btn-secondary"], ["go", "Gỡ xe", "nv-btn-secondary"]);
@@ -99,6 +102,7 @@ const DdChuyen = (() => {
     if (c.bao_xe_hong_luc && c.xe_thuc_te_id) ds.push(["xe_on", "Xe vẫn chạy được", "nv-btn-secondary"]);
     if (c.dang_hoan && (c.xe_id || c.xe_thuc_te_id)) ds.push(["bo_hoan", "Bỏ hoãn", "nv-btn-secondary"]);
     if (!c.dang_hoan) ds.push(["bao_hoan", "Báo hoãn", "nv-btn-secondary"]);
+    ds.push(["huy_truoc", "Hủy chuyến (bất khả kháng)", "nv-btn-secondary dd-nut--nguy"]);
     return ds;
   }
   const htmlNut = (c, ds) => ds.map(([hd, nhan, lop, khoa]) => `<button type="button" class="${lop} dd-nut" data-dd-hd="${hd}" data-chuyen="${esc(c.id)}"${khoa ? ` disabled title="${esc(khoa)}"` : ""}>${esc(nhan)}</button>`).join("");
@@ -183,6 +187,10 @@ const DdChuyen = (() => {
   let dangMoId = null; // chuyến đang mở trong hộp chi tiết (để làm mới khi có tín hiệu real-time)
   function lamMoiNeuDangMo(chuyenId) {
     if (hop && !hop.hidden && dangMoId && String(dangMoId) === String(chuyenId)) moChiTiet(chuyenId, true);
+  }
+  // Làm mới hộp chi tiết đang mở (không cần biết chuyến nào) — dùng khi nhận tín hiệu theo tuyến
+  function lamMoiHopDangMo() {
+    if (hop && !hop.hidden && dangMoId) moChiTiet(dangMoId, true);
   }
 
   async function moChiTiet(chuyenId, imLang = false) {
@@ -269,8 +277,9 @@ const DdChuyen = (() => {
       const id = than.querySelector('input[name="dd-xt"]:checked')?.value;
       const x = kq.cac_xe.find((v) => String(v.xe_id) === id);
       if (!x) return;
-      if (!x.dung_loai && !confirm(`Xe ${x.bien_so} KHÁC loại xe của chuyến (${x.ten_loai_xe}, ${x.so_ghe} chỗ). Sơ đồ ghế có thể không khớp, phụ xe phải xếp chỗ lại cho khách.\nVẫn điều xe này?`)) return;
-      if (!confirm(`Điều xe ${x.bien_so} tới thay xe ${kq.xe_hong.bien_so} cho chuyến ${c.ma}?`)) return;
+      if (!(await HopThoai.xacNhan({ tieuDe: `Điều xe ${x.bien_so} tới thay`, moTa: [`Điều xe ${x.bien_so} tới thay xe ${kq.xe_hong.bien_so} cho chuyến ${c.ma}?`],
+        canhBao: x.dung_loai ? "" : `Xe ${x.bien_so} KHÁC loại xe của chuyến (${x.ten_loai_xe}, ${x.so_ghe} chỗ): sơ đồ ghế có thể không khớp, phụ xe phải xếp chỗ lại cho khách.`,
+        nhanXacNhan: "Điều xe tới thay" }))) return;
       nut.disabled = true;
       try {
         const r = await apiPost(`/dieu-do/chuyen/${encodeURIComponent(c.id)}/xe-thay-giua-duong`, { xe_id: x.xe_id, ly_do: than.querySelector("#dd-xt-ly-do").value.trim() || null });
@@ -296,68 +305,92 @@ const DdChuyen = (() => {
       if (hd === "gan") return await moHopChonXe(c, "gan");
       if (hd === "thay") return await moHopChonXe(c, "thay");
       if (hd === "tra") {
-        if (!confirm(`Trả chu trình về xe gốc ${c.bien_so_xe || ""}?`)) return;
+        if (!(await HopThoai.xacNhan({ tieuDe: "Trả về xe gốc", moTa: [`Trả chu trình của chuyến ${c.ma} về xe gốc ${c.bien_so_xe || ""}?`,
+          `Xe ${c.bien_so_xe_thuc_te || "đang chạy thay"} sẽ thôi chạy thay các chuyến chưa khởi hành.`], nhanXacNhan: "Trả về xe gốc" }))) return;
         await apiDelete(`/dieu-do/chu-trinh/${encodeURIComponent(c.chu_trinh_id)}/xe-thay-the`);
         return khiThayDoi(`Đã trả về xe gốc ${c.bien_so_xe || ""}.`);
       }
       if (hd === "go") {
         const qua = phutTu(c.gio_khoi_hanh) > 0;
-        if (!confirm(`Gỡ xe ${c.bien_so_xe || ""} khỏi chu trình (cả chuyến đi và chuyến về chưa xuất phát)?` + (qua ? "\nChuyến đã quá giờ sẽ chuyển sang ĐANG HOÃN." : "") + "\nKhách có vé sẽ được báo.")) return;
+        if (!(await HopThoai.xacNhan({ tieuDe: `Gỡ xe ${c.bien_so_xe || ""}`, moTa: ["Gỡ xe khỏi chu trình (cả chuyến đi và chuyến về chưa xuất phát).",
+          "Khách có vé sẽ được báo."], canhBao: qua ? "Chuyến đã quá giờ khởi hành sẽ chuyển sang ĐANG HOÃN." : "", nhanXacNhan: "Gỡ xe", nguy: true }))) return;
         await apiDelete(`/dieu-do/chu-trinh/${encodeURIComponent(c.chu_trinh_id)}/xe`);
         return khiThayDoi("Đã gỡ xe khỏi chu trình.");
       }
       if (hd === "bao_hoan") {
-        const lyDo = prompt(`Báo hoãn chuyến ${c.ma}?\nKhách có vé sẽ được báo và có thể hủy vé nhận hoàn 100%.\nLý do (không bắt buộc):`, "");
-        if (lyDo === null) return;
-        const kq = await apiPost(`/dieu-do/chuyen/${encodeURIComponent(c.id)}/bao-hoan`, { ly_do: lyDo.trim() || null });
-        return khiThayDoi(kq.thong_bao);
+        const kq = await HopThoai.hoi({ tieuDe: `Báo hoãn chuyến ${c.ma}`,
+          moTa: ["Phụ xe chưa cho xe xuất phát được cho tới khi bỏ hoãn.", "Khách có vé sẽ được báo và có thể hủy vé nhận hoàn 100%."],
+          truong: [{ ten: "ly_do", nhan: "Lý do hoãn", kieu: "textarea", goiY: "VD: xe hỏng, đang chờ xe thay", toiDa: 300 }], nhanXacNhan: "Báo hoãn" });
+        if (!kq) return;
+        const r = await apiPost(`/dieu-do/chuyen/${encodeURIComponent(c.id)}/bao-hoan`, { ly_do: kq.ly_do || null });
+        return khiThayDoi(r.thong_bao);
       }
       if (hd === "xe_on") {
-        if (!confirm(`Phụ xe báo xe ${c.bien_so_xe_thuc_te || c.bien_so_xe || ""} hỏng${c.bao_xe_hong_mo_ta ? `: "${c.bao_xe_hong_mo_ta}"` : ""}.\nXác nhận xe vẫn chạy được? Phụ xe sẽ được báo và xuất phát được` + (c.dang_hoan ? " sau khi bỏ hoãn." : "."))) return;
-        const kq = await apiDelete(`/dieu-do/chuyen/${encodeURIComponent(c.id)}/bao-xe-hong`);
-        return khiThayDoi(kq.thong_bao);
+        if (!(await HopThoai.xacNhan({ tieuDe: "Xác nhận xe vẫn chạy được",
+          moTa: [`Phụ xe báo xe ${c.bien_so_xe_thuc_te || c.bien_so_xe || ""} hỏng${c.bao_xe_hong_mo_ta ? `: "${c.bao_xe_hong_mo_ta}"` : ""}.`,
+            `Xác nhận xe vẫn chạy được? Phụ xe sẽ được báo và xuất phát được${c.dang_hoan ? " sau khi bỏ hoãn" : ""}.`], nhanXacNhan: "Xe chạy được" }))) return;
+        const r = await apiDelete(`/dieu-do/chuyen/${encodeURIComponent(c.id)}/bao-xe-hong`);
+        return khiThayDoi(r.thong_bao);
       }
       const duong = `/dieu-do/chuyen/${encodeURIComponent(c.id)}`;
       if (hd === "xe_thay_gd") return await moHopXeThay(c);
       if (hd === "chay_tiep") {
-        if (!confirm(`Cho chuyến ${c.ma} chạy tiếp (đã khắc phục / xe thay đã tới)?\nPhụ xe và khách sẽ được báo.`)) return;
+        if (!(await HopThoai.xacNhan({ tieuDe: `Cho chuyến ${c.ma} chạy tiếp`, moTa: ["Sự cố đã khắc phục hoặc xe thay đã tới.", "Phụ xe và khách sẽ được báo."],
+          nhanXacNhan: "Cho chạy tiếp" }))) return;
         return khiThayDoi((await apiPost(`${duong}/cho-chay-tiep`, {})).thong_bao);
       }
       if (hd === "tinh_hinh") {
-        const nd = prompt(`Tình hình chuyến ${c.ma} (gửi cho khách và phụ xe):`, "");
-        if (nd === null) return;
-        const gio = prompt("Dự kiến chạy lại lúc (giờ:phút, VD 15:30) — để trống nếu chưa rõ:", "");
-        if (gio === null) return;
+        const kq = await HopThoai.hoi({ tieuDe: `Cập nhật tình hình chuyến ${c.ma}`, moTa: ["Nội dung được gửi cho khách trên chuyến và phụ xe."],
+          truong: [{ ten: "noi_dung", nhan: "Tình hình", kieu: "textarea", batBuoc: true, goiY: "VD: đang chờ cứu hộ kéo xe, dự kiến 1 tiếng nữa", toiDa: 500 },
+            { ten: "gio", nhan: "Dự kiến chạy lại lúc", kieu: "gio" }], nhanXacNhan: "Gửi cập nhật" });
+        if (!kq) return;
         let duKien = null;
-        if (gio.trim()) {
-          const m = gio.trim().match(/^(\d{1,2})[:h.](\d{2})$/);
-          if (!m) return alert("Giờ không hợp lệ, nhập dạng 15:30");
+        if (kq.gio) {
+          const [h, m] = kq.gio.split(":").map(Number);
           const d = new Date();
-          d.setHours(+m[1], +m[2], 0, 0);
+          d.setHours(h, m, 0, 0);
           if (d < new Date()) d.setDate(d.getDate() + 1);
           duKien = d.toISOString();
         }
-        return khiThayDoi((await apiPost(`${duong}/tinh-hinh`, { noi_dung: nd.trim(), du_kien_chay_lai: duKien })).thong_bao);
+        return khiThayDoi((await apiPost(`${duong}/tinh-hinh`, { noi_dung: kq.noi_dung, du_kien_chay_lai: duKien })).thong_bao);
       }
       if (hd === "nguyen_nhan") {
         const moi = c.loai_su_co === "loi_nha_xe" ? "loi_khach_quan" : "loi_nha_xe";
-        if (!confirm(`Đổi nguyên nhân sự cố chuyến ${c.ma} sang ${moi === "loi_nha_xe" ? "LỖI NHÀ XE (xe dừng đủ 2 tiếng thì khách được hủy vé hoàn 100%)" : "LỖI KHÁCH QUAN (bất khả kháng, khách không được hoàn)"}?`)) return;
+        if (!(await HopThoai.xacNhan({ tieuDe: `Đổi nguyên nhân sự cố chuyến ${c.ma}`,
+          moTa: [`Đổi sang ${moi === "loi_nha_xe" ? "LỖI NHÀ XE" : "LỖI KHÁCH QUAN"}?`],
+          canhBao: moi === "loi_nha_xe" ? "Lỗi nhà xe: xe dừng đủ 2 tiếng thì khách được hủy vé nhận hoàn 100%." : "Lỗi khách quan (bất khả kháng): khách không được hoàn tiền khi tự xuống.",
+          nhanXacNhan: "Đổi nguyên nhân" }))) return;
         return khiThayDoi((await apiPut(`${duong}/nguyen-nhan`, { loai_su_co: moi })).thong_bao);
       }
       if (hd === "huy_quay_ve") {
-        const lyDo = prompt(`HỦY CHUYẾN ${c.ma} VÀ CHO XE QUAY VỀ?\nChỉ khi thật sự không thể đi tiếp (sạt lở, chặn đường...).\n- Vé chưa tới nơi được hoàn 100% ngay.\n- Xe chạy ngược lộ trình trả khách về đúng điểm đã lên, trả hàng gửi về văn phòng gửi.\nLý do (bắt buộc):`, "");
-        if (lyDo === null) return;
-        if (!lyDo.trim()) return alert("Cần ghi lý do");
-        if (!confirm(`Xác nhận hủy chuyến ${c.ma}? Không hoàn tác được.`)) return;
-        return khiThayDoi((await apiPost(`${duong}/huy-chuyen-quay-ve`, { ly_do: lyDo.trim() })).thong_bao);
+        const kq = await HopThoai.hoi({ tieuDe: `Hủy chuyến ${c.ma} và cho xe quay về`,
+          moTa: ["Chỉ khi thật sự không thể đi tiếp (sạt lở, đường bị chặn...).", "• Vé chưa tới nơi được hoàn 100% ngay.",
+            "• Xe chạy ngược lộ trình trả khách về đúng điểm đã lên, trả hàng gửi về văn phòng gửi."],
+          canhBao: "Không hoàn tác được.",
+          truong: [{ ten: "ly_do", nhan: "Lý do không thể đi tiếp", kieu: "textarea", batBuoc: true, goiY: "VD: sạt lở đèo Ô Quy Hồ, đường bị chặn", toiDa: 300 }],
+          camKet: "Tôi đã xác nhận chuyến thật sự không thể đi tiếp", nhanXacNhan: "Hủy chuyến, cho quay về", nguy: true });
+        if (!kq) return;
+        return khiThayDoi((await apiPost(`${duong}/huy-chuyen-quay-ve`, { ly_do: kq.ly_do })).thong_bao);
+      }
+      if (hd === "huy_truoc") {
+        const kq = await HopThoai.hoi({ tieuDe: `Hủy chuyến ${c.ma} (${gioNgay(c.gio_khoi_hanh)}) do bất khả kháng`,
+          moTa: ["Chỉ khi chuyến thật sự không thể chạy (thiên tai, sạt lở, đường bị chặn...).",
+            "• Vé đã trả tiền được hoàn 100%, vé giữ chỗ bị hủy, khách được báo.",
+            "• Hàng đã chất lên xe trả về văn phòng gửi, chờ chuyến sau.",
+            "• Các chuyến khác của xe KHÔNG tự hủy theo."],
+          canhBao: "Không hoàn tác được.",
+          truong: [{ ten: "ly_do", nhan: "Lý do hủy", kieu: "textarea", batBuoc: true, goiY: "VD: sạt lở đèo, đường không đi được", toiDa: 300 }],
+          camKet: "Tôi đã xác nhận chuyến thật sự không thể chạy", nhanXacNhan: "Hủy chuyến", nguy: true });
+        if (!kq) return;
+        return khiThayDoi((await apiPost(`${duong}/huy-truoc-gio-chay`, { ly_do: kq.ly_do })).thong_bao);
       }
       if (hd === "bo_hoan") {
-        if (!confirm(`Bỏ hoãn chuyến ${c.ma}? Phụ xe sẽ cho xe xuất phát được, khách có vé được báo.`)) return;
-        const kq = await apiDelete(`/dieu-do/chuyen/${encodeURIComponent(c.id)}/bao-hoan`);
-        return khiThayDoi(kq.thong_bao);
+        if (!(await HopThoai.xacNhan({ tieuDe: `Bỏ hoãn chuyến ${c.ma}`, moTa: ["Phụ xe sẽ cho xe xuất phát được, khách có vé được báo."], nhanXacNhan: "Bỏ hoãn" }))) return;
+        const r = await apiDelete(`/dieu-do/chuyen/${encodeURIComponent(c.id)}/bao-hoan`);
+        return khiThayDoi(r.thong_bao);
       }
     } catch (err) {
-      alert(err.message);
+      HopThoai.bao(err.message);
     }
   }
 
@@ -370,5 +403,5 @@ const DdChuyen = (() => {
     }));
   }
 
-  return { htmlThe, moChiTiet, lamMoiNeuDangMo, ganNut, gioNgay, khoangPhut, NHAN_TRANG_THAI, LOP_TRANG_THAI, xeHienThi, datKhiThayDoi: (fn) => { khiThayDoi = fn; } };
+  return { htmlThe, moChiTiet, lamMoiNeuDangMo, lamMoiHopDangMo, ganNut, gioNgay, khoangPhut, NHAN_TRANG_THAI, LOP_TRANG_THAI, xeHienThi, datKhiThayDoi: (fn) => { khiThayDoi = fn; } };
 })();

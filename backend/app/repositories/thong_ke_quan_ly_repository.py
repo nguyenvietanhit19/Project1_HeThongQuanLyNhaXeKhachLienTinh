@@ -414,18 +414,21 @@ def tong_hang(p: dict) -> dict:
             p,
         )
         kq = _mot(cur)
+        # Sự cố hàng chỉ còn đi qua biên bản khiếu nại (phụ xe không báo thất lạc / hư hỏng nữa, 12/12/2026)
         cur.execute(
-            f"""SELECT count(*) AS n FROM bao_cao_su_co_hang b JOIN don_hang d ON d.id = b.don_hang_id
-                WHERE {_khoang('b.ngay_tao')} AND {_tuyen('d.tuyen_id')}""",
+            f"""SELECT count(*) AS n, COALESCE(sum(k.tien_hoan_cuoc + k.tien_den_bu), 0)::bigint AS tien
+                FROM khieu_nai_don_hang k JOIN don_hang d ON d.id = k.don_hang_id
+                WHERE {_khoang('k.thoi_gian_lap')} AND {_tuyen('d.tuyen_id')}""",
             p,
         )
-        kq["su_co_hang"] = _mot(cur)["n"]
+        r = _mot(cur)
+        kq["khieu_nai"], kq["tien_boi_hoan_khieu_nai"] = r["n"], r["tien"]
         return kq
     return _chay(ham)
 
 
 def hang_theo_nhom(p: dict) -> dict:
-    """Đơn tạo trong kỳ chia theo trạng thái hiện tại, văn phòng gửi, văn phòng nhận và loại hàng; sự cố hàng theo loại."""
+    """Đơn tạo trong kỳ chia theo trạng thái hiện tại, văn phòng gửi, văn phòng nhận và loại hàng; biên bản khiếu nại theo loại."""
     def ham(cur):
         loc = f"{_khoang('d.ngay_tao')} AND {_tuyen('d.tuyen_id')}"
         cur.execute(f"SELECT d.trang_thai, count(*) AS so_don FROM don_hang d WHERE {loc} GROUP BY 1", p)
@@ -453,12 +456,12 @@ def hang_theo_nhom(p: dict) -> dict:
         )
         theo_loai_hang = _rows(cur)
         cur.execute(
-            f"""SELECT b.loai, count(*) AS so_vu FROM bao_cao_su_co_hang b JOIN don_hang d ON d.id = b.don_hang_id
-                WHERE {_khoang('b.ngay_tao')} AND {_tuyen('d.tuyen_id')} GROUP BY 1 ORDER BY 2 DESC""",
+            f"""SELECT k.loai, count(*) AS so_vu FROM khieu_nai_don_hang k JOIN don_hang d ON d.id = k.don_hang_id
+                WHERE {_khoang('k.thoi_gian_lap')} AND {_tuyen('d.tuyen_id')} GROUP BY 1 ORDER BY 2 DESC""",
             p,
         )
         return {"theo_trang_thai": theo_trang_thai, "theo_vp_gui": theo_vp_gui, "theo_vp_nhan": theo_vp_nhan,
-                "theo_loai_hang": theo_loai_hang, "su_co_theo_loai": _rows(cur)}
+                "theo_loai_hang": theo_loai_hang, "khieu_nai_theo_loai": _rows(cur)}
     return _chay(ham)
 
 
