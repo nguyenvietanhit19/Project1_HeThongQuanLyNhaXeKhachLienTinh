@@ -1,6 +1,8 @@
 /*
- * Trang "Gán xe" của điều độ viên (UC-44, DIEU_DO_VIEN_THIET_KE_MOI.md): danh sách chu trình (chuyến đi + chuyến về) sắp khởi hành
- * theo ngày, bấm "Gán xe" / "Đổi xe" để chọn xe cho cả chu trình. Dùng chung khung sidebar/CSS/api-client với trang Quản lý.
+ * Trang "Gán xe" của điều độ viên (UC-44, DIEU_DO_VIEN_THIET_KE_MOI.md): danh sách chu trình (chuyến đi + chuyến về) theo ngày,
+ * bấm "Gán xe" / "Đổi xe" để chọn xe cho cả chu trình. Sửa 12/12/2026: lọc theo đoạn ngày (mặc định từ hôm nay về sau), hiện cả chu
+ * trình đã qua giờ để quan sát, lọc + phân trang ở máy chủ (GET /dieu-do/danh-sach-chu-trinh); bấm 1 chuyến → hộp chi tiết
+ * (dd-chuyen.js, có nút báo hoãn / hủy chuyến...). Dùng chung khung sidebar/CSS/api-client với trang Quản lý.
  * Cần nạp SAU api-client.js, auth-check.js, nav.js, tai-khoan.js, menu.js (MENU_DIEU_DO dùng chung với trang Tổng quan).
  */
 
@@ -37,30 +39,36 @@ const ngayThang = (iso) => { const p = phanGioVN(iso); return `${pad2(p.ngay)}/$
 const khoaNgay = (iso) => { const p = phanGioVN(iso); return `${p.nam}-${pad2(p.thang)}-${pad2(p.ngay)}`; };
 
 // ---------- Trạng thái trang ----------
-let dsChuTrinh = [];
+let dsChuTrinh = []; // chu trình của TRANG đang xem (máy chủ đã lọc + phân trang)
+let ketQua = { tong: 0, dem_tinh_trang: {}, so_chua_gan: 0, loai_xe: [], viec_can_chu_y: [] };
 let dsSuCo = []; // chuyến đang gặp sự cố thuộc phạm vi của tôi (GET /dieu-do/su-co)
 let dsTuyen = []; // tuyến người đăng nhập làm việc được (điều độ viên: tuyến được phân công; quản lý: mọi tuyến)
-// Các lọc theo tình trạng (chip). Một chu trình có thể thuộc nhiều nhóm (VD vừa "Đang hoãn" vừa "Chưa gán xe").
+// Lọc theo tình trạng (chip) — máy chủ đếm và lọc. 1 chu trình có thể thuộc nhiều nhóm (VD vừa "Đang hoãn" vừa "Chưa gán xe").
 const LOC_TINH_TRANG = [
-  { khoa: "tat_ca", nhan: "Tất cả", khop: () => true },
-  { khoa: "can_chu_y", nhan: "Cần chú ý", khop: (ct) => ct.can_chu_y.some((v) => v.muc_do !== "thong_tin") },
-  { khoa: "chua_gan", nhan: "Chưa gán xe", khop: (ct) => ct.trang_thai_gan !== "da_gan" },
-  { khoa: "dang_hoan", nhan: "Đang hoãn", khop: (ct) => ct.cac_chuyen.some((c) => c.dang_hoan) },
-  { khoa: "da_gan", nhan: "Đã gán xe", khop: (ct) => ct.trang_thai_gan === "da_gan" },
-  { khoa: "xe_thay", nhan: "Xe chạy thay", khop: (ct) => ct.cac_chuyen.some((c) => c.xe_thuc_te_id) },
+  { khoa: "tat_ca", nhan: "Tất cả" },
+  { khoa: "can_chu_y", nhan: "Cần chú ý" },
+  { khoa: "chua_gan", nhan: "Chưa gán xe" },
+  { khoa: "dang_hoan", nhan: "Đang hoãn" },
+  { khoa: "da_gan", nhan: "Đã gán xe" },
+  { khoa: "xe_thay", nhan: "Xe chạy thay" },
+  { khoa: "da_qua", nhan: "Đã qua giờ" },
 ];
+const SO_DONG_MOI_TRANG = 10;
 
 const ttTrang = TrangThaiTrang.doc();
 const chuoi = (v) => (typeof v === "string" ? v : "");
-let soNgay = ["3", "5", "7"].includes(String(ttTrang.soNgay)) ? String(ttTrang.soNgay) : "3";
+const homNayISO = () => khoaNgay(new Date().toISOString());
 let locTuyen = chuoi(ttTrang.tuyen); // "" = tất cả tuyến của tôi
 let locLoaiXe = chuoi(ttTrang.loaiXe);
-let locNgay = chuoi(ttTrang.ngay); // "YYYY-MM-DD" theo ngày khởi hành của chuyến đầu chu trình
 let tuKhoa = chuoi(ttTrang.tuKhoa);
 let locTinhTrang = LOC_TINH_TRANG.some((l) => l.khoa === ttTrang.tinhTrang) ? ttTrang.tinhTrang : "tat_ca";
+// Đoạn ngày KHÔNG nhớ giữa các lần mở trang: mặc định luôn từ hôm nay về sau
+let tuNgay = homNayISO();
+let denNgay = "";
+let trang = 1;
 
 function luuBoLoc() {
-  TrangThaiTrang.luu({ tuyen: locTuyen, loaiXe: locLoaiXe, ngay: locNgay, tuKhoa, tinhTrang: locTinhTrang });
+  TrangThaiTrang.luu({ tuyen: locTuyen, loaiXe: locLoaiXe, tuKhoa, tinhTrang: locTinhTrang });
 }
 
 const gxDs = document.getElementById("gx-ds");
@@ -88,77 +96,49 @@ function khopTuKhoa(vanBan) {
   return (caCum.length >= 4 && gon.includes(caCum)) || tu.every((t) => thuong.includes(t) || (chiChuSo(t) && gon.includes(chiChuSo(t))));
 }
 
-function vanBanCuaChuTrinh(ct) {
-  return [
-    ct.ten_tuyen, ct.ma_tuyen, ct.ten_loai_xe,
-    ...ct.cac_chuyen.flatMap((c) => [c.ma, c.bien_so_xe, c.bien_so_xe_thuc_te, c.ten_diem_di, c.ten_diem_den]),
-  ].filter(Boolean);
-}
-
-const ngayCuaChuTrinh = (ct) => khoaNgay(ct.cac_chuyen[0].gio_khoi_hanh);
-
-// Chu trình sau khi lọc theo từ khóa + tuyến + loại xe + ngày (CHƯA tính chip tình trạng — số trên chip và mục "Cần chú ý" dựa vào đây)
-function chuTrinhDaLoc() {
-  return dsChuTrinh.filter(
-    (ct) =>
-      (!locTuyen || String(ct.tuyen_id) === locTuyen) &&
-      (!locLoaiXe || String(ct.loai_xe_id) === locLoaiXe) &&
-      (!locNgay || ngayCuaChuTrinh(ct) === locNgay) &&
-      khopTuKhoa(vanBanCuaChuTrinh(ct))
-  );
-}
-
-const coLocPhu = () => Boolean(tuKhoa.trim() || locTuyen || locLoaiXe || locNgay);
+const coLocPhu = () => Boolean(tuKhoa.trim() || locTuyen || locLoaiXe || tuNgay !== homNayISO() || denNgay);
 const coLoc = () => coLocPhu() || locTinhTrang !== "tat_ca";
 
 function xoaLoc() {
   tuKhoa = "";
   locTuyen = "";
   locLoaiXe = "";
-  locNgay = "";
   locTinhTrang = "tat_ca";
+  tuNgay = homNayISO();
+  denNgay = "";
+  trang = 1;
   document.getElementById("loc-tim").value = "";
   document.getElementById("loc-tuyen").value = "";
+  document.getElementById("loc-tu-ngay").value = tuNgay;
+  document.getElementById("loc-den-ngay").value = "";
   luuBoLoc();
 }
 
-// Ô loại xe và ô ngày lấy lựa chọn từ chính danh sách đang tải. Giá trị đang chọn không còn trong danh sách thì tự bỏ.
+// Ô loại xe lấy lựa chọn từ máy chủ (loại xe có trong đoạn ngày đang xem). Giá trị đang chọn không còn trong danh sách thì vẫn giữ.
 function renderOLoc() {
-  const loaiXe = new Map(dsChuTrinh.map((ct) => [String(ct.loai_xe_id), ct.ten_loai_xe]));
-  if (locLoaiXe && !loaiXe.has(locLoaiXe)) locLoaiXe = "";
   const oLoai = document.getElementById("loc-loai-xe");
-  oLoai.innerHTML = '<option value="">Mọi loại xe</option>' + [...loaiXe].sort((a, b) => a[1].localeCompare(b[1], "vi"))
-    .map(([id, ten]) => `<option value="${esc(id)}">${esc(ten)}</option>`).join("");
+  const ds = [...ketQua.loai_xe];
+  if (locLoaiXe && !ds.some((l) => String(l.id) === locLoaiXe)) ds.push({ id: locLoaiXe, ten: "Loại xe đang chọn" });
+  oLoai.innerHTML = '<option value="">Mọi loại xe</option>' + ds.map((l) => `<option value="${esc(l.id)}">${esc(l.ten)}</option>`).join("");
   oLoai.value = locLoaiXe;
-
-  const ngay = [...new Set(dsChuTrinh.map(ngayCuaChuTrinh))].sort();
-  if (locNgay && !ngay.includes(locNgay)) locNgay = "";
-  const oNgay = document.getElementById("loc-ngay");
-  oNgay.innerHTML = '<option value="">Mọi ngày khởi hành</option>' + ngay
-    .map((k) => {
-      const [y, m, d] = k.split("-").map(Number);
-      return `<option value="${k}">${TEN_THU_DAY_DU[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ${pad2(d)}/${pad2(m)}</option>`;
-    }).join("");
-  oNgay.value = locNgay;
 }
 
 function renderChips() {
-  const nen = chuTrinhDaLoc();
   const o = document.getElementById("loc-chips");
   o.innerHTML = LOC_TINH_TRANG.map((l) => {
-    const dem = nen.filter(l.khop).length;
+    const dem = ketQua.dem_tinh_trang[l.khoa] || 0;
     return `<button type="button" class="dd-chip${locTinhTrang === l.khoa ? " is-active" : ""}${dem ? "" : " gx-chip--rong"}" data-tinh-trang="${l.khoa}">${l.nhan} <span>${dem}</span></button>`;
   }).join("");
   o.querySelectorAll("[data-tinh-trang]").forEach((b) =>
     b.addEventListener("click", () => {
       locTinhTrang = b.dataset.tinhTrang;
+      trang = 1;
       luuBoLoc();
-      hienThiDanhSach();
+      taiDanhSach();
     })
   );
   document.getElementById("loc-xoa").hidden = !coLoc();
-  // Số "chờ gán xe" ở đầu trang chỉ theo tuyến đang chọn, không đổi theo từ khóa tìm kiếm
-  document.getElementById("stat-chua-gan").textContent = dsChuTrinh.filter((c) => (!locTuyen || String(c.tuyen_id) === locTuyen) && c.trang_thai_gan !== "da_gan").length;
+  document.getElementById("stat-chua-gan").textContent = ketQua.so_chua_gan;
 }
 
 function tieuDeNgay(khoa, soChuTrinh, soChuaGan) {
@@ -176,14 +156,20 @@ function tieuDeNgay(khoa, soChuTrinh, soChuaGan) {
     </div>`;
 }
 
+// Trạng thái của chuyến đã qua giờ / đã chạy (chuyến chưa khởi hành không cần nhãn — đã có nhãn gán xe)
+const NHAN_TRANG_THAI_CHUYEN = { dang_chay: ["Đang chạy", "gx-tt--chay"], gap_su_co: ["Gặp sự cố", "gx-tt--su-co"],
+  hoan_thanh: ["Hoàn thành", "gx-tt--xong"], da_huy: ["Đã hủy", "gx-tt--huy"] };
+
+// Bấm cả dòng → hộp chi tiết chuyến (dd-chuyen.js): xe, phụ xe, hành trình, và các nút thao tác (báo hoãn, hủy chuyến...)
 function dongChuyen(c) {
   const laDi = c.chieu === "xuoi";
+  const tt = NHAN_TRANG_THAI_CHUYEN[c.trang_thai];
   return `
-    <div class="gx-chuyen">
+    <div class="gx-chuyen gx-chuyen--bam${c.trang_thai === "chua_khoi_hanh" ? "" : " gx-chuyen--qua"}" data-mo-chuyen="${esc(c.id)}" role="button" tabindex="0" title="Bấm để xem chi tiết và thao tác">
       <span class="gx-chieu ${laDi ? "gx-chieu--di" : "gx-chieu--ve"}">${laDi ? "Đi" : "Về"}</span>
       <span class="gx-chuyen__gio"><b>${khoangGio(c)}</b><small>${ngayThang(c.gio_khoi_hanh)}</small></span>
       <span class="gx-chuyen__hanh-trinh">${esc(c.ten_diem_di)} <i aria-hidden="true">→</i> ${esc(c.ten_diem_den)}<small class="gx-chuyen__ma">${htmlMa(esc(c.ma))}</small></span>
-      <span class="gx-chuyen__xe">${htmlXeCuaChuyen(c)}</span>
+      <span class="gx-chuyen__xe">${tt ? `<span class="gx-tt ${tt[1]}">${tt[0]}</span>` : htmlXeCuaChuyen(c)}</span>
     </div>`;
 }
 
@@ -234,8 +220,10 @@ function htmlCanChuYTrongThe(ct) {
     .join("")}</ul>`;
 }
 
-// Nút ở chân thẻ theo tình trạng xe của chu trình: chưa gán → Gán xe; có xe gốc → Đổi xe + Thay xe hỏng; đang có xe chạy thay → Đổi xe chạy thay + Trả xe gốc
+// Nút ở chân thẻ theo tình trạng xe của chu trình: chưa gán → Gán xe; có xe gốc → Đổi xe + Thay xe hỏng; đang có xe chạy thay → Đổi xe chạy thay + Trả xe gốc.
+// Chu trình đã qua giờ hết (không còn chuyến chưa khởi hành) chỉ để quan sát — không có nút.
 function htmlNutChuTrinh(ct) {
+  if (!ct.con_chuyen_chua_chay) return "";
   const id = esc(ct.chu_trinh_id);
   const coXeGoc = ct.cac_chuyen.some((c) => c.xe_id);
   const coXeThay = ct.cac_chuyen.some((c) => c.xe_thuc_te_id);
@@ -248,14 +236,16 @@ function htmlNutChuTrinh(ct) {
 
 function theChuTrinh(ct) {
   return `
-    <article class="gx-ct gx-ct--${ct.trang_thai_gan}${ct.can_chu_y.some((v) => v.muc_do === "khan") ? " gx-ct--khan" : ""}" data-the="${esc(ct.chu_trinh_id)}">
+    <article class="gx-ct gx-ct--${ct.con_chuyen_chua_chay ? ct.trang_thai_gan : "da-qua"}${ct.can_chu_y.some((v) => v.muc_do === "khan") ? " gx-ct--khan" : ""}" data-the="${esc(ct.chu_trinh_id)}">
       <header class="gx-ct__dau">
         <span class="gx-ct__tuyen"><strong>${esc(ct.ten_tuyen)}</strong>${htmlMa(esc(ct.ma_tuyen))}<span class="gx-ct__loai">${esc(ct.ten_loai_xe)}</span></span>
-        <span class="pill pill--nho ${ct.trang_thai_gan === "da_gan" ? "pill--gia-vinh-vien" : "pill--gia-thoi-han"}">${NHAN_TRANG_THAI_GAN[ct.trang_thai_gan]}</span>
+        ${ct.con_chuyen_chua_chay
+          ? `<span class="pill pill--nho ${ct.trang_thai_gan === "da_gan" ? "pill--gia-vinh-vien" : "pill--gia-thoi-han"}">${NHAN_TRANG_THAI_GAN[ct.trang_thai_gan]}</span>`
+          : '<span class="pill pill--nho pill--xam">Đã qua giờ</span>'}
       </header>
       ${htmlCanChuYTrongThe(ct)}
       <div class="gx-ct__chuyen">${ct.cac_chuyen.map(dongChuyen).join("")}</div>
-      <footer class="gx-ct__chan">${htmlNutChuTrinh(ct)}</footer>
+      ${ct.con_chuyen_chua_chay ? `<footer class="gx-ct__chan">${htmlNutChuTrinh(ct)}</footer>` : ""}
     </article>`;
 }
 
@@ -269,26 +259,23 @@ const HANH_DONG_THEO_VIEC = {
   xe_thieu_nhan_su: ["thay", "Chọn xe thay"],
   canh_bao_vi_tri: ["thay", "Xem và đổi xe"],
   xe_dang_su_co: ["thay", "Chọn xe thay"],
+  xe_quay_ve_sai_diem: ["thay", "Chọn xe thay"],
   xe_goc_san_sang: ["tra", "Trả về xe gốc"],
 };
 const THU_TU_MUC_DO = { khan: 0, canh_bao: 1, thong_tin: 2 };
 
 function gomViecCanChuY() {
-  const viec = [];
-  const nen = chuTrinhDaLoc();
-  nen.forEach((ct) => {
-    ct.can_chu_y.forEach((v) =>
-      viec.push({ muc_do: v.muc_do, ma: v.ma, noi_dung: v.noi_dung, chu_trinh_id: ct.chu_trinh_id, tuyen: ct.ten_tuyen, gio: v.gio_khoi_hanh || ct.cac_chuyen[0].gio_khoi_hanh, ma_chuyen: v.ma_chuyen ? [v.ma_chuyen] : ct.cac_chuyen.map((c) => c.ma) })
-    );
-  });
-  const trongHienTai = new Set(nen.map((c) => String(c.chu_trinh_id)));
+  const viec = ketQua.viec_can_chu_y.map((v) => ({ muc_do: v.muc_do, ma: v.ma, noi_dung: v.noi_dung, chu_trinh_id: v.chu_trinh_id,
+    tuyen: v.ten_tuyen, gio: v.gio_khoi_hanh, ma_chuyen: v.ma_chuyen ? [v.ma_chuyen] : [] }));
+  const trongKhoang = new Set(ketQua.viec_can_chu_y.map((v) => String(v.chu_trinh_id)));
   const maTuyenDangChon = dsTuyen.find((t) => String(t.id) === locTuyen)?.ma;
-  // Chuyến gặp sự cố đã khởi hành nên thường không còn trong danh sách chu trình → lọc riêng theo tuyến, ngày và từ khóa
+  const ngaySuCo = (s) => khoaNgay(s.gio_khoi_hanh);
+  // Chuyến gặp sự cố: lọc riêng theo tuyến, đoạn ngày và từ khóa
   dsSuCo
     .filter(
       (s) =>
-        trongHienTai.has(String(s.chu_trinh_id)) ||
-        ((!locTuyen || s.ma_tuyen === maTuyenDangChon) && !locLoaiXe && (!locNgay || khoaNgay(s.gio_khoi_hanh) === locNgay) &&
+        trongKhoang.has(String(s.chu_trinh_id)) ||
+        ((!locTuyen || s.ma_tuyen === maTuyenDangChon) && !locLoaiXe && ngaySuCo(s) >= tuNgay && (!denNgay || ngaySuCo(s) <= denNgay) &&
           khopTuKhoa([s.ma, s.ma_tuyen, s.ten_tuyen, s.bien_so_xe].filter(Boolean)))
     )
     .forEach((s) =>
@@ -347,17 +334,13 @@ function hienThiDanhSach() {
   renderOLoc();
   renderChips();
   renderCanChuY();
-  const nen = chuTrinhDaLoc();
-  const ds = nen.filter(LOC_TINH_TRANG.find((l) => l.khoa === locTinhTrang).khop);
-  document.getElementById("loc-ket-qua").textContent = coLoc() ? `Đang hiện ${ds.length} / ${dsChuTrinh.length} chu trình` : "";
+  const ds = dsChuTrinh;
+  document.getElementById("loc-ket-qua").textContent = ketQua.tong ? `${ketQua.tong} chu trình` : "";
+  renderPhanTrang();
   if (!ds.length) {
-    let thongDiep = coLoc() ? "Không có chu trình nào khớp bộ lọc." : "Không có chu trình nào khởi hành trong khoảng này.";
-    if (!dsTuyen.length) {
-      thongDiep = "Bạn chưa được phân công phụ trách tuyến nào — hãy liên hệ quản lý để được phân công.";
-    }
-    const moRong = dsTuyen.length && coLoc() && soNgay !== String(CUA_SO_TOI_DA_NGAY);
-    gxDs.innerHTML = `<div class="kv-trong">${thongDiep}${moRong ? `<br><button type="button" class="nv-btn-secondary gx-mo-rong" id="gx-mo-rong">Tìm trong ${CUA_SO_TOI_DA_NGAY} ngày tới</button>` : ""}</div>`;
-    document.getElementById("gx-mo-rong")?.addEventListener("click", () => doiCuaSo(String(CUA_SO_TOI_DA_NGAY)));
+    let thongDiep = coLoc() ? "Không có chu trình nào khớp bộ lọc." : "Không có chu trình nào khởi hành từ hôm nay trở đi.";
+    if (!dsTuyen.length) thongDiep = "Bạn chưa được phân công phụ trách tuyến nào — hãy liên hệ quản lý để được phân công.";
+    gxDs.innerHTML = `<div class="kv-trong">${thongDiep}</div>`;
     return;
   }
   const theoNgay = new Map(); // giữ đúng thứ tự API (đã theo giờ khởi hành)
@@ -370,12 +353,42 @@ function hienThiDanhSach() {
     .map(
       ([khoa, list]) => `
         <section class="cyn-ngay">
-          ${tieuDeNgay(khoa, list.length, list.filter((c) => c.trang_thai_gan !== "da_gan").length)}
+          ${tieuDeNgay(khoa, list.length, list.filter((c) => c.con_chuyen_chua_chay && c.trang_thai_gan !== "da_gan").length)}
           <div class="gx-ct-luoi">${list.map(theChuTrinh).join("")}</div>
         </section>`
     )
     .join("");
   gxDs.querySelectorAll("[data-chu-trinh]").forEach((btn) => btn.addEventListener("click", () => lamHanhDong(btn.dataset.chuTrinh, btn.dataset.hanhDong || "gan")));
+  gxDs.querySelectorAll("[data-mo-chuyen]").forEach((dong) => {
+    dong.addEventListener("click", () => DdChuyen.moChiTiet(dong.dataset.moChuyen));
+    dong.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); DdChuyen.moChiTiet(dong.dataset.moChuyen); }
+    });
+  });
+}
+
+// Thanh phân trang: ‹ 1 2 … 9 › (tối đa 7 nút số). Ẩn khi chỉ có 1 trang.
+function renderPhanTrang() {
+  const o = document.getElementById("gx-phan-trang");
+  const soTrang = Math.max(1, Math.ceil(ketQua.tong / SO_DONG_MOI_TRANG));
+  o.hidden = soTrang <= 1;
+  if (soTrang <= 1) { o.innerHTML = ""; return; }
+  const cacSo = new Set([1, soTrang, trang - 1, trang, trang + 1].filter((n) => n >= 1 && n <= soTrang));
+  const ds = [...cacSo].sort((a, b) => a - b);
+  let html = `<button type="button" class="gx-pt__nut" data-trang="${trang - 1}" ${trang <= 1 ? "disabled" : ""} aria-label="Trang trước">‹</button>`;
+  ds.forEach((n, i) => {
+    if (i && n - ds[i - 1] > 1) html += '<span class="gx-pt__cach">…</span>';
+    html += `<button type="button" class="gx-pt__nut${n === trang ? " is-active" : ""}" data-trang="${n}" ${n === trang ? 'aria-current="page"' : ""}>${n}</button>`;
+  });
+  html += `<button type="button" class="gx-pt__nut" data-trang="${trang + 1}" ${trang >= soTrang ? "disabled" : ""} aria-label="Trang sau">›</button>`;
+  html += `<span class="gx-pt__tom">Trang ${trang}/${soTrang} · ${ketQua.tong} chu trình</span>`;
+  o.innerHTML = html;
+  o.querySelectorAll("[data-trang]").forEach((b) =>
+    b.addEventListener("click", () => {
+      trang = Number(b.dataset.trang);
+      taiDanhSach().then(() => document.getElementById("gx-ds").scrollIntoView({ block: "start", behavior: "smooth" }));
+    })
+  );
 }
 
 // Nạp danh sách tuyến cho ô lọc; chỉ hiện ô lọc khi có từ 2 tuyến trở lên
@@ -393,33 +406,54 @@ async function taiTuyen() {
   o.hidden = dsTuyen.length < 2;
 }
 
-function doiCuaSo(giaTri) {
-  soNgay = giaTri;
-  document.getElementById("loc-cua-so").value = soNgay;
-  TrangThaiTrang.luu({ soNgay });
-  return taiDanhSach();
+// Tham số lọc gửi lên máy chủ
+function thamSoLoc() {
+  const q = new URLSearchParams({ tu_ngay: tuNgay, trang: String(trang), so_dong: String(SO_DONG_MOI_TRANG), tinh_trang: locTinhTrang });
+  if (denNgay) q.set("den_ngay", denNgay);
+  if (locTuyen) q.set("tuyen_id", locTuyen);
+  if (locLoaiXe) q.set("loai_xe_id", locLoaiXe);
+  if (tuKhoa.trim()) q.set("tu_khoa", tuKhoa.trim());
+  return q.toString();
 }
 
-// imLang = true: tải lại ngầm (định kỳ) — không hiện "Đang tải...", lỗi thì giữ nguyên màn hình cũ
+// imLang = true: tải lại ngầm (định kỳ / sau thao tác) — không hiện "Đang tải...", lỗi thì giữ nguyên màn hình cũ
+let phienTai = 0;
 async function taiDanhSach(imLang = false) {
+  if (denNgay && denNgay < tuNgay) {
+    gxDs.innerHTML = '<div class="text-error">Ngày kết thúc phải từ ngày bắt đầu trở đi.</div>';
+    return;
+  }
+  const phien = ++phienTai;
   if (!imLang) gxDs.innerHTML = '<div class="kv-trong">Đang tải...</div>';
   try {
-    const [chuTrinh, suCo] = await Promise.all([
-      apiGet(`/dieu-do/chu-trinh?so_ngay=${soNgay}`),
+    const [kq, suCo] = await Promise.all([
+      apiGet(`/dieu-do/danh-sach-chu-trinh?${thamSoLoc()}`),
       apiGet("/dieu-do/su-co").catch(() => []), // sự cố chỉ là phần thêm: lỗi thì vẫn hiện danh sách chu trình
     ]);
-    dsChuTrinh = chuTrinh;
+    if (phien !== phienTai) return; // đã đổi bộ lọc trong lúc chờ — bỏ kết quả cũ
+    // Trang đang xem vượt quá số trang (VD vừa gán xong, chu trình rời khỏi chip đang lọc) → lùi về trang cuối
+    const soTrang = Math.max(1, Math.ceil(kq.tong / SO_DONG_MOI_TRANG));
+    if (trang > soTrang) { trang = soTrang; return taiDanhSach(imLang); }
+    ketQua = kq;
+    dsChuTrinh = kq.cac_chu_trinh;
     dsSuCo = suCo;
     hienThiDanhSach();
   } catch (err) {
-    if (!imLang) gxDs.innerHTML = `<div class="text-error">${esc(err.message)}</div>`;
+    if (!imLang && phien === phienTai) gxDs.innerHTML = `<div class="text-error">${esc(err.message)}</div>`;
   }
 }
 
 // ---------- Modal chọn xe (gan-xe-modal.js) ----------
-function lamHanhDong(chuTrinhId, hanhDong) {
-  const ct = dsChuTrinh.find((c) => String(c.chu_trinh_id) === String(chuTrinhId));
-  if (!ct) return;
+async function lamHanhDong(chuTrinhId, hanhDong) {
+  // Việc ở mục "Cần chú ý" có thể thuộc chu trình nằm ở trang khác → lấy riêng chu trình đó
+  let ct = dsChuTrinh.find((c) => String(c.chu_trinh_id) === String(chuTrinhId));
+  if (!ct) {
+    try {
+      ct = await apiGet(`/dieu-do/chu-trinh/${encodeURIComponent(chuTrinhId)}`);
+    } catch (err) {
+      return HopThoai.bao(err.message);
+    }
+  }
   if (hanhDong === "tra") return traXeGoc(ct);
   if (hanhDong === "go") return goXe(ct);
   const cheDo = hanhDong === "thay" ? "thay" : "gan";
@@ -444,7 +478,8 @@ function lamHanhDong(chuTrinhId, hanhDong) {
 async function goXe(ct) {
   const c = ct.cac_chuyen.find((x) => x.xe_id && x.trang_thai === "chua_khoi_hanh");
   if (!c) return;
-  if (!confirm(`Gỡ xe ${c.bien_so_xe || ""} khỏi chu trình (các chuyến chưa xuất phát)? Khách có vé sẽ được báo.`)) return;
+  if (!(await HopThoai.xacNhan({ tieuDe: `Gỡ xe ${c.bien_so_xe || ""}`, moTa: ["Gỡ xe khỏi chu trình (các chuyến chưa xuất phát).", "Khách có vé sẽ được báo."],
+    nhanXacNhan: "Gỡ xe", nguy: true }))) return;
   try {
     await apiDelete(`/dieu-do/chu-trinh/${encodeURIComponent(ct.chu_trinh_id)}/xe`);
     hienThongBao(`Đã gỡ xe ${c.bien_so_xe || ""} khỏi chu trình.`);
@@ -457,7 +492,8 @@ async function goXe(ct) {
 // UC-20 nửa sau: xe gốc đã sửa xong → các chuyến chưa khởi hành chạy lại bằng xe gốc
 async function traXeGoc(ct) {
   const goc = ct.cac_chuyen.find((c) => c.xe_thuc_te_id);
-  if (!goc || !confirm(`Trả chu trình này về xe gốc ${goc.bien_so_xe || ""}? Xe ${goc.bien_so_xe_thuc_te || "đang chạy thay"} sẽ thôi chạy thay các chuyến chưa khởi hành.`)) return;
+  if (!goc || !(await HopThoai.xacNhan({ tieuDe: "Trả về xe gốc", moTa: [`Trả chu trình này về xe gốc ${goc.bien_so_xe || ""}?`,
+    `Xe ${goc.bien_so_xe_thuc_te || "đang chạy thay"} sẽ thôi chạy thay các chuyến chưa khởi hành.`], nhanXacNhan: "Trả về xe gốc" }))) return;
   try {
     await apiDelete(`/dieu-do/chu-trinh/${encodeURIComponent(ct.chu_trinh_id)}/xe-thay-the`);
     hienThongBao(`Đã trả chu trình về xe gốc ${goc.bien_so_xe || ""}.`);
@@ -476,24 +512,26 @@ function idChuTrinhTuUrl(search) {
 async function nhayToiChuTrinh(id) {
   if (!id) return;
   const tim = () => [...gxDs.querySelectorAll("[data-the]")].find((e) => e.dataset.the === id);
-  if (!dsChuTrinh.some((c) => String(c.chu_trinh_id) === id) && soNgay !== String(CUA_SO_TOI_DA_NGAY)) {
-    soNgay = String(CUA_SO_TOI_DA_NGAY);
-    document.getElementById("loc-cua-so").value = soNgay;
-    TrangThaiTrang.luu({ soNgay });
+  if (!tim()) {
+    // Không có ở trang đang xem: bỏ lọc, chuyển đoạn ngày về đúng ngày của chu trình đó rồi tải lại
+    let ct;
+    try {
+      ct = await apiGet(`/dieu-do/chu-trinh/${encodeURIComponent(id)}`);
+    } catch (_) {
+      hienThongBao("Chu trình trong thông báo không còn tồn tại hoặc không thuộc tuyến bạn phụ trách.");
+      return;
+    }
+    xoaLoc();
+    tuNgay = denNgay = khoaNgay(ct.cac_chuyen[0].gio_khoi_hanh);
+    document.getElementById("loc-tu-ngay").value = tuNgay;
+    document.getElementById("loc-den-ngay").value = denNgay;
     await taiDanhSach(true);
   }
-  const ct = dsChuTrinh.find((c) => String(c.chu_trinh_id) === id);
-  if (!ct) {
-    hienThongBao("Chu trình trong thông báo không còn trong danh sách (đã khởi hành, hoặc không thuộc tuyến bạn phụ trách).");
+  const the = tim();
+  if (!the) {
+    hienThongBao("Không tìm thấy chu trình trong thông báo trong danh sách.");
     return;
   }
-  if (!tim()) {
-    // bị lọc ẩn: bỏ mọi bộ lọc để thẻ hiện ra
-    xoaLoc();
-    hienThiDanhSach();
-  }
-  const the = tim();
-  if (!the) return;
   the.scrollIntoView({ block: "center", behavior: "smooth" });
   the.classList.remove("gx-ct--chon");
   void the.offsetWidth; // chạy lại hiệu ứng nếu đang nổi bật
@@ -502,31 +540,45 @@ async function nhayToiChuTrinh(id) {
 }
 
 // ---------- Khởi động ----------
-const CUA_SO_TOI_DA_NGAY = 7;
 const nguoiDung = yeuCauVaiTro("dieu_do_vien"); // quản lý giám sát ở trang Chuyến của mình, không gán xe thay (chốt 29/11/2026)
 if (nguoiDung) {
   renderSidebar(document.getElementById("nv-sidebar"), "/nhan-vien/dieu-do/gan-xe.html", menuDieuDoCho(nguoiDung.vaiTro), "Điều độ");
-  const selectCuaSo = document.getElementById("loc-cua-so");
-  selectCuaSo.value = soNgay;
-  selectCuaSo.addEventListener("change", () => doiCuaSo(selectCuaSo.value));
-  // Mỗi ô lọc đổi thì vẽ lại ngay (lọc trên dữ liệu đã tải, không gọi lại máy chủ)
+  // Thao tác trong hộp chi tiết chuyến (báo hoãn, hủy chuyến, đổi xe...) xong → báo kết quả và tải lại danh sách
+  DdChuyen.datKhiThayDoi((thongBao) => { if (thongBao) hienThongBao(thongBao); taiDanhSach(true); });
+  // Mỗi ô lọc đổi thì tải lại từ trang 1 (máy chủ lọc + phân trang)
   const ganOLoc = (id, suKien, gan) =>
     document.getElementById(id).addEventListener(suKien, (e) => {
       gan(e.target.value);
+      trang = 1;
       luuBoLoc();
-      hienThiDanhSach();
+      taiDanhSach();
     });
   ganOLoc("loc-tuyen", "change", (v) => (locTuyen = v));
   ganOLoc("loc-loai-xe", "change", (v) => (locLoaiXe = v));
-  ganOLoc("loc-ngay", "change", (v) => (locNgay = v));
+  const oTu = document.getElementById("loc-tu-ngay");
+  const oDen = document.getElementById("loc-den-ngay");
+  oTu.value = tuNgay;
+  ganOLoc("loc-tu-ngay", "change", (v) => (tuNgay = v || homNayISO()));
+  ganOLoc("loc-den-ngay", "change", (v) => (denNgay = v));
+  oTu.addEventListener("change", () => { if (!oTu.value) oTu.value = tuNgay; });
   const oTim = document.getElementById("loc-tim");
   oTim.value = tuKhoa;
-  ganOLoc("loc-tim", "input", (v) => (tuKhoa = v));
-  oTim.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && oTim.value) { oTim.value = ""; tuKhoa = ""; luuBoLoc(); hienThiDanhSach(); }
+  let henTim = null;
+  oTim.addEventListener("input", () => {
+    clearTimeout(henTim);
+    henTim = setTimeout(() => { tuKhoa = oTim.value; trang = 1; luuBoLoc(); taiDanhSach(); }, 350);
   });
-  document.getElementById("loc-xoa").addEventListener("click", () => { xoaLoc(); hienThiDanhSach(); });
-  taiTuyen().then(() => taiDanhSach()).then(() => {
+  oTim.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && oTim.value) { oTim.value = ""; tuKhoa = ""; trang = 1; luuBoLoc(); taiDanhSach(); }
+  });
+  document.getElementById("loc-xoa").addEventListener("click", () => { xoaLoc(); taiDanhSach(); });
+  taiTuyen().then(() => {
+    // Real-time: chuyến của các tuyến mình phụ trách đổi (điều độ viên khác gán / đổi xe / hủy, phụ xe xuất phát, job chuyển "đang hoãn"...)
+    // → tải lại danh sách + hộp chi tiết đang mở. Đang chọn xe trong hộp gán xe thì đợi.
+    ThoiGianThuc.theoDoi("gan-xe", dsTuyen.map((t) => `tuyen:${t.id}`), () => { taiDanhSach(true); DdChuyen.lamMoiHopDangMo(); },
+      { ban: () => GanXeModal.dangMo() });
+    return taiDanhSach();
+  }).then(() => {
     const id = idChuTrinhTuUrl(location.search);
     if (id) {
       nhayToiChuTrinh(id);

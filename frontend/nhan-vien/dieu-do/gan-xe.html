@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="/nhan-vien/dieu-do/gan-xe.css" />
 <link rel="stylesheet" href="/nhan-vien/quan-ly/thong-bao.css" />
 <link rel="stylesheet" href="/nhan-vien/dieu-do/gan-xe-modal.css" />
+<link rel="stylesheet" href="/nhan-vien/dieu-do/dieu-hanh.css?v=4" />
 </head>
 <body class="nhan-vien-shell">
   <div class="nv-layout">
@@ -29,7 +30,7 @@
           </div>
           <div class="nv-page-intro__body">
             <p class="nv-page-intro__title">Gán xe theo chu trình</p>
-            <p class="nv-page-intro__desc">Mỗi chu trình gồm chuyến đi và chuyến về của cùng một ngày — gán xe một lần là cả hai chuyến nhận cùng xe. Chỉ hiện các chu trình của tuyến bạn được phân công phụ trách.</p>
+            <p class="nv-page-intro__desc">Mỗi chu trình gồm chuyến đi và chuyến về của cùng một ngày — gán xe một lần là cả hai chuyến nhận cùng xe. Bấm vào 1 chuyến để xem chi tiết và thao tác (báo hoãn, hủy chuyến...). Chỉ hiện các chu trình của tuyến bạn được phân công phụ trách.</p>
           </div>
           <div class="nv-page-intro__stat">
             <span class="nv-page-intro__stat-num" id="stat-chua-gan">—</span>
@@ -48,12 +49,10 @@
           </label>
           <select class="input-field tb-select" id="loc-tuyen" aria-label="Lọc theo tuyến" hidden></select>
           <select class="input-field tb-select" id="loc-loai-xe" aria-label="Lọc theo loại xe"></select>
-          <select class="input-field tb-select" id="loc-cua-so" aria-label="Khoảng ngày cần gán">
-            <option value="3">3 ngày tới</option>
-            <option value="5">5 ngày tới</option>
-            <option value="7">7 ngày tới</option>
-          </select>
-          <select class="input-field tb-select" id="loc-ngay" aria-label="Lọc theo ngày khởi hành"></select>
+          <span class="gx-khoang-ngay" title="Ngày khởi hành của chuyến đầu chu trình">
+            <label>Từ <input type="date" class="input-field" id="loc-tu-ngay" aria-label="Khởi hành từ ngày" /></label>
+            <label>đến <input type="date" class="input-field" id="loc-den-ngay" aria-label="Khởi hành đến ngày (để trống = về sau)" /></label>
+          </span>
         </div>
         <div class="kv-thanh-cong gx-loc gx-loc--chips">
           <div class="dd-chips" id="loc-chips"></div>
@@ -62,17 +61,21 @@
         </div>
 
         <div id="gx-ds">Đang tải...</div>
+        <nav class="gx-phan-trang" id="gx-phan-trang" aria-label="Phân trang" hidden></nav>
       </main>
     </div>
   </div>
 
   <script src="/nhan-vien/quan-ly/api-client.js"></script>
+  <script src="/shared/thoi-gian-thuc.js?v=1"></script>
   <script src="/nhan-vien/quan-ly/auth-check.js"></script>
   <script src="/nhan-vien/quan-ly/nav.js"></script>
   <script src="/nhan-vien/quan-ly/tai-khoan.js"></script>
   <script src="/nhan-vien/quan-ly/thong-bao.js?v=2"></script>
   <script src="/nhan-vien/dieu-do/menu.js"></script>
-  <script src="/nhan-vien/dieu-do/gan-xe-modal.js?v=2"></script>
-  <script src="/nhan-vien/dieu-do/gan-xe.js?v=2"></script>
+  <script src="/nhan-vien/dieu-do/hop-thoai.js?v=1"></script>
+  <script src="/nhan-vien/dieu-do/gan-xe-modal.js?v=4"></script>
+  <script src="/nhan-vien/dieu-do/dd-chuyen.js?v=9"></script>
+  <script src="/nhan-vien/dieu-do/gan-xe.js?v=5"></script>
 </body>
 </html>

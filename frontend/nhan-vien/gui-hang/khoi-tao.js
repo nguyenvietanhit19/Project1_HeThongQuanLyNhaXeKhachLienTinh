@@ -30,6 +30,7 @@ async function khoiTaoVanPhong() {
     select.addEventListener("change", () => {
       state.vanPhongXemId = select.value;
       try { localStorage.setItem("van_phong_truc_id", select.value); } catch (_) {}
+      theoDoiVanPhongRealtime();
       lamMoiTabHienTai();
     });
     return true;
@@ -248,6 +249,18 @@ function ganSuKien() {
   });
 }
 
+// Real-time (12/12/2026): đơn của văn phòng đang xem đổi (hàng vừa dỡ xuống, vừa giao, đơn mới, chuyến bị hủy trả hàng về...) → tải lại
+// tab danh sách đang mở. Quản lý xem "toàn hệ thống" thì không theo dõi (quá rộng — vẫn có tải lại khi có thông báo / bấm Tải lại).
+// Đang mở hộp (giao hàng, liên hệ, chi tiết đơn, khiếu nại...) thì đợi đóng hộp rồi mới tải.
+function theoDoiVanPhongRealtime() {
+  if (typeof ThoiGianThuc === "undefined") return;
+  const vp = laQuanLyXem() ? state.vanPhongXemId : state.vanPhong?.id;
+  if (!vp) return ThoiGianThuc.boTheoDoi("gui-hang");
+  ThoiGianThuc.theoDoi("gui-hang", [`van_phong:${vp}`], () => {
+    if (["hang-den", "hang-ton", "don-gui"].includes(state.tab)) lamMoiTabHienTai();
+  }, { ban: () => Boolean(document.querySelector(".modal-overlay.active")) });
+}
+
 async function khoiTaoTrang() {
   if (!nguoiDungHienTai) return;
   renderTopbar();
@@ -263,6 +276,7 @@ async function khoiTaoTrang() {
 
   ganSuKien();
   ganSuKienKhieuNai();
+  theoDoiVanPhongRealtime();
   khoiTaoPhimTat();
   khoiTaoBoChonKy();
   capNhatXacNhanThuTruoc();

@@ -2833,11 +2833,6 @@ g:hover > .chart-vung {
   line-height: 1.5;
 }
 
-.modal-su-co-box ul {
-  margin: 6px 0 0 18px;
-  padding: 0;
-}
-
 .modal-cod-alert {
   display: flex;
   flex-direction: column;

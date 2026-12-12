@@ -490,3 +490,69 @@
 .gx-cc__nd small {
   line-height: 1.6;
 }
+
+/* ===== Hộp hỏi / xác nhận / báo lỗi dùng chung (hop-thoai.js) — thay prompt/confirm/alert ===== */
+.ht-lop { z-index: 200; }
+.ht-hop { max-width: 520px; }
+.ht-than { display: flex; flex-direction: column; gap: 12px; padding: 18px 26px; overflow-y: auto; }
+.ht-mo-ta { margin: 0; font-size: 14px; line-height: 1.55; color: var(--color-text-primary); }
+.ht-canh-bao {
+  padding: 10px 12px;
+  border-left: 4px solid #DC2626;
+  border-radius: 8px;
+  background: #FEF2F2;
+  color: #991B1B;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.ht-nhom { display: flex; flex-direction: column; gap: 6px; }
+.ht-nhan { font-size: 13.5px; font-weight: 700; }
+.ht-nhan small { font-weight: 500; color: var(--color-text-muted); }
+.ht-bat-buoc { color: #DC2626; }
+.ht-o { width: 100%; font: inherit; }
+textarea.ht-o { resize: vertical; min-height: 76px; }
+.ht-cam-ket { display: flex; align-items: flex-start; gap: 8px; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.ht-cam-ket input { margin-top: 3px; }
+.ht-loi { color: #B91C1C; font-size: 13px; font-weight: 600; }
+.ht-chan {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 26px 18px;
+  border-top: 1px solid var(--tkq-vien, #ECE8F3);
+}
+.ht-chan button { width: auto; padding: 10px 20px; }
+.ht-dong-y--nguy { background: #DC2626; border-color: #DC2626; color: #FFFFFF; }
+.ht-dong-y--nguy:hover { background: #B91C1C; }
+.ht-dong-y:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ===== Trang Gán xe: đoạn ngày, dòng chuyến bấm xem chi tiết, chu trình đã qua giờ, phân trang (12/12/2026) ===== */
+.gx-khoang-ngay { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gx-khoang-ngay label { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; color: var(--color-text-muted); }
+.gx-khoang-ngay input { width: auto; min-width: 150px; }
+
+.gx-chuyen--bam { cursor: pointer; transition: background 0.15s ease, box-shadow 0.15s ease; }
+.gx-chuyen--bam:hover,
+.gx-chuyen--bam:focus-visible { background: #EFEAF8; box-shadow: inset 0 0 0 1.5px #C9BCE6; outline: none; }
+.gx-chuyen--qua { opacity: 0.78; }
+
+.gx-tt { display: inline-block; padding: 3px 10px; border-radius: var(--radius-pill); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.gx-tt--chay { background: #DCFCE7; color: #15803D; }
+.gx-tt--su-co { background: #FEE2E2; color: #B91C1C; }
+.gx-tt--xong { background: #E0E7FF; color: #3730A3; }
+.gx-tt--huy { background: #F1F5F9; color: #64748B; text-decoration: line-through; }
+
+.gx-ct--da-qua { border-color: #E2E8F0; background: #FBFBFD; }
+.pill--xam { background: #F1F5F9; color: #64748B; }
+
+.gx-phan-trang { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; margin: 18px 0 8px; }
+.gx-pt__nut {
+  min-width: 38px; height: 38px; padding: 0 10px;
+  border: 1.5px solid #E4DEF1; border-radius: 10px; background: #FFFFFF;
+  font: inherit; font-weight: 700; color: var(--color-text-primary); cursor: pointer;
+}
+.gx-pt__nut:hover:not(:disabled) { border-color: var(--color-secondary); }
+.gx-pt__nut.is-active { background: var(--color-secondary); border-color: var(--color-secondary); color: #FFFFFF; }
+.gx-pt__nut:disabled { opacity: 0.4; cursor: default; }
+.gx-pt__cach { padding: 0 4px; color: var(--color-text-muted); }
+.gx-pt__tom { margin-left: 10px; font-size: 13px; color: var(--color-text-muted); }
