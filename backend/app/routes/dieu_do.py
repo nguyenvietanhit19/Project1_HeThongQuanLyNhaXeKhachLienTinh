@@ -19,6 +19,7 @@ from app.schemas.dieu_do_schema import (
     ChuTrinhResponse,
     HanhTrinhChuyenResponse,
     TraCuuChuyenResponse,
+    TrangChuTrinhResponse,
     GanXeRequest,
     LoaiXeChiTietResponse,
     LoTrinhChuTrinhResponse,
@@ -44,6 +45,23 @@ def danh_sach_tuyen_phu_trach(nguoi_dung: NguoiGan):
 @router.get("/chu-trinh", response_model=list[ChuTrinhResponse])
 def danh_sach_chu_trinh(nguoi_dung: NguoiGan, so_ngay: int = dieu_do_service.CUA_SO_MAC_DINH_NGAY):
     return dieu_do_service.danh_sach_chu_trinh(nguoi_dung, so_ngay)
+
+
+@router.get("/danh-sach-chu-trinh", response_model=TrangChuTrinhResponse)
+def danh_sach_chu_trinh_trang(
+    nguoi_dung: NguoiGan,
+    tu_ngay: date | None = None,
+    den_ngay: date | None = None,
+    tuyen_id: UUID | None = None,
+    loai_xe_id: UUID | None = None,
+    tinh_trang: str = "tat_ca",
+    tu_khoa: str | None = None,
+    trang: int = 1,
+    so_dong: int = 10,
+):
+    """Trang Gán xe: chu trình theo đoạn ngày khởi hành (mặc định từ hôm nay về sau), cả chu trình đã qua giờ; lọc + phân trang."""
+    return dieu_do_service.danh_sach_chu_trinh_trang(nguoi_dung, tu_ngay, den_ngay, str(tuyen_id) if tuyen_id else None,
+                                                      str(loai_xe_id) if loai_xe_id else None, tinh_trang, tu_khoa, trang, so_dong)
 
 
 @router.get("/chu-trinh/{chu_trinh_id}/lo-trinh", response_model=LoTrinhChuTrinhResponse)
@@ -158,6 +176,13 @@ def thay_xe_giua_duong(chuyen_id: UUID, du_lieu: XeThayGiuaDuongRequest, nguoi_d
 def huy_chuyen_quay_ve(chuyen_id: UUID, du_lieu: HuyChuyenQuayVeRequest, nguoi_dung: NguoiGan):
     """Sự cố khách quan không thể đi tiếp: hủy chuyến (hoàn 100% vé chưa tới nơi), xe quay về trả khách / hàng."""
     return su_co_giua_duong_service.huy_chuyen_quay_ve(nguoi_dung, str(chuyen_id), du_lieu.ly_do)
+
+
+@router.post("/chuyen/{chuyen_id}/huy-truoc-gio-chay")
+def huy_truoc_gio_chay(chuyen_id: UUID, du_lieu: HuyChuyenQuayVeRequest, nguoi_dung: NguoiGan):
+    """Bất khả kháng (VD thiên tai chặn đường) làm chuyến CHƯA KHỞI HÀNH không thể chạy: hủy chuyến, hoàn 100% vé đã trả tiền,
+    hủy vé giữ chỗ, đơn đã chất lên xe trả về văn phòng gửi. Chỉ điều độ viên."""
+    return su_co_giua_duong_service.huy_truoc_gio_chay(nguoi_dung, str(chuyen_id), du_lieu.ly_do)
 
 
 @router.delete("/chuyen/{chuyen_id}/bao-xe-hong")

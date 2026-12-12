@@ -58,6 +58,13 @@ async def lifespan(app: FastAPI):
         next_run_time=datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(seconds=45),
     )
     scheduler.start()
+    # Real-time (12/12/2026): ghi nhớ vòng lặp chính để code đồng bộ gửi WebSocket đúng chỗ, và nghe tín hiệu thay đổi từ DB
+    import asyncio
+
+    from app.config import DATABASE_URL
+    from app.services.websocket_manager import bat_dau_nghe_db, manager as ws_manager
+    ws_manager.loop = asyncio.get_running_loop()
+    bat_dau_nghe_db(DATABASE_URL)
     yield
     scheduler.shutdown()
 

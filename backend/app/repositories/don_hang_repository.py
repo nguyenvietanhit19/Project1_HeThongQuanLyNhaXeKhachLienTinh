@@ -54,7 +54,6 @@ SELECT_DON_HANG_FULL = """
         c.ly_do_su_co AS ly_do_su_co_chuyen,
         x.bien_so AS bien_so_xe,
         nvh.ho_ten AS ten_nhan_vien_huy,
-        (SELECT count(*) FROM bao_cao_su_co_hang bc WHERE bc.don_hang_id = d.id)::int AS so_bao_cao_su_co,
         (SELECT count(*) FROM lich_su_chinh_sua_don cs WHERE cs.don_hang_id = d.id)::int AS so_lan_chinh_sua,
         -- Biên bản khiếu nại hàng thiếu/hỏng (mỗi đơn tối đa 1): đơn vẫn 'da_giao', giao diện hiện nhãn "Khiếu nại · ..." thay cho "Đã giao"
         (SELECT k.trang_thai FROM khieu_nai_don_hang k WHERE k.don_hang_id = d.id) AS trang_thai_khieu_nai,
@@ -619,25 +618,6 @@ def goi_y_khach_theo_sdt(sdt: str, la_nguoi_gui: bool, van_phong_id: str | None,
         release_connection(conn)
 
 
-def lay_bao_cao_su_co(don_hang_id: str) -> list[dict]:
-    conn = get_connection()
-    try:
-        with conn.cursor() as cur:
-            cur.execute(
-                """
-                SELECT bc.id, bc.mo_ta, bc.loai, bc.ngay_tao, nd.ho_ten AS ten_nguoi_bao_cao
-                FROM bao_cao_su_co_hang bc
-                LEFT JOIN nguoi_dung nd ON nd.id = bc.nguoi_bao_cao_id
-                WHERE bc.don_hang_id = %s
-                ORDER BY bc.ngay_tao DESC
-                """,
-                (don_hang_id,),
-            )
-            return _thanh_danh_sach_dict(cur, cur.fetchall())
-    finally:
-        release_connection(conn)
-
-
 # ====================================================================
 # 5. Truy vấn Tuyến 2 Chiều & Điểm nhận (UC-23)
 # ====================================================================
@@ -883,7 +863,7 @@ def hoan_tac_do_hang(don_hang_id: str, chuyen_id: str, nguoi_dung_id: str | None
 
 def tim_hang_hoa_cua_chuyen(chuyen_id: str) -> list[dict]:
     """Mọi đơn hàng đã được xếp lên chuyến này (đang trên xe, đã dỡ, đã giao, hàng tồn) —
-    màn "tổng quan chuyến" của phụ xe. Kèm số báo cáo thất lạc/hư hỏng của từng đơn."""
+    màn "tổng quan chuyến" của phụ xe."""
     conn = get_connection()
     try:
         with conn.cursor() as cur:
@@ -891,10 +871,7 @@ def tim_hang_hoa_cua_chuyen(chuyen_id: str) -> list[dict]:
                 """
                 SELECT d.id, d.ma_van_don, d.trang_thai, d.can_nang_kg, d.ngay_tao, d.diem_nhan_id::text AS diem_nhan_id,
                        d.diem_gui_id::text AS diem_gui_id, d.ten_nguoi_gui, d.sdt_nguoi_gui, d.ten_nguoi_nhan, d.sdt_nguoi_nhan,
-                       dg.ten AS ten_diem_gui, dn.ten AS ten_diem_nhan, lh.ten AS ten_loai_hang, d.mo_ta_hang, d.so_kien,
-                       (SELECT count(*) FROM bao_cao_su_co_hang bc WHERE bc.don_hang_id = d.id)::int AS so_bao_cao_su_co,
-                       (SELECT count(*) FROM bao_cao_su_co_hang bc WHERE bc.don_hang_id = d.id AND bc.loai = 'hu_hong')::int AS so_bao_hu_hong,
-                       (SELECT count(*) FROM bao_cao_su_co_hang bc WHERE bc.don_hang_id = d.id AND bc.loai = 'that_lac')::int AS so_bao_that_lac
+                       dg.ten AS ten_diem_gui, dn.ten AS ten_diem_nhan, lh.ten AS ten_loai_hang, d.mo_ta_hang, d.so_kien
                 FROM don_hang d
                 JOIN diem_don_tra dg ON dg.id = d.diem_gui_id
                 JOIN diem_don_tra dn ON dn.id = d.diem_nhan_id
@@ -905,50 +882,6 @@ def tim_hang_hoa_cua_chuyen(chuyen_id: str) -> list[dict]:
                 (chuyen_id,),
             )
             return _thanh_danh_sach_dict(cur, cur.fetchall())
-    finally:
-        release_connection(conn)
-
-
-def dem_bao_cao_theo_loai(don_hang_ids: list[str]) -> dict[str, dict]:
-    """{don_hang_id: {"hu_hong": n, "that_lac": m}} — gắn nhãn cảnh báo lên các danh sách hàng của phụ xe."""
-    if not don_hang_ids:
-        return {}
-    conn = get_connection()
-    try:
-        with conn.cursor() as cur:
-            cur.execute(
-                """
-                SELECT don_hang_id::text, loai, count(*)
-                FROM bao_cao_su_co_hang
-                WHERE don_hang_id = ANY(%s::uuid[])
-                GROUP BY don_hang_id, loai
-                """,
-                (don_hang_ids,),
-            )
-            ket_qua: dict[str, dict] = {}
-            for don_id, loai, so in cur.fetchall():
-                ket_qua.setdefault(don_id, {"hu_hong": 0, "that_lac": 0})[loai] = so
-            return ket_qua
-    finally:
-        release_connection(conn)
-
-
-def luu_bao_cao_su_co_hang(don_hang_id: str, nguoi_bao_cao_id: str, mo_ta: str, loai: str = "hu_hong") -> dict:
-    """UC-28 (Phụ xe): Ghi nhận biên bản sự cố thất lạc / hư hỏng hàng hóa."""
-    conn = get_connection()
-    try:
-        with conn.cursor() as cur:
-            cur.execute(
-                """
-                INSERT INTO bao_cao_su_co_hang (don_hang_id, nguoi_bao_cao_id, mo_ta, loai)
-                VALUES (%s, %s, %s, %s)
-                RETURNING id, don_hang_id, nguoi_bao_cao_id, mo_ta, loai, ngay_tao
-                """,
-                (don_hang_id, nguoi_bao_cao_id, mo_ta, loai),
-            )
-            res = _thanh_dict(cur, cur.fetchone())
-        conn.commit()
-        return res or {}
     finally:
         release_connection(conn)
 
@@ -1308,10 +1241,8 @@ def thong_ke_hang_tai_diem(diem_id: str | None, tu_ngay: date, den_ngay: date) -
                         FILTER (WHERE la_nhan AND trang_thai = 'da_giao' AND giao_trong_ky) AS tb_gio_cho_lay,
                     count(*) FILTER (WHERE la_nhan AND trang_thai = 'da_giao' AND giao_trong_ky
                                        AND ngay_giao - thoi_gian_den_diem_nhan <= interval '7 days') AS so_don_giao_trong_7_ngay,
-                    -- Chất lượng: đơn tiếp nhận trong kỳ phải sửa thông tin; báo cáo sự cố hàng lập trong kỳ
+                    -- Chất lượng: đơn tiếp nhận trong kỳ phải sửa thông tin
                     count(*) FILTER (WHERE la_gui AND tao_trong_ky AND bi_sua) AS so_don_bi_sua,
-                    (SELECT count(*) FROM bao_cao_su_co_hang bc JOIN d dd ON dd.id = bc.don_hang_id
-                      WHERE (bc.ngay_tao AT TIME ZONE '{MUI_GIO_VN}')::date BETWEEN %(tu)s::date AND %(den)s::date) AS so_bao_cao_su_co,
                     -- Biên bản khiếu nại hàng thiếu/hỏng lập trong kỳ tại văn phòng NHẬN (KHIEU_NAI_DON_HANG_GUI.md):
                     -- tiền bồi hoàn do kế toán chuyển khoản nên chỉ để xem, KHÔNG trừ vào két quầy
                     (SELECT count(*) FROM khieu_nai_don_hang k JOIN d dd ON dd.id = k.don_hang_id
@@ -1370,12 +1301,6 @@ def thong_ke_phan_bo(diem_id: str | None, tu_ngay: date, den_ngay: date) -> dict
                 GROUP BY d.ly_do_huy ORDER BY so_don DESC""", p)
             huy_theo_ly_do = _thanh_danh_sach_dict(cur, cur.fetchall())
             cur.execute(f"""
-                SELECT bc.loai, count(*)::int AS so_bao_cao
-                FROM bao_cao_su_co_hang bc JOIN don_hang d ON d.id = bc.don_hang_id
-                WHERE ({la_gui} OR {la_nhan}) AND {trong_ky("bc.ngay_tao")}
-                GROUP BY bc.loai ORDER BY so_bao_cao DESC""", p)
-            su_co_theo_loai = _thanh_danh_sach_dict(cur, cur.fetchall())
-            cur.execute(f"""
                 WITH viec AS (
                     SELECT d.nhan_vien_gui_id AS nhan_vien_id, 'tiep_nhan' AS loai FROM don_hang d
                     WHERE {la_gui} AND {trong_ky("d.ngay_tao")}
@@ -1393,7 +1318,7 @@ def thong_ke_phan_bo(diem_id: str | None, tu_ngay: date, den_ngay: date) -> dict
             return {
                 "tu_ngay": tu_ngay.isoformat(), "den_ngay": den_ngay.isoformat(),
                 "theo_diem_nhan": theo_diem_nhan, "theo_loai_hang": theo_loai_hang,
-                "huy_theo_ly_do": huy_theo_ly_do, "su_co_theo_loai": su_co_theo_loai, "nhan_vien": nhan_vien,
+                "huy_theo_ly_do": huy_theo_ly_do, "nhan_vien": nhan_vien,
             }
     finally:
         release_connection(conn)

@@ -75,6 +75,9 @@ def test_huy_chuyen_quay_ve_chi_su_co_khach_quan_va_bat_buoc_ly_do(gia, monkeypa
     goi = []
     hoan = [{"ve_id": "v1", "ma_ve": "VE1", "gia": 300000, "khach_hang_id": "kh-9", "hoan_tien_id": "h1"}]
     monkeypatch.setattr(sc.repo, "huy_chuyen_quay_ve", lambda cid: goi.append(cid) or (hoan, 2, 3))
+    monkeypatch.setattr(sc.repo, "anh_chup_truoc_khi_huy", lambda cid: {"ve": [], "don": []})
+    bao_vai_tro = []
+    monkeypatch.setattr(sc, "bao_cac_vai_tro_khi_huy", lambda *a: bao_vai_tro.append(a))
     with pytest.raises(GiaTriLoi, match="khách quan"):
         sc.huy_chuyen_quay_ve(ddv(), "c1", "sạt lở")
     gia["chuyen"]["loai_su_co"] = "loi_khach_quan"
@@ -82,6 +85,7 @@ def test_huy_chuyen_quay_ve_chi_su_co_khach_quan_va_bat_buoc_ly_do(gia, monkeypa
         sc.huy_chuyen_quay_ve(ddv(), "c1", "  ")
     kq = sc.huy_chuyen_quay_ve(ddv(), "c1", "Sạt lở km 45")
     assert goi == ["c1"] and gia["dien_bien"]["ghi"][-1][1] == "huy_chuyen_quay_ve"
+    assert len(bao_vai_tro) == 1 and bao_vai_tro[0][2] is True  # báo các vai trò, nhánh "quay về"
     assert "3 khách trên xe" in kq["thong_bao"] and "hoàn 100% cho 1 vé" in kq["thong_bao"]
     assert any(b[0] == "kh-9" and "300.000đ" in b[1] and "đúng điểm đã lên" in b[1] for b in gia["bao"])
     assert any(b[0] == "tk-px1" and "Đã quay về xong" in b[1] for b in gia["bao"])

@@ -311,7 +311,6 @@ def test_danh_sach_cho_chat_chi_lay_don_tai_diem_dang_dung():
 
     with patch("app.services.gui_hang_service.lay_chuyen_cua_phu_xe", return_value=chuyen), \
          patch("app.services.gui_hang_service.diem_hien_tai", return_value={"diem_don_tra_id": diem_dang_dung}), \
-         patch("app.repositories.don_hang_repository.dem_bao_cao_theo_loai", return_value={}), \
          patch("app.repositories.don_hang_repository.lay_danh_sach_cho_xep_xe") as mock_ds:
         mock_ds.return_value = [_don("DH-01", diem_dang_dung), _don("DH-KHAC-DIEM", str(uuid4()))]
 
@@ -327,7 +326,6 @@ def test_danh_sach_cho_do_chi_lay_don_tai_diem_dang_dung():
     diem_dang_dung = str(uuid4())
     with patch("app.services.gui_hang_service.lay_chuyen_cua_phu_xe", return_value=chuyen), \
          patch("app.services.gui_hang_service.diem_hien_tai", return_value={"diem_don_tra_id": diem_dang_dung}), \
-         patch("app.repositories.don_hang_repository.dem_bao_cao_theo_loai", return_value={}), \
          patch("app.repositories.don_hang_repository.tim_don_can_do_tai_diem") as mock_ds:
         mock_ds.return_value = [
             {"id": str(uuid4()), "ma_van_don": "DH-02", "ten_nguoi_nhan": "Nam", "can_nang_kg": Decimal("10.0")}
@@ -383,44 +381,6 @@ def test_xac_nhan_do_hang_chan_phu_xe_khong_thuoc_chuyen():
         with pytest.raises(KhongDuQuyen):
             gui_hang_service.xac_nhan_do_hang(don["id"], "phu-xe-khac")
         mock_do.assert_not_called()
-
-
-def test_bao_su_co_hang_phu_xe():
-    don_id = str(uuid4())
-    phu_xe_id = str(uuid4())
-    diem_gui_id = str(uuid4())
-    with patch("app.repositories.don_hang_repository.tim_theo_id") as mock_tim, \
-         patch("app.repositories.don_hang_repository.luu_bao_cao_su_co_hang") as mock_luu, \
-         patch("app.repositories.don_hang_repository.danh_sach_nhan_vien_gui_hang_tai_diem", return_value=["nv-gui"]) as mock_nv, \
-         patch("app.repositories.nguoi_dung_repository.danh_sach_id_theo_vai_tro", return_value=["ql-1"]), \
-         patch("app.services.chuyen_xe_service.danh_sach_chuyen_cua_toi", return_value=[{"tuyen_id": "tuyen-1"}]), \
-         patch("app.services.gui_hang_service._gui_thong_bao") as mock_thong_bao:
-        # Đơn còn chờ chất: phụ xe phải có chuyến cùng tuyến mới được báo (UC-28)
-        mock_tim.return_value = {
-            "id": don_id, "ma_van_don": "DH-03", "chuyen_id": None, "trang_thai": "cho_van_chuyen", "tuyen_id": "tuyen-1",
-            "diem_gui_id": diem_gui_id, "diem_nhan_id": str(uuid4()),
-        }
-        mock_luu.return_value = {"id": str(uuid4()), "don_hang_id": don_id, "mo_ta": "Thùng hàng bị rách"}
-
-        res = gui_hang_service.bao_su_co_hang(don_id, "Thùng hàng bị rách", phu_xe_id)
-
-        assert res["don_hang_id"] == don_id
-        assert res["mo_ta"] == "Thùng hàng bị rách"
-        # UC-28 bước 2: đơn chưa lên xe → báo nhân viên điểm GỬI + quản lý
-        mock_nv.assert_called_once_with(diem_gui_id)
-        assert {c.args[0] for c in mock_thong_bao.call_args_list} == {"nv-gui", "ql-1"}
-
-
-def test_bao_su_co_hang_chan_phu_xe_khong_thuoc_chuyen_cua_don():
-    don_id = str(uuid4())
-    with patch("app.repositories.don_hang_repository.tim_theo_id") as mock_tim, \
-         patch("app.services.gui_hang_service.lay_chuyen_cua_phu_xe",
-               side_effect=KhongDuQuyen("Chuyến này không thuộc về bạn")), \
-         patch("app.repositories.don_hang_repository.luu_bao_cao_su_co_hang") as mock_luu:
-        mock_tim.return_value = {"id": don_id, "ma_van_don": "DH-03", "chuyen_id": str(uuid4())}
-        with pytest.raises(KhongDuQuyen):
-            gui_hang_service.bao_su_co_hang(don_id, "Mất 1 kiện", "phu-xe-khac")
-        mock_luu.assert_not_called()
 
 
 # ---------------------------------------------------------------------

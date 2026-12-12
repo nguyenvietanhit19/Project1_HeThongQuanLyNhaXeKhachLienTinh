@@ -324,6 +324,7 @@ def huy_chuyen_quay_ve(nguoi_dung: NguoiDungHienTai, chuyen_id: str, ly_do: str)
     ly_do = (ly_do or "").strip()[:300]
     if not ly_do:
         raise GiaTriLoi("Vui lòng ghi lý do không thể tiếp tục chuyến")
+    anh = repo.anh_chup_truoc_khi_huy(chuyen_id)
     hoan, so_ve_huy, so_tren_xe = repo.huy_chuyen_quay_ve(chuyen_id)
     so_vnpay = _thu_hoan_vnpay(hoan, nguoi_dung.id)
     tom_tat = (f"hoàn 100% cho {len(hoan)} vé chưa tới nơi; {so_ve_huy} vé chưa lên xe bị hủy"
@@ -336,6 +337,157 @@ def huy_chuyen_quay_ve(nguoi_dung: NguoiDungHienTai, chuyen_id: str, ly_do: str)
     _bao_phu_xe([c["xe_id"], c.get("xe_thuc_te_id")], chuyen_id,
                 f"Điều độ viên — {_ten(c)}: HỦY CHUYẾN ({ly_do}). Cho xe quay về theo lộ trình, trả khách về đúng điểm đã lên, "
                 "trả hàng gửi về văn phòng gửi, xong thì bấm \"Đã quay về xong\".")
+    bao_cac_vai_tro_khi_huy(c, nguoi_dung.id, True, ly_do, anh, hoan, so_vnpay)
+    return {"thong_bao": f"Đã hủy chuyến {c['ma']}; {tom_tat}"
+                         + (f"; {so_vnpay}/{len(hoan)} vé hoàn ngay qua VNPay, còn lại kế toán xử lý" if hoan else "") + "."}
+
+
+# ---------------------------------------------------------------- báo các vai trò khi hủy chuyến (12/12/2026, Vanh chọn)
+DUONG_DAN_QUAN_LY_CHUYEN = "/nhan-vien/quan-ly/chuyen.html"
+DUONG_DAN_QUAY_VE = "/nhan-vien/quay-ve/index.html"
+DUONG_DAN_GUI_HANG = "/nhan-vien/gui-hang/index.html"
+SO_KHACH_LIET_KE_TOI_DA = 30  # thông báo cho quầy liệt kê tối đa ngần này khách vãng lai, còn lại ghi "và N khách khác"
+
+
+def _gui_an_toan(nguoi_nhan_ids, noi_dung: str, duong_dan: str | None = None) -> None:
+    for n in sorted({str(x) for x in nguoi_nhan_ids if x}):
+        try:
+            thong_bao.gui(n, noi_dung, duong_dan=duong_dan)
+        except Exception:  # noqa: BLE001
+            logger.exception("Không gửi được thông báo hủy chuyến tới %s", n)
+
+
+def _dong_khach(v: dict) -> str:
+    tinh = "đã trả tiền — hoàn 100%" if v["trang_thai"] in ("da_thanh_toan", "da_len_xe") else "giữ chỗ chưa trả — vé đã hủy"
+    return f"{v.get('ho_ten') or 'Khách'} – {v.get('so_dien_thoai') or 'không có SĐT'} – ghế {v['so_ghe']} – vé {v.get('ma_ve') or '?'} ({tinh})"
+
+
+def bao_cac_vai_tro_khi_huy(c: dict, nguoi_huy_id: str, quay_ve: bool, ly_do: str, anh: dict, hoan: list[dict], so_vnpay: int) -> None:
+    """Ngoài khách có tài khoản và phụ xe (đã báo riêng), báo thêm:
+    - nhân viên QUẦY VÉ ở từng điểm đón có khách: chuyến hủy + danh sách khách vãng lai (không tài khoản, không nhận được thông báo) để gọi;
+      điểm đón không có quầy thì báo quầy của văn phòng đã thu tiền vé; không có ai thì ghi vào thông báo cho quản lý;
+    - QUẢN LÝ: tóm tắt (lý do, người hủy, vé hoàn + tổng tiền, hàng); - KẾ TOÁN: các vé chưa hoàn tự động được, chờ chuyển khoản;
+    - NHÂN VIÊN GỬI HÀNG VĂN PHÒNG NHẬN của đơn đang trên xe: đơn sẽ không tới; hủy giữa đường thì báo cả văn phòng gửi (hàng được chở về);
+    - ĐIỀU ĐỘ VIÊN KHÁC cùng phụ trách tuyến: chuyến đã bị hủy (tránh xử lý trùng). Lỗi gửi chỉ ghi log, không làm hỏng thao tác hủy."""
+    from app.repositories import nguoi_dung_repository as nguoi_dung_repo
+    from app.services.dieu_do_service import nguoi_nhan_thong_bao_cua_tuyen
+    try:
+        ten_chuyen = _ten(c)
+        kieu = "hủy giữa đường, xe quay về theo lộ trình" if quay_ve else "hủy trước giờ chạy"
+        nguoi_huy = (nguoi_dung_repo.tim_theo_id(nguoi_huy_id) or {}).get("ho_ten", "điều độ viên")
+        dau = f"{ten_chuyen} đã bị HỦY ({kieu}) do {ly_do}."
+
+        # 1) Quầy vé theo điểm đón
+        ve = anh.get("ve") or []
+        theo_diem: dict[str, list[dict]] = {}
+        for v in ve:
+            theo_diem.setdefault(str(v["diem_don_id"]), []).append(v)
+        quay = repo.nhan_vien_theo_vai_tro_tai_diem("nhan_vien_quay_ve", list(theo_diem) + [str(v["van_phong_thu_id"]) for v in ve if v.get("van_phong_thu_id")])
+        chua_ai_goi: list[dict] = []
+        for diem_id, ds in theo_diem.items():
+            vang_lai = [v for v in ds if not v.get("khach_hang_id")]
+            nguoi_nhan = quay.get(diem_id) or sorted({n for v in ds if v.get("van_phong_thu_id") for n in quay.get(str(v["van_phong_thu_id"]), [])})
+            if not nguoi_nhan:
+                chua_ai_goi.extend(vang_lai)
+                continue
+            phan_goi = ("Khách KHÔNG có tài khoản (không nhận được thông báo) — cần gọi báo: "
+                        + "; ".join(_dong_khach(v) for v in vang_lai[:SO_KHACH_LIET_KE_TOI_DA])
+                        + (f"; và {len(vang_lai) - SO_KHACH_LIET_KE_TOI_DA} khách khác" if len(vang_lai) > SO_KHACH_LIET_KE_TOI_DA else "") + "."
+                        ) if vang_lai else "Khách đều có tài khoản và đã được báo trên ứng dụng."
+            _gui_an_toan(nguoi_nhan, f"{dau} Điểm đón {ds[0]['ten_diem_don']}: {len(ds)} vé. {phan_goi}", DUONG_DAN_QUAY_VE)
+
+        # 2) Quản lý
+        tong_hoan = sum(int(v.get("gia") or 0) for v in hoan)
+        so_giu_cho = sum(1 for v in ve if v["trang_thai"] == "giu_cho")
+        don = anh.get("don") or []
+        tom = [f"người hủy: {nguoi_huy}",
+               f"hoàn 100% cho {len(hoan)} vé, tổng {_tien(tong_hoan)}" + (f" ({so_vnpay} vé hoàn ngay qua VNPay, {len(hoan) - so_vnpay} vé chờ kế toán)" if hoan else "") if hoan else "không có vé đã trả tiền",
+               f"hủy {so_giu_cho} vé giữ chỗ" if so_giu_cho else "",
+               (f"{len(don)} đơn hàng đang trên xe " + ("được chở về văn phòng gửi" if quay_ve else "trả về văn phòng gửi")) if don else ""]
+        nd_ql = f"{dau} " + "; ".join(t for t in tom if t) + "."
+        if chua_ai_goi:
+            nd_ql += (" Chưa có quầy vé nào phụ trách gọi các khách không có tài khoản sau: "
+                      + "; ".join(_dong_khach(v) for v in chua_ai_goi[:SO_KHACH_LIET_KE_TOI_DA]) + ".")
+        _gui_an_toan(nguoi_dung_repo.danh_sach_id_theo_vai_tro("quan_ly", chi_dang_hoat_dong=True), nd_ql, DUONG_DAN_QUAN_LY_CHUYEN)
+
+        # 3) Kế toán: vé chưa hoàn tự động được
+        cho_ke_toan = len(hoan) - so_vnpay
+        if cho_ke_toan > 0:
+            tien_cho = sum(int(v.get("gia") or 0) for v in hoan)
+            _gui_an_toan(nguoi_dung_repo.danh_sach_id_theo_vai_tro("ke_toan", chi_dang_hoat_dong=True),
+                         f"{ten_chuyen} bị hủy do bất khả kháng ({ly_do}): {cho_ke_toan} vé chờ hoàn tiền thủ công"
+                         f"{'' if so_vnpay else f', tổng {_tien(tien_cho)}'} — lý do hoàn: bất khả kháng không hoàn thành chuyến.")
+
+        # 4) Gửi hàng: văn phòng NHẬN (đơn sẽ không tới); hủy giữa đường thì cả văn phòng GỬI (hàng được chở về)
+        if don:
+            gui_hang = repo.nhan_vien_theo_vai_tro_tai_diem(
+                "nhan_vien_gui_hang", list({str(d["diem_nhan_id"]) for d in don} | ({str(d["diem_gui_id"]) for d in don} if quay_ve else set())))
+            for diem_id in {str(d["diem_nhan_id"]) for d in don}:
+                ma = ", ".join(d["ma_van_don"] for d in don if str(d["diem_nhan_id"]) == diem_id)
+                _gui_an_toan(gui_hang.get(diem_id, []), f"{dau} Đơn {ma} gửi tới văn phòng sẽ KHÔNG tới — hàng trả về văn phòng gửi chờ chuyến sau. "
+                             "Nếu đã hẹn người nhận thì gọi báo lại.", DUONG_DAN_GUI_HANG)
+            if quay_ve:
+                for diem_id in {str(d["diem_gui_id"]) for d in don}:
+                    ma = ", ".join(d["ma_van_don"] for d in don if str(d["diem_gui_id"]) == diem_id)
+                    _gui_an_toan(gui_hang.get(diem_id, []), f"{dau} Đơn {ma} đang trên xe sẽ được phụ xe chở về trả lại văn phòng — "
+                                 "nhận lại hàng, đơn về \"chờ xếp xe\" để đi chuyến sau.", DUONG_DAN_GUI_HANG)
+
+        # 5) Điều độ viên khác cùng phụ trách tuyến
+        khac = [n for n in nguoi_nhan_thong_bao_cua_tuyen(str(c["tuyen_id"])) if str(n) != str(nguoi_huy_id)]
+        _gui_an_toan(khac, f"{ten_chuyen} đã bị hủy ({kieu}) do {ly_do} — người hủy: {nguoi_huy}.", f"{DUONG_DAN_DIEU_HANH}?chuyen={c['id']}")
+    except Exception:  # noqa: BLE001
+        logger.exception("Lỗi khi báo các vai trò về việc hủy chuyến %s", c.get("id"))
+
+
+def huy_truoc_gio_chay(nguoi_dung: NguoiDungHienTai, chuyen_id: str, ly_do: str) -> dict:
+    """Hủy chuyến CHƯA KHỞI HÀNH do bất khả kháng (VD thiên tai chặn đường, chốt 12/12/2026): chỉ điều độ viên, bắt buộc lý do.
+    Hoàn 100% vé đã trả tiền, hủy vé giữ chỗ, đơn đã chất lên xe trả về "chờ xếp xe" ở văn phòng gửi. Báo khách, phụ xe, văn phòng gửi.
+    Không tự hủy dây chuyền các chuyến khác — chuyến nào không chạy được thì điều độ viên hủy từng chuyến."""
+    from app.services.dieu_do_service import _chuyen_trong_pham_vi
+    c = _chuyen_trong_pham_vi(nguoi_dung, chuyen_id)
+    if c["trang_thai"] != "chua_khoi_hanh":
+        raise GiaTriLoi("Chỉ hủy được chuyến chưa khởi hành — chuyến đã chạy mà gặp sự cố thì dùng \"Hủy chuyến, xe quay về\"")
+    ly_do = (ly_do or "").strip()[:300]
+    if not ly_do:
+        raise GiaTriLoi("Vui lòng ghi lý do hủy chuyến (VD: sạt lở đèo, đường không đi được)")
+    try:
+        khach_truoc = {str(k["khach_hang_id"]) for k in ve_repo.tim_khach_hang_dang_hoat_dong_theo_chuyen(chuyen_id)}
+    except Exception:  # noqa: BLE001
+        logger.exception("Không lấy được khách của chuyến %s", chuyen_id)
+        khach_truoc = set()
+    anh = repo.anh_chup_truoc_khi_huy(chuyen_id)
+    hoan, so_giu_cho, don_tra_ve = repo.huy_truoc_gio_chay(chuyen_id, ly_do, nguoi_dung.id)
+    so_vnpay = _thu_hoan_vnpay(hoan, nguoi_dung.id)
+    phan = [f"hoàn 100% cho {len(hoan)} vé đã trả tiền" if hoan else "", f"hủy {so_giu_cho} vé giữ chỗ chưa trả tiền" if so_giu_cho else "",
+            f"{len(don_tra_ve)} đơn hàng đã chất lên xe trả về văn phòng gửi chờ chuyến sau" if don_tra_ve else ""]
+    tom_tat = "; ".join(p for p in phan if p) or "chuyến chưa có vé hay hàng nào"
+    _ghi([chuyen_id], "huy_truoc_gio_chay", f"Hủy chuyến trước giờ chạy do bất khả kháng: {ly_do}. {tom_tat[0].upper() + tom_tat[1:]}",
+         nguoi_dung.id)
+
+    da_bao = set()
+    for v in hoan:
+        if v.get("khach_hang_id"):
+            da_bao.add(str(v["khach_hang_id"]))
+            thong_bao.gui(v["khach_hang_id"], f"{_ten(c)} bị hủy do {ly_do}. Vé {v['ma_ve']} được hoàn 100% ({_tien(v['gia'])}). "
+                          "Mong quý khách thông cảm.")
+    for kh in khach_truoc - da_bao:
+        try:
+            thong_bao.gui(kh, f"{_ten(c)} bị hủy do {ly_do}. Vé giữ chỗ của quý khách trên chuyến này đã được hủy (chưa thanh toán nên không phát sinh tiền).")
+        except Exception:  # noqa: BLE001
+            logger.exception("Không báo được khách %s", kh)
+    _bao_phu_xe([c["xe_id"], c.get("xe_thuc_te_id")], chuyen_id,
+                f"Điều độ viên — {_ten(c)}: HỦY CHUYẾN trước giờ chạy ({ly_do}). Không xuất phát"
+                + (f"; dỡ {len(don_tra_ve)} đơn hàng đã chất trả lại văn phòng gửi." if don_tra_ve else "."))
+    if don_tra_ve:
+        from app.repositories import don_hang_repository as don_hang_repo
+        for diem_id in {str(d["diem_gui_id"]) for d in don_tra_ve}:
+            ma = ", ".join(d["ma_van_don"] for d in don_tra_ve if str(d["diem_gui_id"]) == diem_id)
+            try:
+                for nv in don_hang_repo.danh_sach_nhan_vien_gui_hang_tai_diem(diem_id):
+                    thong_bao.gui(nv, f"{_ten(c)} bị hủy do {ly_do}. Đơn {ma} trả về kho văn phòng (chờ xếp xe chuyến sau) — nhận lại hàng từ phụ xe.")
+            except Exception:  # noqa: BLE001
+                logger.exception("Không báo được văn phòng gửi %s", diem_id)
+    bao_cac_vai_tro_khi_huy(c, nguoi_dung.id, False, ly_do, anh, hoan, so_vnpay)
     return {"thong_bao": f"Đã hủy chuyến {c['ma']}; {tom_tat}"
                          + (f"; {so_vnpay}/{len(hoan)} vé hoàn ngay qua VNPay, còn lại kế toán xử lý" if hoan else "") + "."}
 

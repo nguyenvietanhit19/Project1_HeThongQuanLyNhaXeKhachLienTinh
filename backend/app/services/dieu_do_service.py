@@ -119,12 +119,27 @@ def can_chu_y_chu_trinh(chuyen: list[dict], bay_gio: datetime.datetime, nhan_su_
             if not bien_che.du_nhan_su(tai_xe, phu_xe):
                 bien_so = c["bien_so_xe_thuc_te"] if c["xe_thuc_te_id"] else c["bien_so_xe"]
                 them("xe_thieu_nhan_su", "canh_bao", f"Xe {bien_so} đang {bien_che.mo_ta_thieu(tai_xe, phu_xe)} — báo quản lý bổ sung biên chế hoặc đổi xe")
-        if c.get("ma_chuyen_su_co_cua_xe"):
+        if xe_da_quay_ve_sai_diem(c):
+            them("xe_quay_ve_sai_diem", "khan", noi_dung_xe_quay_ve(c))
+        elif c.get("ma_chuyen_su_co_cua_xe"):
             them("xe_dang_su_co", "khan", f"Xe còn đang gặp sự cố ở chuyến {c['ma_chuyen_su_co_cua_xe']} — chuyến {c['ma']} chưa xuất phát được, cần xe chạy thay")
         elif c["co_canh_bao_xung_dot_vi_tri"]:
             them("canh_bao_vi_tri", "canh_bao", f"Chuyến trước của xe gặp sự cố, xe có thể không kịp tới điểm xuất phát của chuyến {c['ma']} — kiểm tra lại")
     thu_tu = {"khan": 0, "canh_bao": 1, "thong_tin": 2}
     return sorted(ket_qua, key=lambda v: thu_tu[v["muc_do"]])
+
+
+def xe_da_quay_ve_sai_diem(c: dict) -> bool:
+    """Chuyến chưa chạy mà chuyến ngay trước của cùng xe đã bị hủy giữa đường cho xe quay về, và điểm xe quay về KHÁC điểm xuất phát
+    của chuyến này (VD hủy chuyến xuôi Hà Nội → Bắc Hà vì sạt lở, xe về lại Hà Nội, không thể chạy chuyến ngược từ Bắc Hà) — 12/12/2026."""
+    return (c.get("trang_thai") == "chua_khoi_hanh" and bool(c.get("ma_chuyen_quay_ve_truoc"))
+            and str(c.get("diem_quay_ve_id")) != str(c.get("diem_di_id")))
+
+
+def noi_dung_xe_quay_ve(c: dict) -> str:
+    bien_so = c.get("bien_so_xe_thuc_te") or c.get("bien_so_xe") or ""
+    return (f"Xe {bien_so} đã quay về {c.get('ten_diem_quay_ve')} sau khi hủy chuyến {c['ma_chuyen_quay_ve_truoc']} — không chạy được "
+            f"chuyến {c['ma']} từ {c.get('ten_diem_di')}: đổi xe, báo hoãn hoặc hủy chuyến")
 
 
 def _dung_chu_trinh(chuyen: list[dict], bay_gio: datetime.datetime | None = None, nhan_su_xe: dict[str, tuple[int, int]] | None = None) -> dict:
@@ -737,7 +752,9 @@ def van_de_chuyen(c: dict, bay_gio: datetime.datetime, nhan_su_xe: dict[str, tup
             ds.append({"ma": "thieu_nhan_su", "muc_do": "canh_bao", "noi_dung": f"Xe {bien_so} {bien_che.mo_ta_thieu(tai_xe, phu_xe)}"})
     if tre > PHUT_QUA_GIO_CANH_BAO and not c["dang_hoan"]:
         ds.append({"ma": "qua_gio", "muc_do": "khan", "noi_dung": f"Quá giờ {con_lai_dang_chu(bay_gio - c['gio_khoi_hanh'])} chưa xuất phát"})
-    if c.get("ma_chuyen_su_co_cua_xe"):
+    if xe_da_quay_ve_sai_diem(c):
+        ds.append({"ma": "xe_quay_ve_sai_diem", "muc_do": "khan", "noi_dung": noi_dung_xe_quay_ve(c)})
+    elif c.get("ma_chuyen_su_co_cua_xe"):
         ds.append({"ma": "xe_dang_su_co", "muc_do": "khan",
                    "noi_dung": f"Xe đang gặp sự cố ở chuyến {c['ma_chuyen_su_co_cua_xe']} — chưa xuất phát được, cần xe chạy thay"})
     elif c["co_canh_bao_xung_dot_vi_tri"]:
@@ -786,6 +803,8 @@ def _the_chuyen(c: dict, bay_gio, nhan_su_xe: dict, them: dict) -> dict:
         "du_gio_hoan": su_co_giua_duong_service.du_gio_hoan(c, bay_gio) if c["trang_thai"] == "gap_su_co" else False,
         "quay_ve_tu_luc": c.get("quay_ve_tu_luc"),
         "quay_ve_xong_luc": c.get("quay_ve_xong_luc"),
+        "huy_truoc_gio_chay_luc": c.get("huy_truoc_gio_chay_luc"),
+        "ly_do_huy_truoc_gio_chay": c.get("ly_do_huy_truoc_gio_chay"),
         "bao_xe_hong_luc": c.get("bao_xe_hong_luc"),
         "bao_xe_hong_mo_ta": c.get("bao_xe_hong_mo_ta"),
         "cot": cot_dieu_hanh(c, van_de),
@@ -878,4 +897,85 @@ def hanh_trinh_chuyen(nguoi_dung: NguoiDungHienTai, chuyen_id: str) -> dict:
             }
             for i, d in enumerate(diem)
         ],
+    }
+
+
+# ---------------------------------------------------------------- trang Gán xe: theo đoạn ngày + phân trang (12/12/2026)
+SO_DONG_CHU_TRINH_TOI_DA = 50
+
+# Lọc theo tình trạng (chip). 1 chu trình có thể thuộc nhiều nhóm. "da_qua" = không còn chuyến nào chưa khởi hành (chỉ để quan sát).
+_TINH_TRANG_CHU_TRINH = {
+    "tat_ca": lambda ct: True,
+    "can_chu_y": lambda ct: any(v["muc_do"] != "thong_tin" for v in ct["can_chu_y"]),
+    "chua_gan": lambda ct: ct["con_chuyen_chua_chay"] and ct["trang_thai_gan"] != "da_gan",
+    "dang_hoan": lambda ct: any(c["dang_hoan"] and c["trang_thai"] == "chua_khoi_hanh" for c in ct["cac_chuyen"]),
+    "da_gan": lambda ct: ct["con_chuyen_chua_chay"] and ct["trang_thai_gan"] == "da_gan",
+    "xe_thay": lambda ct: any(c["xe_thuc_te_id"] and c["trang_thai"] == "chua_khoi_hanh" for c in ct["cac_chuyen"]),
+    "da_qua": lambda ct: not ct["con_chuyen_chua_chay"],
+}
+
+
+def _khop_tu_khoa_chu_trinh(ct: dict, tu_khoa: str | None) -> bool:
+    cac_tu = [t for t in _bo_dau((tu_khoa or "").strip()).split() if t]
+    if not cac_tu:
+        return True
+    chu = _bo_dau(" ".join(str(x or "") for x in [ct["ten_tuyen"], ct["ma_tuyen"], ct["ten_loai_xe"]]
+                           + [c.get(k) for c in ct["cac_chuyen"] for k in ("ma", "bien_so_xe", "bien_so_xe_thuc_te", "ten_diem_di", "ten_diem_den")]))
+    gon = "".join(ch for ch in chu if ch.isalnum())
+    return all(t in chu or (len(t) >= 3 and "".join(ch for ch in t if ch.isalnum()) in gon) for t in cac_tu)
+
+
+def danh_sach_chu_trinh_trang(nguoi_dung: NguoiDungHienTai, tu_ngay: datetime.date | None, den_ngay: datetime.date | None,
+                              tuyen_id: str | None = None, loai_xe_id: str | None = None, tinh_trang: str = "tat_ca",
+                              tu_khoa: str | None = None, trang: int = 1, so_dong: int = 10) -> dict:
+    """Trang Gán xe: chu trình có chuyến đầu khởi hành trong [tu_ngay, den_ngay] (giờ VN; mặc định từ hôm nay, không giới hạn về sau)
+    — gồm cả chu trình đã qua giờ / đã chạy để quan sát. Lọc + phân trang ở máy chủ; số đếm từng chip, loại xe và việc "Cần chú ý"
+    tính trên cả khoảng (trước khi lọc chip / phân trang)."""
+    if tinh_trang not in _TINH_TRANG_CHU_TRINH:
+        raise GiaTriLoi("Tình trạng lọc không hợp lệ")
+    if not 1 <= so_dong <= SO_DONG_CHU_TRINH_TOI_DA:
+        raise GiaTriLoi(f"Số chu trình mỗi trang từ 1 đến {SO_DONG_CHU_TRINH_TOI_DA}")
+    bay_gio = _bay_gio()
+    tu_ngay = tu_ngay or bay_gio.astimezone(MUI_GIO_VN).date()
+    if den_ngay and den_ngay < tu_ngay:
+        raise GiaTriLoi("Ngày kết thúc phải từ ngày bắt đầu trở đi")
+    tu = datetime.datetime.combine(tu_ngay, datetime.time.min, tzinfo=MUI_GIO_VN)
+    den = datetime.datetime.combine(den_ngay + datetime.timedelta(days=1), datetime.time.min, tzinfo=MUI_GIO_VN) if den_ngay else None
+    tuyen_ids = _pham_vi_tuyen(nguoi_dung)
+    if tuyen_id:
+        if tuyen_ids is not None and tuyen_id not in tuyen_ids:
+            raise CamTruyCap("Tuyến này không thuộc phạm vi bạn phụ trách")
+        tuyen_ids = [tuyen_id]
+
+    theo_chu_trinh: dict = {}
+    for c in repo.danh_sach_chuyen_theo_khoang(tu, den, tuyen_ids):
+        theo_chu_trinh.setdefault(str(c["chu_trinh_id"]), []).append(c)
+    xe_ids = {str(c["xe_thuc_te_id"] or c["xe_id"]) for ds in theo_chu_trinh.values() for c in ds if c["xe_thuc_te_id"] or c["xe_id"]}
+    nhan_su_xe = nhan_su_repo.dem_hieu_luc_theo_xe(sorted(xe_ids))
+    tat_ca = []
+    for cac_chuyen in theo_chu_trinh.values():
+        ct = _dung_chu_trinh(cac_chuyen, bay_gio, nhan_su_xe)
+        ct["con_chuyen_chua_chay"] = any(c["trang_thai"] == "chua_khoi_hanh" for c in cac_chuyen)
+        tat_ca.append(ct)
+
+    loai_xe = sorted({(str(ct["loai_xe_id"]), ct["ten_loai_xe"]) for ct in tat_ca}, key=lambda x: x[1])
+    nen = [ct for ct in tat_ca if (not loai_xe_id or str(ct["loai_xe_id"]) == str(loai_xe_id)) and _khop_tu_khoa_chu_trinh(ct, tu_khoa)]
+    dem = {k: sum(1 for ct in nen if f(ct)) for k, f in _TINH_TRANG_CHU_TRINH.items()}
+    viec = [
+        {**v, "chu_trinh_id": ct["chu_trinh_id"], "ten_tuyen": ct["ten_tuyen"],
+         "gio_khoi_hanh": v.get("gio_khoi_hanh") or ct["cac_chuyen"][0]["gio_khoi_hanh"],
+         "chuyen_id": next((c["id"] for c in ct["cac_chuyen"] if c["ma"] == v.get("ma_chuyen")), None)}
+        for ct in nen for v in ct["can_chu_y"]
+    ]
+    loc = [ct for ct in nen if _TINH_TRANG_CHU_TRINH[tinh_trang](ct)]
+    tong = len(loc)
+    trang = max(1, trang)
+    return {
+        "cac_chu_trinh": loc[(trang - 1) * so_dong: trang * so_dong],
+        "tong": tong, "trang": trang, "so_dong": so_dong,
+        "dem_tinh_trang": dem,
+        "so_chua_gan": sum(1 for ct in tat_ca if _TINH_TRANG_CHU_TRINH["chua_gan"](ct)),
+        "loai_xe": [{"id": i, "ten": t} for i, t in loai_xe],
+        "viec_can_chu_y": viec,
+        "tu_ngay": tu_ngay, "den_ngay": den_ngay,
     }

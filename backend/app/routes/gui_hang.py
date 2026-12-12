@@ -21,7 +21,6 @@ from fastapi import APIRouter, Depends, Header, Path, Query, status
 
 from app.middleware.auth_middleware import NguoiDungHienTai, yeu_cau_vai_tro
 from app.schemas.don_hang_schema import (
-    BaoCaoSuCoHangResponse,
     CapNhatLienHeRequest,
     DanhSachDonHangResponse,
     DonHangResponse,
@@ -222,12 +221,6 @@ def giao_hang(du_lieu: GiaoHangRequest, nguoi_dung: QuyenThaoTacQuay):
         van_phong_id=_pham_vi_van_phong(nguoi_dung),
         xac_nhan_da_thu=du_lieu.xac_nhan_da_thu,
     )
-
-
-@router.get("/don-hang/{don_hang_id}/su-co", response_model=list[BaoCaoSuCoHangResponse])
-def lay_bao_cao_su_co(don_hang_id: UUID, nguoi_dung: QuyenXemGuiHang):
-    """UC-28 bước 2: báo cáo thất lạc/hư hỏng của phụ xe trên đơn này."""
-    return gui_hang_service.lay_bao_cao_su_co(str(don_hang_id), _pham_vi_van_phong(nguoi_dung))
 
 
 # ====================================================================

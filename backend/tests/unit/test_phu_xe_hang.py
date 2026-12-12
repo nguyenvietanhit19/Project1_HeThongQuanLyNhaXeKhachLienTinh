@@ -25,11 +25,6 @@ def _don(**overrides):
     return data
 
 
-@pytest.fixture(autouse=True)
-def _khong_cham_db_khi_dem_bao_cao(monkeypatch):
-    monkeypatch.setattr(svc.don_hang_repo, "dem_bao_cao_theo_loai", lambda ids: {})
-
-
 def _khong_thuoc_xe(cid, nid):
     raise KhongDuQuyen("Chuyến này không thuộc về bạn")
 
@@ -259,86 +254,6 @@ def test_xac_nhan_do_bam_dup_khong_bao_lai(monkeypatch):
     assert da_bao == []
 
 
-# ---------------------------------------------------------------- UC-28: báo thất lạc/hư hỏng
-def _chuan_bi_bao_cao(monkeypatch, don, chuyen_cua_toi=()):
-    monkeypatch.setattr(svc.don_hang_repo, "tim_theo_id", lambda did: don)
-    monkeypatch.setattr(svc, "lay_chuyen_cua_phu_xe", lambda cid, nid: _chuyen())
-    monkeypatch.setattr(svc.chuyen_xe_service, "danh_sach_chuyen_cua_toi", lambda nid: list(chuyen_cua_toi))
-    luu = []
-    monkeypatch.setattr(
-        svc.don_hang_repo, "luu_bao_cao_su_co_hang",
-        lambda did, nid, mo_ta, loai="hu_hong": luu.append((did, nid, mo_ta)) or {"id": "bc-1"},
-    )
-    hoi_diem = []
-    monkeypatch.setattr(
-        svc.don_hang_repo, "danh_sach_nhan_vien_gui_hang_tai_diem", lambda diem_id: hoi_diem.append(diem_id) or ["nv-1"]
-    )
-    monkeypatch.setattr(svc.nguoi_dung_repo, "danh_sach_id_theo_vai_tro", lambda vt, chi_dang_hoat_dong=False: ["ql-1"])
-    da_bao = []
-    monkeypatch.setattr(svc, "_gui_thong_bao_an_toan", lambda ids, nd, did: da_bao.append(list(ids)))
-    return luu, hoi_diem, da_bao
-
-
-def test_bao_su_co_hang_don_tren_xe_bao_nhan_vien_diem_nhan_va_quan_ly(monkeypatch):
-    luu, hoi_diem, da_bao = _chuan_bi_bao_cao(monkeypatch, _don(trang_thai="da_len_xe", chuyen_id="chuyen-1"))
-    svc.bao_su_co_hang("don-1", "  vỡ kiện  ", "nguoi-dung-1")
-    assert luu == [("don-1", "nguoi-dung-1", "vỡ kiện")]  # đã cắt khoảng trắng
-    assert hoi_diem == ["d3"]  # đã lên xe -> báo điểm NHẬN
-    assert da_bao == [["nv-1", "ql-1"]]
-
-
-def test_bao_su_co_hang_don_dang_cho_chat_bao_nhan_vien_diem_gui(monkeypatch):
-    luu, hoi_diem, _ = _chuan_bi_bao_cao(monkeypatch, _don(), chuyen_cua_toi=[{"tuyen_id": "tuyen-1"}])
-    svc.bao_su_co_hang("don-1", "rách bao bì", "nguoi-dung-1")
-    assert len(luu) == 1
-    assert hoi_diem == ["d1"]  # chưa lên xe -> báo điểm GỬI
-
-
-@pytest.mark.parametrize("mo_ta", ["", "   "])
-def test_bao_su_co_hang_thieu_mo_ta(monkeypatch, mo_ta):
-    luu, _, _ = _chuan_bi_bao_cao(monkeypatch, _don(trang_thai="da_len_xe", chuyen_id="chuyen-1"))
-    with pytest.raises(GiaTriLoi):
-        svc.bao_su_co_hang("don-1", mo_ta, "nguoi-dung-1")
-    assert luu == []
-
-
-def test_bao_su_co_hang_khong_tim_thay_don(monkeypatch):
-    luu, _, _ = _chuan_bi_bao_cao(monkeypatch, None)
-    with pytest.raises(GiaTriLoi):
-        svc.bao_su_co_hang("don-1", "mất", "nguoi-dung-1")
-    assert luu == []
-
-
-def test_bao_su_co_hang_don_cua_chuyen_khac_xe_bi_chan(monkeypatch):
-    luu, _, _ = _chuan_bi_bao_cao(monkeypatch, _don(trang_thai="da_len_xe", chuyen_id="chuyen-khac"))
-    monkeypatch.setattr(svc, "lay_chuyen_cua_phu_xe", _khong_thuoc_xe)
-    with pytest.raises(KhongDuQuyen):
-        svc.bao_su_co_hang("don-1", "mất", "nguoi-dung-khac")
-    assert luu == []
-
-
-def test_bao_su_co_hang_don_cho_chat_khac_tuyen_bi_chan(monkeypatch):
-    luu, _, _ = _chuan_bi_bao_cao(monkeypatch, _don(), chuyen_cua_toi=[{"tuyen_id": "tuyen-khac"}])
-    with pytest.raises(CamTruyCap):
-        svc.bao_su_co_hang("don-1", "mất", "nguoi-dung-1")
-    assert luu == []
-
-
-def test_bao_su_co_hang_phu_xe_chua_co_chuyen_nao_bi_chan(monkeypatch):
-    luu, _, _ = _chuan_bi_bao_cao(monkeypatch, _don(), chuyen_cua_toi=[])
-    with pytest.raises(CamTruyCap):
-        svc.bao_su_co_hang("don-1", "mất", "nguoi-dung-1")
-    assert luu == []
-
-
-@pytest.mark.parametrize("trang_thai", ["cho_lay", "da_giao", "qua_han_luu_kho"])
-def test_bao_su_co_hang_don_ngoai_giai_doan_chat_do_khong_co_chuyen(monkeypatch, trang_thai):
-    luu, _, _ = _chuan_bi_bao_cao(monkeypatch, _don(trang_thai=trang_thai, chuyen_id=None), chuyen_cua_toi=[{"tuyen_id": "tuyen-1"}])
-    with pytest.raises(GiaTriLoi):
-        svc.bao_su_co_hang("don-1", "mất", "nguoi-dung-1")
-    assert luu == []
-
-
 # ---------------------------------------------------------------- hoàn tác chất / dỡ
 def _chuan_bi_hoan_tac(monkeypatch, don, diem="d1"):
     monkeypatch.setattr(svc, "lay_chuyen_cua_phu_xe", lambda cid, nid: _chuyen())
@@ -405,21 +320,3 @@ def test_danh_sach_hoan_tac_chi_hoi_tai_diem_xe_dang_dung(monkeypatch):
     ket_qua = svc.danh_sach_hoan_tac("chuyen-1", "nguoi-dung-1")
     assert hoi == [("chuyen-1", "d3")]
     assert ket_qua[0]["loai"] == "chat"
-
-
-def test_danh_sach_cho_do_gan_nhan_bao_cao_hu_hong_va_that_lac(monkeypatch):
-    _chuyen_cua_phu_xe(monkeypatch)
-    _dang_o_diem(monkeypatch, "d3")
-    monkeypatch.setattr(svc.don_hang_repo, "tim_don_can_do_tai_diem",
-                        lambda cid, did: [{"id": "a", "ma_van_don": "VA", "ten_nguoi_nhan": "X", "can_nang_kg": 1},
-                                          {"id": "b", "ma_van_don": "VB", "ten_nguoi_nhan": "Y", "can_nang_kg": 2}])
-    monkeypatch.setattr(svc.don_hang_repo, "dem_bao_cao_theo_loai", lambda ids: {"a": {"hu_hong": 1, "that_lac": 0}, "b": {"hu_hong": 0, "that_lac": 2}})
-    ds = svc.danh_sach_cho_do("chuyen-1", "nguoi-dung-1")
-    assert (ds[0]["so_bao_hu_hong"], ds[0]["so_bao_that_lac"]) == (1, 0)
-    assert (ds[1]["so_bao_hu_hong"], ds[1]["so_bao_that_lac"]) == (0, 2)
-
-
-def test_bao_su_co_hang_loai_khong_hop_le(monkeypatch):
-    _chuan_bi_bao_cao(monkeypatch, _don(trang_thai="da_len_xe", chuyen_id="chuyen-1"))
-    with pytest.raises(GiaTriLoi):
-        svc.bao_su_co_hang("don-1", "mô tả", "nguoi-dung-1", "khac")

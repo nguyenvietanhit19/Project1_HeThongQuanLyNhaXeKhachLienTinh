@@ -78,17 +78,15 @@ def _don(**overrides):
 def _chuan_bi_don(monkeypatch, don):
     monkeypatch.setattr(svc.don_hang_repo, "tim_theo_id", lambda did: don)
     monkeypatch.setattr(svc.don_hang_repo, "lay_lich_su_trang_thai", lambda did: [{"den_trang_thai": "da_len_xe"}])
-    monkeypatch.setattr(svc.don_hang_repo, "lay_bao_cao_su_co", lambda did: [{"mo_ta": "vo"}])
 
 
-def test_chi_tiet_don_tren_xe_kem_lich_su_va_bao_cao(monkeypatch):
+def test_chi_tiet_don_tren_xe_kem_lich_su(monkeypatch):
     _chuan_bi_don(monkeypatch, _don(chuyen_id="c1", trang_thai="da_len_xe"))
     kiem = []
     monkeypatch.setattr(svc, "lay_chuyen_cua_phu_xe", lambda cid, nid: kiem.append(cid) or _chuyen())
     kq = svc.chi_tiet_don_hang("d1", "nd")
     assert kiem == ["c1"]  # phải là chuyến của chính phụ xe
     assert kq["lich_su_trang_thai"] == [{"den_trang_thai": "da_len_xe"}]
-    assert kq["bao_cao_su_co"] == [{"mo_ta": "vo"}]
     assert kq["ma_van_don"] == "VD1"
 
 

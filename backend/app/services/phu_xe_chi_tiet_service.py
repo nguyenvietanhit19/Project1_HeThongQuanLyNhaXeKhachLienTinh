@@ -1,5 +1,5 @@
 """Phần "xem lại" của phụ xe: tổng quan 1 chuyến (hành khách lên/xuống, hàng hóa, hành trình),
-chi tiết 1 đơn hàng (mốc đổi trạng thái + báo cáo thất lạc/hư hỏng) và danh sách chuyến đã chạy.
+chi tiết 1 đơn hàng (mốc đổi trạng thái) và danh sách chuyến đã chạy.
 
 Chỉ ĐỌC dữ liệu — mọi thao tác ghi (lên/xuống xe, chất/dỡ hàng, báo sự cố) vẫn ở
 chuyen_xe_service / ve_service / gui_hang_service. Phụ xe chỉ xem được chuyến của xe mình
@@ -56,7 +56,7 @@ def tong_quan_chuyen(chuyen_id: str, nguoi_dung_id: str) -> dict:
 
 def chi_tiet_don_hang(don_hang_id: str, nguoi_dung_id: str) -> dict:
     """Đơn đã lên xe → phải là chuyến của chính phụ xe. Đơn còn chờ chất → phụ xe phải có
-    chuyến đang/sắp chạy cùng tuyến (giống quy tắc báo thất lạc, UC-28). Đơn khác → không xem."""
+    chuyến đang/sắp chạy cùng tuyến. Đơn khác → không xem."""
     don = don_hang_repo.tim_theo_id(don_hang_id)
     if not don:
         raise KhongTimThay("Đơn hàng không tồn tại")
@@ -73,7 +73,6 @@ def chi_tiet_don_hang(don_hang_id: str, nguoi_dung_id: str) -> dict:
     return {
         **don,
         "lich_su_trang_thai": don_hang_repo.lay_lich_su_trang_thai(don_hang_id),
-        "bao_cao_su_co": don_hang_repo.lay_bao_cao_su_co(don_hang_id),
     }
 
 
