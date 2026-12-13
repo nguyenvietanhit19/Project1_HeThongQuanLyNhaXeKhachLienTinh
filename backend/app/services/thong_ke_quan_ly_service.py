@@ -127,6 +127,7 @@ def hoan_tien(ky: dict) -> dict:
         "theo_ly_do": repo.hoan_theo_ly_do(p),
         "chuoi_hoan": repo.chuoi_hoan(p, ky["don_vi"]),
         "dang_cho": repo.hoan_dang_cho(p),
+        "khieu_nai_cho_chi": repo.khieu_nai_cho_chi(p),
     }
 
 
