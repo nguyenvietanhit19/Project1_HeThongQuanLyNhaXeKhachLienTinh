@@ -277,16 +277,21 @@ def _danh_gia_xe_thay(c: dict, ds_xe: list[dict], tuong_lai: list[dict], xe_hong
     return sorted(ket_qua, key=lambda x: (not x["hop_le"], not x["dung_loai"], len(x["canh_bao"]), x["bien_so"]))
 
 
-def _chua_dieu_xe_thay(c: dict) -> None:
-    """Mỗi sự cố chỉ điều xe thay 1 lần: đã điều thì chờ xe tới rồi "Cho chạy tiếp" (điều thêm sẽ coi nhầm xe thay là xe hỏng)."""
+def _chua_dieu_xe_thay(c: dict, xe_thay_hong: bool = False) -> None:
+    """Mỗi sự cố chỉ điều xe thay 1 lần: đã điều thì chờ xe tới rồi "Cho chạy tiếp" (điều thêm sẽ coi nhầm xe thay là xe hỏng) — trừ khi
+    xe thay đang tới lại HỎNG trên đường (`xe_thay_hong`, chốt 13/12/2026): khi đó xe hỏng là chính xe thay đó, điều xe khác như lần đầu."""
+    if xe_thay_hong:
+        if not c.get("gio_dieu_xe_thay"):
+            raise GiaTriLoi("Chuyến chưa điều xe thay nào đang tới")
+        return
     if c.get("gio_dieu_xe_thay"):
         xe = c.get("bien_so_xe_thuc_te") or c.get("bien_so_xe") or ""
         raise GiaTriLoi(f"Đã điều xe {xe} tới thay lúc {_gio(c['gio_dieu_xe_thay'])} — chờ xe tới rồi bấm \"Cho chạy tiếp\"")
 
 
-def danh_sach_xe_thay(nguoi_dung: NguoiDungHienTai, chuyen_id: str) -> dict:
+def danh_sach_xe_thay(nguoi_dung: NguoiDungHienTai, chuyen_id: str, xe_thay_hong: bool = False) -> dict:
     c = _chuyen_su_co(nguoi_dung, chuyen_id)
-    _chua_dieu_xe_thay(c)
+    _chua_dieu_xe_thay(c, xe_thay_hong)
     xe_hong, tuong_lai = _chuyen_se_nhan(c)
     return {
         "xe_hong": {"xe_id": xe_hong, "bien_so": c["bien_so_xe_thuc_te"] or c["bien_so_xe"]},
@@ -295,9 +300,12 @@ def danh_sach_xe_thay(nguoi_dung: NguoiDungHienTai, chuyen_id: str) -> dict:
     }
 
 
-def thay_xe_giua_duong(nguoi_dung: NguoiDungHienTai, chuyen_id: str, xe_id: str, ly_do: str | None = None) -> dict:
+def thay_xe_giua_duong(nguoi_dung: NguoiDungHienTai, chuyen_id: str, xe_id: str, ly_do: str | None = None, xe_thay_hong: bool = False) -> dict:
+    """Điều xe `xe_id` tới thay xe đang chạy chuyến gặp sự cố (xe gốc, hoặc xe đang chạy thay — chốt 13/12/2026 xe hỏng luôn là xe ĐANG
+    chạy). `xe_thay_hong`: xe thay đã điều tới lại hỏng trên đường → xe đó chuyển bảo trì, điều xe khác. Xe mới nhận luôn mọi chuyến chưa
+    chạy của xe hỏng (phải rảnh cho tất cả)."""
     c = _chuyen_su_co(nguoi_dung, chuyen_id)
-    _chua_dieu_xe_thay(c)
+    _chua_dieu_xe_thay(c, xe_thay_hong)
     xe_hong, tuong_lai = _chuyen_se_nhan(c)
     if str(xe_id) == xe_hong:
         raise GiaTriLoi("Đây chính là xe đang gặp sự cố")
@@ -312,16 +320,21 @@ def thay_xe_giua_duong(nguoi_dung: NguoiDungHienTai, chuyen_id: str, xe_id: str,
         if not x["hop_le"]:
             raise GiaTriLoi(f"Không điều xe {xe['bien_so']} được: " + "; ".join(x["ly_do"]))
 
-    repo.thay_xe_giua_duong(str(chuyen_id), str(xe_id), xe_hong, [str(t["id"]) for t in tuong_lai], kiem_tra)
+    repo.thay_xe_giua_duong(str(chuyen_id), str(xe_id), xe_hong, [str(t["id"]) for t in tuong_lai], kiem_tra, xe_thay_hong=xe_thay_hong)
     bien_hong = c["bien_so_xe_thuc_te"] or c["bien_so_xe"]
     ly_do = (ly_do or "").strip()[:200]
     khac_loai = str(xe["loai_xe_id"]) != str(c["loai_xe_id"])
-    nd = (f"Điều xe {xe['bien_so']} tới thay xe {bien_hong} (xe {bien_hong} chuyển bảo trì)"
+    nd = ((f"Xe thay {bien_hong} đang tới thì gặp sự cố trên đường (xe {bien_hong} chuyển bảo trì) — điều xe {xe['bien_so']} tới thay"
+           if xe_thay_hong else f"Điều xe {xe['bien_so']} tới thay xe {bien_hong} (xe {bien_hong} chuyển bảo trì)")
           + (f"; xe thay khác loại ({xe['ten_loai_xe']})" if khac_loai else "") + (f". Lý do: {ly_do}" if ly_do else ""))
     _ghi([chuyen_id], "xe_thay_giua_duong", nd, nguoi_dung.id)
-    if tuong_lai:
-        _ghi([t["id"] for t in tuong_lai], "xe_chay_thay", f"Xe {xe['bien_so']} chạy thay xe {bien_hong} (xe hỏng ở chuyến {c['ma']})", nguoi_dung.id)
-    _bao_khach(chuyen_id, f"{_ten(c)}: nhà xe đã điều xe {xe['bien_so']} tới thay, quý khách và hành lý sẽ chuyển sang xe mới.")
+    for t in tuong_lai:
+        # chuyến của xe khác mà xe hỏng đang chạy thay: nói rõ xe gốc, để lịch sử chuyến đọc lại không nhầm
+        nd_t = (f"Xe {xe['bien_so']} chạy thay xe gốc {t['bien_so_xe']} (thay xe chạy thay {bien_hong} bị hỏng ở chuyến {c['ma']})"
+                if str(t["xe_id"]) != xe_hong else f"Xe {xe['bien_so']} chạy thay xe {bien_hong} (xe hỏng ở chuyến {c['ma']})")
+        _ghi([t["id"]], "xe_chay_thay", nd_t, nguoi_dung.id)
+    _bao_khach(chuyen_id, f"{_ten(c)}: xe {bien_hong} đang tới thay gặp sự cố trên đường, nhà xe đã điều xe {xe['bien_so']} tới thay." if xe_thay_hong
+               else f"{_ten(c)}: nhà xe đã điều xe {xe['bien_so']} tới thay, quý khách và hành lý sẽ chuyển sang xe mới.")
     for t in tuong_lai:
         _bao_khach(t["id"], f"Chuyến {t['ma']} ({_gio(t['gio_khoi_hanh'])}) đổi sang xe biển số {xe['bien_so']}.")
     _bao_phu_xe([c["xe_id"], xe_hong, xe_id], chuyen_id,

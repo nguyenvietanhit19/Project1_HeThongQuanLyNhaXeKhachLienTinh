@@ -76,8 +76,9 @@ const DdChuyen = (() => {
   function hanhDong(c) {
     if (c.trang_thai === "gap_su_co") {
       const nhaXe = c.loai_su_co === "loi_nha_xe";
-      // Đã điều xe thay (đang tới) → không điều thêm; việc chính là cho chạy tiếp khi xe tới
-      const ds = c.gio_dieu_xe_thay ? [["chay_tiep", "Xe thay đã tới — cho chạy tiếp", "btn-primary"]] : [
+      // Đã điều xe thay (đang tới) → không điều thêm; việc chính là cho chạy tiếp khi xe tới. Xe thay hỏng trên đường thì điều xe khác.
+      const ds = c.gio_dieu_xe_thay ? [["chay_tiep", "Xe thay đã tới — cho chạy tiếp", "btn-primary"],
+        ["xe_thay_hong", "Xe thay hỏng trên đường", "nv-btn-secondary"]] : [
         ["xe_thay_gd", "Điều xe thay thế", nhaXe ? "btn-primary" : "nv-btn-secondary"],
         ["chay_tiep", "Cho chạy tiếp", nhaXe ? "nv-btn-secondary" : "btn-primary"],
       ];
@@ -231,7 +232,7 @@ const DdChuyen = (() => {
 
   // ---------- Hộp chọn xe thay giữa đường ----------
   let hopXe = null;
-  async function moHopXeThay(c) {
+  async function moHopXeThay(c, xeThayHong = false) {
     if (!hopXe) {
       hopXe = document.createElement("div");
       hopXe.className = "nv-modal-overlay";
@@ -244,11 +245,11 @@ const DdChuyen = (() => {
     }
     const than = hopXe.querySelector("#dd-xt-than");
     than.innerHTML = '<div class="dd-trong">Đang tải danh sách xe...</div>';
-    hopXe.querySelector("#dd-xt-tieu-de").textContent = `Điều xe thay thế — chuyến ${c.ma}`;
+    hopXe.querySelector("#dd-xt-tieu-de").textContent = xeThayHong ? `Xe thay hỏng trên đường — chuyến ${c.ma}` : `Điều xe thay thế — chuyến ${c.ma}`;
     hopXe.hidden = false;
     let kq;
     try {
-      kq = await apiGet(`/dieu-do/chuyen/${encodeURIComponent(c.id)}/xe-thay-giua-duong`);
+      kq = await apiGet(`/dieu-do/chuyen/${encodeURIComponent(c.id)}/xe-thay-giua-duong${xeThayHong ? "?xe_thay_hong=true" : ""}`);
     } catch (err) {
       than.innerHTML = `<div class="text-error">${esc(err.message)}</div>`;
       return;
@@ -285,7 +286,8 @@ const DdChuyen = (() => {
       nut.disabled = !than.querySelector('input[name="dd-xt"]:checked');
     };
     than.innerHTML = `
-      <p>Xe <b>${esc(kq.xe_hong.bien_so)}</b> sẽ chuyển <b>bảo trì</b>. Khách, hàng gửi và phụ xe chuyển sang xe mới.
+      <p>${xeThayHong ? `Xe thay <b>${esc(kq.xe_hong.bien_so)}</b> đang tới đã gặp sự cố trên đường: xe này sẽ chuyển <b>bảo trì</b>, điều xe khác tới thay.`
+        : `Xe <b>${esc(kq.xe_hong.bien_so)}</b> sẽ chuyển <b>bảo trì</b>.`} Khách, hàng gửi và phụ xe chuyển sang xe mới.
         ${kq.chuyen_se_nhan.length ? `Xe mới nhận luôn ${kq.chuyen_se_nhan.length} chuyến sau của xe hỏng: ${kq.chuyen_se_nhan.map((t) => `${esc(t.ma)} (${gioNgay(t.gio_khoi_hanh)})`).join(", ")}.` : ""}</p>
       <div class="dd-xt-loc-hang" id="dd-xt-loc"></div>
       <div class="dd-xt-ds" id="dd-xt-ds"></div>
@@ -300,12 +302,14 @@ const DdChuyen = (() => {
       const id = than.querySelector('input[name="dd-xt"]:checked')?.value;
       const x = kq.cac_xe.find((v) => String(v.xe_id) === id);
       if (!x) return;
-      if (!(await HopThoai.xacNhan({ tieuDe: `Điều xe ${x.bien_so} tới thay`, moTa: [`Điều xe ${x.bien_so} tới thay xe ${kq.xe_hong.bien_so} cho chuyến ${c.ma}?`],
+      if (!(await HopThoai.xacNhan({ tieuDe: `Điều xe ${x.bien_so} tới thay`, moTa: [xeThayHong
+          ? `Xe ${kq.xe_hong.bien_so} hỏng trên đường tới — chuyển bảo trì và điều xe ${x.bien_so} tới thay cho chuyến ${c.ma}?`
+          : `Điều xe ${x.bien_so} tới thay xe ${kq.xe_hong.bien_so} cho chuyến ${c.ma}?`],
         canhBao: x.dung_loai ? "" : `Xe ${x.bien_so} KHÁC loại xe của chuyến (${x.ten_loai_xe}, ${x.so_ghe} chỗ): sơ đồ ghế có thể không khớp, phụ xe phải xếp chỗ lại cho khách.`,
         nhanXacNhan: "Điều xe tới thay" }))) return;
       nut.disabled = true;
       try {
-        const r = await apiPost(`/dieu-do/chuyen/${encodeURIComponent(c.id)}/xe-thay-giua-duong`, { xe_id: x.xe_id, ly_do: than.querySelector("#dd-xt-ly-do").value.trim() || null });
+        const r = await apiPost(`/dieu-do/chuyen/${encodeURIComponent(c.id)}/xe-thay-giua-duong`, { xe_id: x.xe_id, ly_do: than.querySelector("#dd-xt-ly-do").value.trim() || null, xe_thay_hong: xeThayHong });
         hopXe.hidden = true;
         khiThayDoi(r.thong_bao);
       } catch (err) {
@@ -354,7 +358,8 @@ const DdChuyen = (() => {
         return khiThayDoi(r.thong_bao);
       }
       const duong = `/dieu-do/chuyen/${encodeURIComponent(c.id)}`;
-      if (hd === "xe_thay_gd") return await moHopXeThay(c);
+      if (hd === "xe_thay_gd") return await moHopXeThay(c, false);
+      if (hd === "xe_thay_hong") return await moHopXeThay(c, true);
       if (hd === "chay_tiep") {
         if (!(await HopThoai.xacNhan({ tieuDe: `Cho chuyến ${c.ma} chạy tiếp`, moTa: ["Sự cố đã khắc phục hoặc xe thay đã tới.", "Phụ xe và khách sẽ được báo."],
           nhanXacNhan: "Cho chạy tiếp" }))) return;

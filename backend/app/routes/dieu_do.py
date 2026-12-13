@@ -170,13 +170,14 @@ def cap_nhat_tinh_hinh(chuyen_id: UUID, du_lieu: TinhHinhRequest, nguoi_dung: Ng
 
 
 @router.get("/chuyen/{chuyen_id}/xe-thay-giua-duong", response_model=DsXeThayGiuaDuongResponse)
-def ds_xe_thay_giua_duong(chuyen_id: UUID, nguoi_dung: NguoiGan):
-    return su_co_giua_duong_service.danh_sach_xe_thay(nguoi_dung, str(chuyen_id))
+def ds_xe_thay_giua_duong(chuyen_id: UUID, nguoi_dung: NguoiGan, xe_thay_hong: bool = False):
+    """`xe_thay_hong=true`: xe thay đang tới lại hỏng trên đường — chọn xe khác thay chính xe đó."""
+    return su_co_giua_duong_service.danh_sach_xe_thay(nguoi_dung, str(chuyen_id), xe_thay_hong)
 
 
 @router.post("/chuyen/{chuyen_id}/xe-thay-giua-duong")
 def thay_xe_giua_duong(chuyen_id: UUID, du_lieu: XeThayGiuaDuongRequest, nguoi_dung: NguoiGan):
-    return su_co_giua_duong_service.thay_xe_giua_duong(nguoi_dung, str(chuyen_id), str(du_lieu.xe_id), du_lieu.ly_do)
+    return su_co_giua_duong_service.thay_xe_giua_duong(nguoi_dung, str(chuyen_id), str(du_lieu.xe_id), du_lieu.ly_do, du_lieu.xe_thay_hong)
 
 
 @router.post("/chuyen/{chuyen_id}/huy-chuyen-quay-ve")
