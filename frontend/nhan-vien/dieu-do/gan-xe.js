@@ -283,7 +283,7 @@ function gomViecCanChuY() {
         muc_do: "khan",
         ma: "su_co",
         noi_dung: `Chuyến ${s.ma}${s.bien_so_xe ? ` (xe ${s.bien_so_xe})` : ""} đang gặp sự cố${s.loai_su_co === "loi_nha_xe" ? " — lỗi nhà xe" : s.loai_su_co === "loi_khach_quan" ? " — lỗi khách quan" : ""}${s.ly_do_su_co ? `: ${s.ly_do_su_co}` : ""}`,
-        chu_trinh_id: s.chu_trinh_id && trongHienTai.has(String(s.chu_trinh_id)) ? s.chu_trinh_id : null,
+        chu_trinh_id: s.chu_trinh_id || null, // bấm được kể cả khi chu trình ở trang / ngày khác (nhayToiChuTrinh tự tải)
         tuyen: s.ten_tuyen,
         gio: s.gio_khoi_hanh,
         ma_chuyen: [s.ma],
