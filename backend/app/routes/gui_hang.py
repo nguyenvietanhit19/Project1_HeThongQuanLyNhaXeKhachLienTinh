@@ -30,6 +30,7 @@ from app.schemas.don_hang_schema import (
     HuyDonRequest,
     LichSuChinhSuaResponse,
     LichSuLienHeResponse,
+    HanhTrinhNoiBoResponse,
     LichSuTrangThaiResponse,
     LoaiHangResponse,
     PhuongThucThanhToan,
@@ -37,7 +38,7 @@ from app.schemas.don_hang_schema import (
     TaoDonHangRequest,
     TrangThaiDonHang,
 )
-from app.services import gui_hang_service
+from app.services import gui_hang_service, theo_doi_don_service
 from app.utils.loi import CamTruyCap
 
 router = APIRouter(prefix="/gui-hang", tags=["gui-hang"])
@@ -195,8 +196,8 @@ def tra_cuu_theo_sdt(
 
 @router.get("/tra-cuu/{ma_van_don}", response_model=DonHangTraCuuCongKhaiResponse)
 def tra_cuu_cong_khai(ma_van_don: str):
-    """Tra cứu công khai theo mã vận đơn — chỉ trả thông tin hành trình, không lộ tên/SĐT."""
-    return gui_hang_service.tra_cuu_theo_ma_van_don(ma_van_don)
+    """Tra cứu công khai theo mã vận đơn — chỉ trả thông tin hành trình, không lộ tên/SĐT (response_model lọc bỏ các trường khác)."""
+    return theo_doi_don_service.hanh_trinh_cong_khai(ma_van_don)
 
 
 # ====================================================================
@@ -256,6 +257,12 @@ def sua_thong_tin_lien_he(don_hang_id: UUID, du_lieu: SuaThongTinLienHeRequest, 
 @router.get("/don-hang/{don_hang_id}/lich-su-chinh-sua", response_model=list[LichSuChinhSuaResponse])
 def lay_lich_su_chinh_sua(don_hang_id: UUID, nguoi_dung: QuyenXemGuiHang):
     return gui_hang_service.lay_lich_su_chinh_sua(str(don_hang_id), _pham_vi_van_phong(nguoi_dung))
+
+
+@router.get("/don-hang/{don_hang_id}/hanh-trinh", response_model=HanhTrinhNoiBoResponse)
+def lay_hanh_trinh(don_hang_id: UUID, nguoi_dung: QuyenXemGuiHang):
+    """Hành trình chi tiết cho nhân viên: chuyến, xe, liên hệ tổ lái / điều độ, từng điểm dừng, mọi diễn biến kèm người làm."""
+    return gui_hang_service.hanh_trinh_don(str(don_hang_id), _pham_vi_van_phong(nguoi_dung))
 
 
 @router.get("/don-hang/{don_hang_id}/lich-su-trang-thai", response_model=list[LichSuTrangThaiResponse])

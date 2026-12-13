@@ -187,16 +187,21 @@
   box-shadow: 0 0 0 1px #E2E0EA;
 }
 
-.tcd-buoc__muc.is-xong { color: var(--color-text-primary, #111827); }
+.tcd-buoc__muc.is-xong,
+.tcd-buoc__muc.is-hien_tai,
+.tcd-buoc__muc.is-loi,
+.tcd-buoc__muc.is-canh { color: var(--color-text-primary, #111827); }
 .tcd-buoc__muc.is-xong::before { background: #5B3E96; }
 
-.tcd-buoc__muc.is-hien-tai::before {
+.tcd-buoc__muc.is-hien_tai::before {
   background: var(--color-primary, #F5A623);
   box-shadow: 0 0 0 4px rgba(245, 166, 35, 0.25);
 }
 
-.tcd-buoc__muc.is-huy::before { background: #DC2626; }
-.tcd-buoc__muc.is-huy .tcd-buoc__ten { color: #B91C1C; }
+.tcd-buoc__muc.is-loi::before { background: #DC2626; box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.2); }
+.tcd-buoc__muc.is-loi .tcd-buoc__ten { color: #B91C1C; }
+.tcd-buoc__muc.is-canh::before { background: #D97706; box-shadow: 0 0 0 4px rgba(217, 119, 6, 0.2); }
+.tcd-buoc__muc.is-canh .tcd-buoc__ten { color: #B45309; }
 
 .tcd-buoc__ten {
   font-size: 15px;
@@ -210,6 +215,129 @@
 }
 
 .tcd-buoc__luc { font-variant-numeric: tabular-nums; }
+
+/* ---------- Câu mô tả trạng thái ---------- */
+.tcd-mo-ta {
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #F1EEF9;
+  color: #3F2B6B;
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.tcd-mo-ta--toi { background: #F0FDFA; color: #0F766E; }
+.tcd-mo-ta--canh { background: #FFFBEB; color: #B45309; }
+.tcd-mo-ta--xong { background: #F0FDF4; color: #15803D; }
+.tcd-mo-ta--huy { background: #FEF2F2; color: #B91C1C; }
+
+/* ---------- Điểm dừng trong chặng vận chuyển ---------- */
+.tcd-diem {
+  margin: 10px 0 2px;
+  padding: 0;
+  list-style: none;
+}
+
+.tcd-diem__muc {
+  position: relative;
+  padding: 0 0 10px 20px;
+  color: #9CA3AF;
+}
+
+.tcd-diem__muc:last-child { padding-bottom: 0; }
+
+.tcd-diem__muc::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #D1D5DB;
+}
+
+.tcd-diem__muc:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 16px;
+  bottom: 0;
+  width: 2px;
+  background: #EDEBF3;
+}
+
+.tcd-diem__muc.is-qua { color: var(--color-text-primary, #111827); }
+.tcd-diem__muc.is-qua::before { background: #5B3E96; }
+.tcd-diem__muc.is-qua:not(:last-child)::after { background: #CFC6E6; }
+
+.tcd-diem__muc.is-toi { color: var(--color-text-primary, #111827); }
+.tcd-diem__muc.is-toi::before {
+  background: var(--color-primary, #F5A623);
+  box-shadow: 0 0 0 3px rgba(245, 166, 35, 0.3);
+}
+.tcd-diem__muc.is-toi .tcd-diem__phu { color: #B45309; font-weight: 700; }
+
+.tcd-diem__ten { font-size: 14px; font-weight: 600; }
+.tcd-diem__muc.is-moc .tcd-diem__ten { font-weight: 800; }
+
+.tcd-diem__vai {
+  margin-left: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #F1EEF9;
+  color: #5B3E96;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.tcd-diem__phu {
+  font-size: 12.5px;
+  color: var(--color-text-muted, #6B7280);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Các mốc cập nhật ---------- */
+.tcd-moc {
+  margin-top: 16px;
+  border-top: 1px dashed #E2E0EA;
+  padding-top: 12px;
+}
+
+.tcd-moc summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 700;
+  color: #5B3E96;
+}
+
+.tcd-moc ul {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tcd-moc__muc {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 10px;
+  padding: 6px 0 6px 10px;
+  border-left: 3px solid #D8D2EA;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.tcd-moc__muc.is-canh_bao { border-left-color: #F59E0B; }
+.tcd-moc__muc.is-canh_bao span:last-child { color: #B45309; font-weight: 600; }
+.tcd-moc__muc.is-loi { border-left-color: #DC2626; }
+.tcd-moc__muc.is-loi span:last-child { color: #B91C1C; font-weight: 700; }
+
+.tcd-moc__luc {
+  color: var(--color-text-muted, #6B7280);
+  font-variant-numeric: tabular-nums;
+}
 
 /* ---------- Nơi nhận hàng ---------- */
 .tcd-nhan-hang {

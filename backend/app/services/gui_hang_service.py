@@ -20,10 +20,11 @@ from app.repositories import nguoi_dung_repository as nguoi_dung_repo
 from app.repositories import thong_bao_repository as thong_bao_repo
 from app.schemas.don_hang_schema import TRUONG_LIEN_HE, HuyDonRequest, SuaThongTinLienHeRequest, TaoDonHangRequest
 from app.schemas.tai_khoan_can_bo_schema import VAI_TRO_CAN_VAN_PHONG
-from app.services import chuyen_xe_service
+from app.services import chuyen_xe_service, theo_doi_don_service
 from app.services.chuyen_xe_service import XeDangDiChuyen, diem_hien_tai, kiem_tra_ben_da_mo, lay_chuyen_cua_phu_xe
 from app.services.websocket_manager import broadcast_sync
 from app.utils.loi import CamTruyCap, GiaTriLoi, KhongTimThay, LoiHeThong
+from app.utils.trang_thai_don import gan_mo_ta_moc
 
 logger = logging.getLogger(__name__)
 
@@ -579,13 +580,22 @@ def lay_lich_su_lien_he(don_hang_id: str, van_phong_id: str | None) -> list[dict
     return don_hang_repo.lay_lich_su_lien_he(don_hang_id)
 
 
+def hanh_trinh_don(don_hang_id: str, van_phong_id: str | None) -> dict:
+    """Hành trình chi tiết cho nhân viên (chốt 13/12/2026) — cùng phạm vi xem như timeline trạng thái."""
+    don = don_hang_repo.tim_theo_id(don_hang_id)
+    if not don:
+        raise KhongTimThay("Đơn hàng không tồn tại")
+    _kiem_tra_don_thuoc_van_phong(don, van_phong_id)
+    return theo_doi_don_service.hanh_trinh_noi_bo(don)
+
+
 def lay_lich_su_trang_thai(don_hang_id: str, van_phong_id: str | None) -> list[dict]:
     """Timeline đổi trạng thái — xem được ở cả văn phòng gửi lẫn văn phòng nhận."""
     don = don_hang_repo.tim_theo_id(don_hang_id)
     if not don:
         raise KhongTimThay("Đơn hàng không tồn tại")
     _kiem_tra_don_thuoc_van_phong(don, van_phong_id)
-    return don_hang_repo.lay_lich_su_trang_thai(don_hang_id)
+    return gan_mo_ta_moc(don_hang_repo.lay_lich_su_trang_thai(don_hang_id), don)
 
 
 NHAN_TRUONG_LIEN_HE = {

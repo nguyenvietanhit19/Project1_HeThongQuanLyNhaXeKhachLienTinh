@@ -871,11 +871,15 @@ def tim_hang_hoa_cua_chuyen(chuyen_id: str) -> list[dict]:
                 """
                 SELECT d.id, d.ma_van_don, d.trang_thai, d.can_nang_kg, d.ngay_tao, d.diem_nhan_id::text AS diem_nhan_id,
                        d.diem_gui_id::text AS diem_gui_id, d.ten_nguoi_gui, d.sdt_nguoi_gui, d.ten_nguoi_nhan, d.sdt_nguoi_nhan,
-                       dg.ten AS ten_diem_gui, dn.ten AS ten_diem_nhan, lh.ten AS ten_loai_hang, d.mo_ta_hang, d.so_kien
+                       dg.ten AS ten_diem_gui, dn.ten AS ten_diem_nhan, lh.ten AS ten_loai_hang, d.mo_ta_hang, d.so_kien,
+                       d.thoi_gian_den_diem_nhan, d.ngay_giao, x.bien_so AS bien_so_xe, c.gio_khoi_hanh,
+                       c.trang_thai AS trang_thai_chuyen, c.dang_hoan AS chuyen_dang_hoan
                 FROM don_hang d
                 JOIN diem_don_tra dg ON dg.id = d.diem_gui_id
                 JOIN diem_don_tra dn ON dn.id = d.diem_nhan_id
                 LEFT JOIN loai_hang lh ON lh.id = d.loai_hang_id
+                LEFT JOIN chuyen_xe c ON c.id = d.chuyen_id
+                LEFT JOIN xe x ON x.id = COALESCE(c.xe_thuc_te_id, c.xe_id)
                 WHERE d.chuyen_id = %s
                 ORDER BY d.ngay_tao
                 """,

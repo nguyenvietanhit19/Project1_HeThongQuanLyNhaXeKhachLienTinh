@@ -510,7 +510,8 @@ async function moChiTietDon(ma, { uuTienGiao = false, tuDonGui = false } = {}) {
   else if (!taiVanPhongNhan) canhBao = `Đơn này giao tại văn phòng khác: ${don.ten_diem_nhan || ""}.`;
 
   datText("ctMaVanDon", don.ma_van_don);
-  $("ctTrangThai").innerHTML = badgeDon(don) + (vanDeChuyen(don)?.tag || "");
+  $("ctTrangThai").innerHTML = badgeDon(don) + (vanDeChuyen(don)?.tag || "")
+    + (don.mo_ta_trang_thai ? `<div class="cell-sub ct-mo-ta">${escapeHtml(don.mo_ta_trang_thai)}</div>` : "");
   $("ctCanhBao").hidden = !canhBao;
   datText("ctCanhBao", canhBao ? `⚠️ ${canhBao}` : "");
   $("ctNoiDung").innerHTML = veThongTinChiTiet(don);
@@ -612,23 +613,20 @@ function veThongTinChiTiet(don) {
     </section>`;
 }
 
-/** Timeline đổi trạng thái của đơn (ai chuyển, lúc nào). Lỗi tải không chặn xem chi tiết. */
+/** Hành trình chi tiết (shared/hanh-trinh-don.js): chuyến, xe, liên hệ tổ lái / điều độ, điểm dừng, mọi diễn biến kèm người làm.
+ *  Lỗi tải không chặn xem chi tiết. */
 async function taiLichSuTrangThai(don) {
   const box = $("ctLichSu");
-  box.innerHTML = '<h4 class="panel-title">Hành trình đơn hàng</h4><ul class="timeline"><li class="timeline__empty">Đang tải...</li></ul>';
-  let moc;
+  box.innerHTML = '<h4 class="panel-title">Hành trình đơn hàng</h4><div class="ct-hanh-trinh"><p class="timeline__empty">Đang tải...</p></div>';
+  let h;
   try {
-    moc = await apiGet(`/gui-hang/don-hang/${encodeURIComponent(don.id)}/lich-su-trang-thai`);
+    h = await apiGet(`/gui-hang/don-hang/${encodeURIComponent(don.id)}/hanh-trinh`);
   } catch (_) {
-    timelineTrong(box.querySelector(".timeline"), "Không tải được hành trình.");
+    box.querySelector(".ct-hanh-trinh").innerHTML = '<p class="timeline__empty">Không tải được hành trình.</p>';
     return;
   }
   if ($("ctMaVanDon").textContent !== don.ma_van_don) return; // đã chuyển sang đơn khác
-  const ten = t => TRANG_THAI[t]?.ten || t;
-  veTimeline(box.querySelector(".timeline"), moc, m => {
-    const viec = m.tu_trang_thai ? `${ten(m.tu_trang_thai)} → ${ten(m.den_trang_thai)}` : `Tiếp nhận đơn (${ten(m.den_trang_thai)})`;
-    return { gio: dinhDangThoiGian(m.thoi_gian), ghiChu: `${viec} — ${m.ten_nguoi_thuc_hien || "Hệ thống tự động"}` };
-  });
+  HanhTrinhDon.gan(box.querySelector(".ct-hanh-trinh"), h);
 }
 
 function xuatCsvHangTon() {
