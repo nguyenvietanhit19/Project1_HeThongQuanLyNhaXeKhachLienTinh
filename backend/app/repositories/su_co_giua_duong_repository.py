@@ -81,10 +81,11 @@ def chuyen_chua_chay_cua_xe(xe_id: str, bo_qua_chuyen_id: str) -> list[dict]:
         with conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT c.id, c.ma, c.xe_id, c.xe_thuc_te_id, c.gio_khoi_hanh,
+                SELECT c.id, c.ma, c.xe_id, xg.bien_so AS bien_so_xe, c.xe_thuc_te_id, c.gio_khoi_hanh,
                        c.gio_khoi_hanh + COALESCE((SELECT MAX(thoi_gian_du_kien_phut) FROM tuyen_diem_don_tra WHERE tuyen_id = c.tuyen_id), 0)
                            * interval '1 minute' AS gio_ket_thuc
                 FROM chuyen_xe c
+                LEFT JOIN xe xg ON xg.id = c.xe_id
                 WHERE COALESCE(c.xe_thuc_te_id, c.xe_id) = %s AND c.trang_thai = 'chua_khoi_hanh' AND c.id <> %s
                 ORDER BY c.gio_khoi_hanh
                 """,
@@ -164,8 +165,11 @@ def vi_tri_cac_xe(xe_ids: list[str], tu_luc, tuyen_id: str) -> dict[str, dict]:
         release_connection(conn)
 
 
-def thay_xe_giua_duong(chuyen_id: str, xe_moi_id: str, xe_hong_id: str, chuyen_tuong_lai_ids: list[str], kiem_tra) -> None:
+def thay_xe_giua_duong(chuyen_id: str, xe_moi_id: str, xe_hong_id: str, chuyen_tuong_lai_ids: list[str], kiem_tra,
+                       xe_thay_hong: bool = False) -> None:
     """1 giao dịch: khóa xe mới + xe hỏng + các chuyến, gọi `kiem_tra()` (đọc lại trạng thái đã khóa), rồi
+    (`xe_thay_hong` = xe thay đã điều tới lại hỏng trên đường: chuyến phải đang "xe thay đang tới" bằng đúng xe `xe_hong_id`; thường thì
+    chuyến phải CHƯA điều xe thay)
     - chuyến đang gặp sự cố và các chuyến chưa chạy của xe hỏng: xe chạy thực tế = xe mới (nếu xe mới chính là xe gốc của chuyến thì bỏ
       xe chạy thay); các chuyến chưa chạy hết hoãn / hết báo xe hỏng / gỡ cờ cảnh báo vị trí;
     - xe hỏng chuyển 'bao_tri' (chuyến của chính nó sẽ hiện "xe bảo trì" nếu còn sót)."""
@@ -179,13 +183,14 @@ def thay_xe_giua_duong(chuyen_id: str, xe_moi_id: str, xe_hong_id: str, chuyen_t
             cur.execute(
                 """
                 UPDATE chuyen_xe SET xe_thuc_te_id = CASE WHEN xe_id = %s THEN NULL ELSE %s::uuid END, gio_dieu_xe_thay = now()
-                WHERE id = %s AND trang_thai = 'gap_su_co' AND gio_dieu_xe_thay IS NULL
-                """,
-                (xe_moi_id, xe_moi_id, chuyen_id),
+                WHERE id = %s AND trang_thai = 'gap_su_co' AND """ + (
+                    "gio_dieu_xe_thay IS NOT NULL AND COALESCE(xe_thuc_te_id, xe_id) = %s" if xe_thay_hong else "gio_dieu_xe_thay IS NULL"),
+                (xe_moi_id, xe_moi_id, chuyen_id, *([xe_hong_id] if xe_thay_hong else [])),
             )
             if cur.rowcount != 1:
                 from app.utils.loi import GiaTriLoi
-                raise GiaTriLoi("Chuyến đã được điều xe thay hoặc không còn gặp sự cố, vui lòng tải lại")
+                raise GiaTriLoi("Xe thay đã tới hoặc chuyến vừa thay đổi, vui lòng tải lại" if xe_thay_hong
+                                else "Chuyến đã được điều xe thay hoặc không còn gặp sự cố, vui lòng tải lại")
             if chuyen_tuong_lai_ids:
                 cur.execute(
                     """

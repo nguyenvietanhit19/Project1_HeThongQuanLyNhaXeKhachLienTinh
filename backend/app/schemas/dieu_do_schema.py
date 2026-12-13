@@ -378,6 +378,7 @@ class TinhHinhRequest(BaseModel):
 class XeThayGiuaDuongRequest(BaseModel):
     xe_id: UUID
     ly_do: str | None = Field(default=None, max_length=200)
+    xe_thay_hong: bool = False  # xe thay đang tới lại hỏng trên đường → điều xe khác thay chính xe đó
 
 
 class HuyChuyenQuayVeRequest(BaseModel):

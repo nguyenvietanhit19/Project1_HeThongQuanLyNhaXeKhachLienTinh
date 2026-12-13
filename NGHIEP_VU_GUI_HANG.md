@@ -160,6 +160,11 @@ Hỗ trợ tại quầy (đã có trong code): gợi ý tên khách quen theo S�
 - Đơn vẫn là `da_giao`, chỉ có biên bản và nhật ký đi kèm.
 - **In biên bản như văn bản thật (A4):** quốc hiệu – tiêu ngữ, **số biên bản** `KN-YYYYMMDD-NNNN`, thời gian – địa điểm, thành phần (bên A nhà xe, bên B người khiếu nại kèm **số CCCD/CMND**), thông tin đơn, nội dung khiếu nại + bằng chứng đã xem, ý kiến/kết luận của nhà xe (số tiền kèm **bằng chữ**), hình thức hoàn tiền (tài khoản nhận), ký tên 3 bên (người khiếu nại, nhân viên lập, quản lý). In được ở mọi trạng thái: chưa quản lý xác nhận thì phần ý kiến để chấm trống viết tay.
 
+### 5.7. Theo dõi hành trình đơn *(chốt 13/12/2026)*
+
+- **Người gửi / người nhận** — trang tra cứu công khai (quét **mã QR** trên biên nhận hoặc nhập mã vận đơn, không cần đăng nhập): 5 chặng (nhận gửi → chờ xếp xe → trên xe → tới văn phòng nhận → đã giao / hủy), biển số xe đang chở, **từng điểm dừng** giữa điểm gửi và điểm nhận với giờ đã qua / dự kiến, các mốc soạn sẵn dễ hiểu (hoãn, sự cố, đổi xe...), hạn giữ hàng; tự cập nhật khi có thay đổi. Không lộ thông tin nội bộ.
+- **Nhân viên** (gửi hàng — chi tiết đơn; quản lý — tab Hàng hóa của chi tiết chuyến; phụ xe — chi tiết đơn, giao diện tối) — **hành trình nội bộ, chi tiết hơn phía khách**: câu mô tả trạng thái hiện tại, chuyến (xe gốc / xe chạy thay, trễ / sớm bao nhiêu), **liên hệ** tổ lái theo biên chế xe gốc + điều độ viên phụ trách tuyến, giờ dự kiến và thực tế từng điểm, **mọi diễn biến** của đơn và chuyến kèm người làm. API `GET /gui-hang/don-hang/{id}/hanh-trinh`.
+
 ---
 
 ## 6. Tiền, thống kê và đối soát

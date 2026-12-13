@@ -200,7 +200,7 @@ def test_quay_huy_hoan_loi_nha_xe_can_du_2_tieng_ke_ca_khach_tren_xe():
 
 
 def test_danh_gia_xe_thay_khac_loai_chi_canh_bao_xe_ban_va_trung_lich_bi_chan(gia, monkeypatch):
-    tuong_lai = [{"id": "c2", "ma": "T1-VE", "gio_khoi_hanh": BAY_GIO + datetime.timedelta(hours=6),
+    tuong_lai = [{"id": "c2", "ma": "T1-VE", "xe_id": "xe-1", "bien_so_xe": "29A-1", "gio_khoi_hanh": BAY_GIO + datetime.timedelta(hours=6),
                   "gio_ket_thuc": BAY_GIO + datetime.timedelta(hours=11)}]
     lich = [
         {"xe_chay_id": "xe-ban", "id": "k1", "ma": "K1", "trang_thai": "dang_chay", "gio_khoi_hanh": BAY_GIO, "gio_ket_thuc": BAY_GIO},
@@ -221,7 +221,7 @@ def test_danh_gia_xe_thay_khac_loai_chi_canh_bao_xe_ban_va_trung_lich_bi_chan(gi
 
 
 def test_thay_xe_giua_duong_chuyen_ca_chuyen_sau_cua_xe_hong_va_bao_moi_nguoi(gia, monkeypatch):
-    tuong_lai = [{"id": "c2", "ma": "T1-VE", "gio_khoi_hanh": BAY_GIO + datetime.timedelta(hours=6),
+    tuong_lai = [{"id": "c2", "ma": "T1-VE", "xe_id": "xe-1", "bien_so_xe": "29A-1", "gio_khoi_hanh": BAY_GIO + datetime.timedelta(hours=6),
                   "gio_ket_thuc": BAY_GIO + datetime.timedelta(hours=11)}]
     monkeypatch.setattr(sc.repo, "chuyen_chua_chay_cua_xe", lambda xe_id, bo_qua: tuong_lai)
     monkeypatch.setattr(sc.repo, "lich_cac_xe", lambda ids, tu: [])
@@ -229,7 +229,7 @@ def test_thay_xe_giua_duong_chuyen_ca_chuyen_sau_cua_xe_hong_va_bao_moi_nguoi(gi
     monkeypatch.setattr(sc.dieu_do_repo, "danh_sach_xe_de_chon", lambda: [xe("xe-1"), xe("xe-2", loai_xe_id="lx-2", ten_loai_xe="Giường nằm")])
     goi = {}
 
-    def thay(cid, moi, hong, ids, kiem_tra):
+    def thay(cid, moi, hong, ids, kiem_tra, xe_thay_hong=False):
         kiem_tra()
         goi.update(cid=cid, moi=moi, hong=hong, ids=ids)
 
@@ -272,6 +272,61 @@ def test_da_dieu_xe_thay_thi_khong_dieu_them(gia, monkeypatch):
         sc.thay_xe_giua_duong(ddv(), "c1", "xe-3")
     with pytest.raises(GiaTriLoi, match="Đã điều xe 51H1"):
         sc.danh_sach_xe_thay(ddv(), "c1")
+
+
+def _gia_lap_xe_y_dang_chay_thay(gia, monkeypatch, **chuyen):
+    """X (xe-1, 29A-1) là xe gốc; Y (xe-2, 51H1) đang chạy thay; Z (xe-3) rảnh. Y còn 1 chuyến chạy thay cho X + 1 chuyến của chính Y."""
+    gia["chuyen"].update(xe_thuc_te_id="xe-2", bien_so_xe_thuc_te="51H1", **chuyen)
+    tuong_lai = [
+        {"id": "c2", "ma": "T1-VE", "xe_id": "xe-1", "bien_so_xe": "29A-1", "gio_khoi_hanh": BAY_GIO + datetime.timedelta(hours=6),
+         "gio_ket_thuc": BAY_GIO + datetime.timedelta(hours=11)},
+        {"id": "c3", "ma": "T1-Y", "xe_id": "xe-2", "bien_so_xe": "51H1", "gio_khoi_hanh": BAY_GIO + datetime.timedelta(hours=20),
+         "gio_ket_thuc": BAY_GIO + datetime.timedelta(hours=25)},
+    ]
+    hoi = []
+    monkeypatch.setattr(sc.repo, "chuyen_chua_chay_cua_xe", lambda xe_id, bo_qua: hoi.append(xe_id) or tuong_lai)
+    monkeypatch.setattr(sc.repo, "lich_cac_xe", lambda ids, tu: [])
+    monkeypatch.setattr(sc.repo, "vi_tri_cac_xe", lambda ids, tu, t: {})
+    monkeypatch.setattr(sc.dieu_do_repo, "danh_sach_xe_de_chon", lambda: [xe("xe-1", trang_thai="bao_tri"), xe("xe-2"), xe("xe-3")])
+    goi = {}
+
+    def thay(cid, moi, hong, ids, kiem_tra, xe_thay_hong=False):
+        kiem_tra()
+        goi.update(moi=moi, hong=hong, ids=ids, xe_thay_hong=xe_thay_hong)
+
+    monkeypatch.setattr(sc.repo, "thay_xe_giua_duong", thay)
+    return goi, hoi
+
+
+def test_xe_chay_thay_lai_hong_thi_xe_hong_la_xe_chay_thay(gia, monkeypatch):
+    """Trường hợp 1 (13/12/2026): Y chạy thay X rồi Y hỏng → xe hỏng là Y; Z nhận mọi chuyến chưa chạy của Y; diễn biến nói rõ xe gốc."""
+    goi, hoi = _gia_lap_xe_y_dang_chay_thay(gia, monkeypatch)
+    ds = sc.danh_sach_xe_thay(ddv(), "c1")
+    assert ds["xe_hong"] == {"xe_id": "xe-2", "bien_so": "51H1"} and [x["xe_id"] for x in ds["cac_xe"] if x["hop_le"]] == ["xe-3"]
+    sc.thay_xe_giua_duong(ddv(), "c1", "xe-3")
+    assert goi == {"moi": "xe-3", "hong": "xe-2", "ids": ["c2", "c3"], "xe_thay_hong": False} and set(hoi) == {"xe-2"}
+    ghi = {g[0][0] if isinstance(g[0], list) else g[0]: g[2] for g in gia["dien_bien"]["ghi"] if g[1] == "xe_chay_thay"}
+    assert "chạy thay xe gốc 29A-1 (thay xe chạy thay 51H1 bị hỏng ở chuyến T1-DI)" in ghi["c2"]
+    assert "chạy thay xe 51H1 (xe hỏng ở chuyến T1-DI)" in ghi["c3"]
+
+
+def test_xe_thay_dang_toi_hong_tren_duong_dieu_xe_khac(gia, monkeypatch):
+    """Trường hợp 2 (13/12/2026): Y đã được điều tới (đang tới) thì hỏng → điều Z thay chính Y, Y bảo trì."""
+    goi, _ = _gia_lap_xe_y_dang_chay_thay(gia, monkeypatch, gio_dieu_xe_thay=BAY_GIO - datetime.timedelta(minutes=30))
+    with pytest.raises(GiaTriLoi, match="Đã điều xe 51H1"):  # nút thường vẫn bị chặn
+        sc.thay_xe_giua_duong(ddv(), "c1", "xe-3")
+    assert sc.danh_sach_xe_thay(ddv(), "c1", xe_thay_hong=True)["xe_hong"]["xe_id"] == "xe-2"
+    sc.thay_xe_giua_duong(ddv(), "c1", "xe-3", xe_thay_hong=True)
+    assert goi == {"moi": "xe-3", "hong": "xe-2", "ids": ["c2", "c3"], "xe_thay_hong": True}
+    dau = gia["dien_bien"]["ghi"][0]
+    assert dau[1] == "xe_thay_giua_duong" and "Xe thay 51H1 đang tới thì gặp sự cố trên đường" in dau[2]
+    assert any(b[0] == "kh-c1" and "đang tới thay gặp sự cố" in b[1] for b in gia["bao"])
+
+
+def test_bao_xe_thay_hong_khi_chua_dieu_xe_thay_bi_chan(gia, monkeypatch):
+    _gia_lap_xe_y_dang_chay_thay(gia, monkeypatch)
+    with pytest.raises(GiaTriLoi, match="chưa điều xe thay nào đang tới"):
+        sc.thay_xe_giua_duong(ddv(), "c1", "xe-3", xe_thay_hong=True)
 
 
 def test_phu_xe_gui_tinh_hinh(monkeypatch, da_gui_thong_bao, dien_bien):
