@@ -101,6 +101,24 @@ def nd_thanh_toan_that_bai(ma_dat_cho: str, danh_sach_ghe: list[str]) -> str:
     )
 
 
+def nd_thanh_toan_khong_ghi_nhan(ma: str, danh_sach_ghe: list[str], so_tien: int, da_huy: bool) -> str:
+    """Khách: VNPay đã trừ tiền nhưng vé không còn giữ được — nhà xe hoàn lại toàn bộ (kế toán xử lý, UC-22)."""
+    ly_do = "vé đã bị hủy" if da_huy else "vé đã hết hạn giữ chỗ"
+    return (
+        f"VNPay đã trừ {_tien(so_tien)} cho {ma} (ghế {_ghe(danh_sach_ghe)}) nhưng {ly_do} trước khi thanh toán được ghi nhận. "
+        "Nhà xe sẽ hoàn lại toàn bộ số tiền này, kế toán sẽ liên hệ với bạn."
+    )
+
+
+def nd_ke_toan_thanh_toan_khong_ghi_nhan(ma: str, danh_sach_ghe: list[str], so_tien: int, da_huy: bool, ma_giao_dich_cong: str) -> str:
+    """Kế toán: có khoản hoàn mới vì thanh toán không ghi nhận được."""
+    ly_do = "vé đã bị hủy" if da_huy else "vé đã hết hạn giữ chỗ"
+    return (
+        f"Cần hoàn {_tien(so_tien)} — {ma} (ghế {_ghe(danh_sach_ghe)}): VNPay đã trừ tiền (mã GD {ma_giao_dich_cong or 'không rõ'}) "
+        f"nhưng {ly_do}, vé không được ghi nhận."
+    )
+
+
 def nd_het_han(ma_dat_cho: str, danh_sach_ghe: list[str]) -> str:
     return f"Mã đặt chỗ {ma_dat_cho} (ghế {_ghe(danh_sach_ghe)}) đã hết hạn giữ chỗ, ghế được nhả cho người khác. Bạn có thể đặt lại."
 

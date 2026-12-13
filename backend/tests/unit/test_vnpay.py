@@ -116,6 +116,7 @@ def kho(monkeypatch):
     monkeypatch.setattr(tt.repo, "ghi_nhan_thanh_toan_ngay", lambda ma, gd, *_: ghi["da_tra"].append((ma, gd)) or 2)
     monkeypatch.setattr(tt.repo, "huy_thanh_toan_ngay", lambda ma, *_: ghi["huy"].append(ma) or 2)
     monkeypatch.setattr(tt.repo, "lay_ve_cua_dat_cho", lambda ma: ghi.get("ve", []))
+    monkeypatch.setattr(tt.hoan_tien_repo, "tao_hoan_thanh_toan_khong_ghi_nhan", lambda ids, *_: [])
     return ghi
 
 
