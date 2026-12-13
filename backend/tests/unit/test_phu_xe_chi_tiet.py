@@ -58,8 +58,9 @@ def test_tong_quan_chuyen_hien_bien_so_xe_chay_thay(monkeypatch):
     monkeypatch.setattr(svc.chuyen_xe_service, "hanh_trinh", lambda cid, nid: [])
     monkeypatch.setattr(svc.ve_repo, "tim_hanh_khach_cua_chuyen", lambda cid: [])
     monkeypatch.setattr(svc.don_hang_repo, "tim_hang_hoa_cua_chuyen", lambda cid: [])
+    monkeypatch.setattr(svc.su_kien_repo, "theo_chuyen", lambda cid: [])
     svc.tong_quan_chuyen("c1", "nd")
-    assert hoi == ["xe-thay"]
+    assert hoi[0] == "xe-thay" and len(hoi) == 2  # xe thực tế để hiện biển số + xe gốc để ghi "thay xe ..."
 
 
 def test_tong_quan_chuyen_phu_xe_khong_thuoc_xe_bi_chan(monkeypatch):
@@ -77,7 +78,8 @@ def _don(**overrides):
 
 def _chuan_bi_don(monkeypatch, don):
     monkeypatch.setattr(svc.don_hang_repo, "tim_theo_id", lambda did: don)
-    monkeypatch.setattr(svc.don_hang_repo, "lay_lich_su_trang_thai", lambda did: [{"den_trang_thai": "da_len_xe"}])
+    monkeypatch.setattr(svc.don_hang_repo, "lay_lich_su_trang_thai", lambda did: [{"tu_trang_thai": "cho_van_chuyen", "den_trang_thai": "da_len_xe"}])
+    monkeypatch.setattr(svc.theo_doi_don_service, "hanh_trinh_noi_bo", lambda d: {"ma": d["ma_van_don"]})
 
 
 def test_chi_tiet_don_tren_xe_kem_lich_su(monkeypatch):
@@ -86,7 +88,10 @@ def test_chi_tiet_don_tren_xe_kem_lich_su(monkeypatch):
     monkeypatch.setattr(svc, "lay_chuyen_cua_phu_xe", lambda cid, nid: kiem.append(cid) or _chuyen())
     kq = svc.chi_tiet_don_hang("d1", "nd")
     assert kiem == ["c1"]  # phải là chuyến của chính phụ xe
-    assert kq["lich_su_trang_thai"] == [{"den_trang_thai": "da_len_xe"}]
+    assert kq["lich_su_trang_thai"] == [{"tu_trang_thai": "cho_van_chuyen", "den_trang_thai": "da_len_xe",
+                                         "mo_ta": "Hàng đã được chất lên xe", "muc": "thuong"}]
+    assert kq["mo_ta_trang_thai"].startswith("Đang trên xe")
+    assert kq["hanh_trinh"] == {"ma": "VD1"}
     assert kq["ma_van_don"] == "VD1"
 
 

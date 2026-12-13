@@ -9,8 +9,10 @@ from zoneinfo import ZoneInfo
 import psycopg2.errors
 
 from app.repositories import chuyen_xe_repository as repo
+from app.repositories import don_hang_repository as don_hang_repo
 from app.repositories import nhat_ky_admin_repository as nhat_ky_admin_repo
 from app.repositories import phan_cong_dieu_do_repository as phan_cong_repo
+from app.repositories import su_kien_chuyen_repository as su_kien_repo
 from app.repositories import xe_repository as xe_repo
 from app.services import dieu_do_service
 from app.services import gia_ve_service
@@ -100,6 +102,9 @@ def chi_tiet_chuyen(chuyen_id: str) -> dict:
     chuyen["so_tang"] = 2 if any(g["tang"] == 2 for g in so_do) else 1
     chuyen["so_do_ghe"] = [{**g, "he_so": he_so_ghe.get(g["ma_ghe"], 1)} for g in so_do]
     chuyen["cac_ve_tren_ghe"] = [{**v, "gia": int(v["gia"])} for v in repo.danh_sach_ve_dang_chiem_ghe(chuyen_id)]
+    # Quản lý giám sát: hàng hóa đã xếp lên chuyến + diễn biến (ai làm gì, lúc nào) — cùng dữ liệu phụ xe / điều độ viên thấy
+    chuyen["hang_hoa"] = don_hang_repo.tim_hang_hoa_cua_chuyen(chuyen_id)
+    chuyen["dien_bien"] = su_kien_repo.theo_chuyen(chuyen_id)
     return chuyen
 
 

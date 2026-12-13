@@ -490,17 +490,12 @@ async function goXe(ct) {
 }
 
 // UC-20 nửa sau: xe gốc đã sửa xong → các chuyến chưa khởi hành chạy lại bằng xe gốc
+// Hộp kiểm tra trước (tra-xe-goc.js): chưa đủ điều kiện thì không bấm trả về được
 async function traXeGoc(ct) {
   const goc = ct.cac_chuyen.find((c) => c.xe_thuc_te_id);
-  if (!goc || !(await HopThoai.xacNhan({ tieuDe: "Trả về xe gốc", moTa: [`Trả chu trình này về xe gốc ${goc.bien_so_xe || ""}?`,
-    `Xe ${goc.bien_so_xe_thuc_te || "đang chạy thay"} sẽ thôi chạy thay các chuyến chưa khởi hành.`], nhanXacNhan: "Trả về xe gốc" }))) return;
-  try {
-    await apiDelete(`/dieu-do/chu-trinh/${encodeURIComponent(ct.chu_trinh_id)}/xe-thay-the`);
-    hienThongBao(`Đã trả chu trình về xe gốc ${goc.bien_so_xe || ""}.`);
-    await taiDanhSach(true);
-  } catch (err) {
-    hienThongBao(err.message);
-  }
+  if (!goc || !(await TraXeGoc.mo(ct.chu_trinh_id))) return;
+  hienThongBao(`Đã trả chu trình về xe gốc ${goc.bien_so_xe || ""}.`);
+  await taiDanhSach(true);
 }
 
 // ---------- Nhảy tới một chu trình (bấm thông báo: /gan-xe.html?chu_trinh=<id>) ----------

@@ -9,11 +9,12 @@
  */
 (function () {
   const NHAN_HANG = {
-    cho_van_chuyen: ["Chờ chất", "badge--cho"],
+    cho_van_chuyen: ["Chờ chất lên xe", "badge--cho"],
     da_len_xe: ["Đang trên xe", "badge--tren"],
-    cho_lay: ["Đã dỡ hàng xuống", "badge--xong"],
+    cho_lay: ["Đã dỡ tại VP nhận", "badge--xong"],
     da_giao: ["Đã giao", "badge--xong"],
     qua_han_luu_kho: ["Hàng tồn", "badge--loi"],
+    da_huy: ["Đã hủy", "badge--loi"],
   };
 
   function esc(giaTri) {
@@ -71,7 +72,7 @@
       const d = await apiGet(`/phu-xe/don-hang/${encodeURIComponent(donHangId)}/chi-tiet`);
       const lichSu = d.lich_su_trang_thai.length
         ? d.lich_su_trang_thai
-            .map((m) => `<li><b>${esc((NHAN_HANG[m.den_trang_thai] || [m.den_trang_thai])[0])}</b>
+            .map((m) => `<li><b>${esc(m.mo_ta || (NHAN_HANG[m.den_trang_thai] || [m.den_trang_thai])[0])}</b>
               <span class="sub sub--gio"><b>${gio(m.thoi_gian)}</b></span> <span class="sub">${esc(m.ten_nguoi_thuc_hien || "Hệ thống tự chuyển")}</span></li>`)
             .join("")
         : '<li class="sub">Chưa có mốc nào.</li>';
@@ -79,6 +80,7 @@
         <div class="tk-ho-so__dau">
           <div><h2>${esc(d.ma_van_don)}</h2>${badge(d.trang_thai)}</div>
         </div>
+        ${d.mo_ta_trang_thai ? `<p class="sub sub--mo-ta">${esc(d.mo_ta_trang_thai)}</p>` : ""}
         <dl class="info-list">
           <dt>Người gửi</dt><dd>${esc(d.ten_nguoi_gui)}<br>${goi(d.sdt_nguoi_gui)}</dd>
           <dt>Người nhận</dt><dd>${esc(d.ten_nguoi_nhan)}<br>${goi(d.sdt_nguoi_nhan)}</dd>
@@ -87,9 +89,10 @@
           <dt>Cước</dt><dd>${Number(d.gia_cuoc || 0).toLocaleString("vi-VN")}đ<br>${d.phuong_thuc_thanh_toan === "cod_nguoi_nhan_tra" ? "Người nhận trả (COD)" : "Người gửi đã trả"}</dd>
           ${d.thoi_gian_den_diem_nhan ? `<dt>Dỡ xuống lúc</dt><dd>${gio(d.thoi_gian_den_diem_nhan)}</dd>` : ""}
         </dl>
-        <h3 class="muc-nho">Lịch sử trạng thái</h3>
-        <ul class="timeline-list">${lichSu}</ul>
-        ${tuyChon.hanhDong ? `<button class="btn-primary" type="button" id="hct-hanh-dong" style="margin-bottom:8px;">${esc(tuyChon.hanhDong.nhan)}</button>` : ""}`;
+        ${tuyChon.hanhDong ? `<button class="btn-primary" type="button" id="hct-hanh-dong" style="margin-bottom:8px;">${esc(tuyChon.hanhDong.nhan)}</button>` : ""}
+        <h3 class="muc-nho">Hành trình đơn hàng</h3>
+        ${d.hanh_trinh ? '<div id="hct-hanh-trinh"></div>' : `<ul class="timeline-list">${lichSu}</ul>`}`;
+      if (d.hanh_trinh) HanhTrinhDon.gan(noiDung.querySelector("#hct-hanh-trinh"), d.hanh_trinh);
       const nut = noiDung.querySelector("#hct-hanh-dong");
       if (nut) {
         nut.addEventListener("click", async () => {

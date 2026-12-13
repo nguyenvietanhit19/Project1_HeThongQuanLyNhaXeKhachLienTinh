@@ -134,7 +134,7 @@ const GanXeModal = (() => {
     const khoiNgoai = ngoai.length
       ? `<div class="gxm-ngoai">
           <div class="gxm-muc__tieu">Xe đang ở ngoài lộ trình</div>
-          ${ngoai.map(([, xs]) => `<div class="gxm-ngoai__dong"><span class="gxm-ngoai__ten">${esc(xs[0].vi_tri.ten_diem)}</span><span class="gxm-diem__xe">${xs.map(htmlChipXe).join("")}</span></div>`).join("")}
+          ${ngoai.map(([, xs]) => `<div class="gxm-ngoai__dong"><span class="gxm-ngoai__ten">${esc(xs[0].vi_tri.ten_diem)}${xs[0].vi_tri.ten_khu_vuc ? `<small>${esc(xs[0].vi_tri.ten_khu_vuc)}</small>` : ""}${xs[0].vi_tri.dia_chi ? `<small>${esc(xs[0].vi_tri.dia_chi)}</small>` : ""}</span><span class="gxm-diem__xe">${xs.map(htmlChipXe).join("")}</span></div>`).join("")}
         </div>`
       : "";
 
@@ -174,7 +174,7 @@ const GanXeModal = (() => {
       <button type="button" class="gxm-xe${hopLe(x) ? "" : " gxm-xe--khong"}${String(x.xe_id) === String(chon) ? " is-chon" : ""}" data-xe="${esc(x.xe_id)}">
         <span class="gxm-xe__dong1"><span class="xe-bien-so gx-bien-so">${esc(x.bien_so)}</span>${x.dang_gan ? `<span class="pill pill--nho pill--gia-vinh-vien">${cheDo === "thay" ? "Đang chạy thay" : "Đang gán"}</span>` : ""}${hopLe(x) ? '<span class="gxm-ok">Gán được</span>' : nhan}</span>
         <span class="gxm-xe__dong2">${esc(x.loai_xe.ma)} · ${esc(x.loai_xe.ten)} · ${x.loai_xe.so_ghe} ghế</span>
-        <span class="gxm-xe__dong2">Vị trí: <b>${esc(x.vi_tri.ten_diem)}</b>${x.vi_tri.nguon === "sau_chuyen" ? ` · sau chuyến ${esc(x.vi_tri.chuyen_ma)}` : " · điểm gốc"}</span>
+        <span class="gxm-xe__dong2">Vị trí: <b>${esc(x.vi_tri.ten_diem)}</b>${x.vi_tri.ten_khu_vuc ? ` (${esc(x.vi_tri.ten_khu_vuc)})` : ""}${{ sau_chuyen: ` · sau chuyến ${esc(x.vi_tri.chuyen_ma)}`, ve_goc: " · đã về văn phòng gốc", dang_ve_goc: ` · đang chạy về văn phòng gốc, tới ${gioPhut(x.vi_tri.tu_luc)} ${ngayThang(x.vi_tri.tu_luc)}` }[x.vi_tri.nguon] || " · điểm gốc"}</span>
       </button>`;
   }
 
@@ -228,7 +228,9 @@ const GanXeModal = (() => {
           <dt>Loại xe</dt><dd>${esc(lx.ma)} · ${esc(lx.ten)} · ${lx.so_ghe} ghế${lx.so_tang > 1 ? ` · ${lx.so_tang} tầng` : ""}${x.dung_loai ? "" : ' <span class="gxm-nhan">khác loại cam kết</span>'}</dd>
           ${x.nhan_su ? `<dt>Nhân sự</dt><dd class="${x.nhan_su.du ? "" : "gxm-khong"}">${x.nhan_su.tai_xe}/2 tài xế · ${x.nhan_su.phu_xe} phụ xe${x.nhan_su.du ? "" : " — chưa đủ, chưa gán chuyến được"}</dd>` : ""}
           <dt>Trạng thái</dt><dd>${x.trang_thai_xe === "hoat_dong" ? "Hoạt động" : "Đang bảo trì"}${x.tuyen_co_dinh ? ` · chỉ chạy tuyến ${esc(x.tuyen_co_dinh.ma)}` : " · xe dự phòng (không cố định tuyến)"}</dd>
-          <dt>Vị trí lúc khởi hành</dt><dd><b>${esc(viTri.ten_diem)}</b> ${viTri.nguon === "sau_chuyen" ? `— sau chuyến ${esc(viTri.chuyen_ma)}, tới lúc ${gioPhut(viTri.tu_luc)} ${ngayThang(viTri.tu_luc)}` : "— điểm gốc của xe"}</dd>
+          <dt>Vị trí lúc khởi hành</dt><dd><b>${esc(viTri.ten_diem)}</b>${viTri.ten_khu_vuc ? ` · ${esc(viTri.ten_khu_vuc)}` : ""}${viTri.dia_chi ? `<br><span class="nv-text-phu">${esc(viTri.dia_chi)}</span>` : ""}<br>${{ sau_chuyen: `— sau chuyến ${esc(viTri.chuyen_ma)}, tới lúc ${gioPhut(viTri.tu_luc)} ${ngayThang(viTri.tu_luc)}`,
+            ve_goc: `— văn phòng gốc, xe có mặt từ ${gioPhut(viTri.tu_luc)} ${ngayThang(viTri.tu_luc)} (sau sửa chữa / thôi chạy thay)`,
+            dang_ve_goc: `— xe đang chạy về văn phòng gốc, tới khoảng ${gioPhut(viTri.tu_luc)} ${ngayThang(viTri.tu_luc)}` }[viTri.nguon] || "— điểm gốc của xe"}</dd>
           ${x.chuyen_ke_tiep ? `<dt>Chuyến kế tiếp</dt><dd>${esc(x.chuyen_ke_tiep.ma)} · ${gioPhut(x.chuyen_ke_tiep.gio_khoi_hanh)} ${ngayThang(x.chuyen_ke_tiep.gio_khoi_hanh)} · ${esc(x.chuyen_ke_tiep.ten_diem_di)} → ${esc(x.chuyen_ke_tiep.ten_diem_den)}</dd>` : ""}
         </dl>
         ${x.ly_do.length ? `<ul class="gxm-ly-do">${x.ly_do.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}

@@ -8,6 +8,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+from app.schemas.chuyen_xe_schema import DienBienChuyen, HangHoaResponse
+
 
 class SuaGioChuyenRequest(BaseModel):
     """Chỉ đổi GIỜ — ngày của chuyến giữ nguyên (server tự lấy ngày hiện có)."""
@@ -80,6 +82,8 @@ class ChuyenQuanLyResponse(BaseModel):
     so_do_ghe: list[GheTrenChuyen] = []  # chỉ có ở màn chi tiết 1 chuyến
     cac_ve_tren_ghe: list[VeTrenGhe] = []  # vé đang chiếm ghế (giữ còn hạn/đã thanh toán/đã lên-xuống xe) — chỉ ở màn chi tiết
     bang_gia: BangGiaChuyen | None = None  # chỉ có ở màn chi tiết 1 chuyến; None = ngày đó chưa có giá (khách không thấy chuyến)
+    hang_hoa: list[HangHoaResponse] = []  # chỉ ở màn chi tiết: đơn hàng đã xếp lên chuyến
+    dien_bien: list[DienBienChuyen] = []  # chỉ ở màn chi tiết: diễn biến của chuyến (su_kien_chuyen)
 
 
 class NhacDieuDoVienRequest(BaseModel):

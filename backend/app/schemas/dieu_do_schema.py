@@ -117,7 +117,9 @@ class ViTriXe(BaseModel):
 
     diem_id: UUID
     ten_diem: str
-    nguon: Literal["diem_goc", "sau_chuyen"]
+    ten_khu_vuc: str | None = None
+    dia_chi: str | None = None
+    nguon: Literal["diem_goc", "sau_chuyen", "ve_goc", "dang_ve_goc"]  # ve_goc / dang_ve_goc: đã / đang về văn phòng gốc (sửa xong, thôi chạy thay)
     chuyen_ma: str | None = None  # chuyến gần nhất đưa xe tới đây (nguon = sau_chuyen)
     tu_luc: datetime | None = None  # giờ xe tới đây
     dung_diem_xuat_phat: bool
@@ -248,6 +250,22 @@ class GanXeRequest(BaseModel):
     xe_id: UUID
 
 
+class KiemTraTraXeGocResponse(BaseModel):
+    """Xem trước "Trả về xe gốc" (dieu_do_service.kiem_tra_tra_xe_goc) — chưa thay đổi gì."""
+
+    co_the_tra: bool
+    xe_goc: dict  # bien_so, trang_thai, ten_diem_goc, co_mat_o_goc_tu, du_nhan_su
+    chan: list[dict]  # {ma, noi_dung} của chu trình được chọn — có thì không trả chu trình nào
+    canh_bao: list[dict]
+    # chu trình được chọn rồi các chu trình sau còn chạy thay, theo giờ: chu_trinh_id, duoc_chon, tra_duoc, chan, canh_bao,
+    # vi_tri (như ViTriXe + ten_diem_xuat_phat, gio_xuat_phat, ma_chuyen_dau), cac_chuyen (ma, chieu, gio_khoi_hanh, ten_diem_di/den,
+    # bien_so_xe_thuc_te, so_ve, so_don)
+    cac_chu_trinh: list[dict]
+    to_lai: list[dict]  # biên chế đang hoạt động của xe gốc
+    xe_thay: list[dict]  # bien_so, ve_goc, ten_diem_goc, tu_diem, toi_luc, chuyen_ke_tiep
+    chu_trinh_truoc: list[dict]  # chu trình TRƯỚC của xe gốc vẫn chạy thay (không đụng tới): chu_trinh_id, ma, gio_khoi_hanh, ten_diem_di
+
+
 class ThayXeRequest(BaseModel):
     xe_id: UUID
     ly_do: str | None = Field(default=None, max_length=200)  # kèm vào thông báo cho khách
@@ -375,7 +393,10 @@ class XeThayGiuaDuongItem(BaseModel):
     ten_diem_goc: str | None = None
     hop_le: bool
     ly_do: list[str]  # chặn
-    canh_bao: list[str]  # không chặn (khác loại xe, thiếu nhân sự)
+    canh_bao: list[str]  # không chặn (khác loại xe, thiếu nhân sự, tuyến khác)
+    xe_du_phong: bool = False
+    vi_tri: dict | None = None  # {ten_diem, ten_khu_vuc, dia_chi, tren_tuyen}
+    trang_thai: list[dict] = []  # mọi trạng thái của xe: {ma, noi_dung, chan}
 
 
 class DsXeThayGiuaDuongResponse(BaseModel):

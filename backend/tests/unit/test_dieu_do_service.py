@@ -10,6 +10,11 @@ from app.middleware.auth_middleware import NguoiDungHienTai
 from app.services import dieu_do_service as dd
 from app.utils.loi import CamTruyCap, GiaTriLoi, KhongTimThay
 
+@pytest.fixture(autouse=True)
+def _khong_cham_db_thong_tin_diem(monkeypatch):
+    monkeypatch.setattr(dd.repo, "thong_tin_diem", lambda ids: {})
+
+
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
 A, B = "diem-A", "diem-B"
 TEN = {A: "Hà Nội", B: "Sapa"}
@@ -235,7 +240,7 @@ def test_danh_sach_xe_hien_ca_xe_khong_phu_hop_kem_ma_ly_do_va_vi_tri(monkeypatc
     assert set(ket_qua) == {"xe-ok", "xe-bt", "xe-lk"}
     assert ket_qua["xe-bt"]["ma_ly_do"] == ["khong_hoat_dong"]
     assert ket_qua["xe-lk"]["ma_ly_do"] == ["khac_loai", "sai_vi_tri"] and ket_qua["xe-lk"]["dung_loai"] is False
-    assert ket_qua["xe-lk"]["vi_tri"] == {"diem_id": B, "ten_diem": "Sapa", "nguon": "sau_chuyen", "chuyen_ma": "MA-x", "tu_luc": gio(10, 5), "dung_diem_xuat_phat": False}
+    assert ket_qua["xe-lk"]["vi_tri"] == {"diem_id": B, "ten_diem": "Sapa", "ten_khu_vuc": None, "dia_chi": None, "nguon": "sau_chuyen", "chuyen_ma": "MA-x", "tu_luc": gio(10, 5), "dung_diem_xuat_phat": False}
 
 
 # ---------------------------------------------------------------- lộ trình + loại xe
@@ -443,8 +448,17 @@ def test_can_chu_y_xe_chay_thay_van_hoat_dong_thi_xe_goc_hong_khong_bao_nua():
 def test_can_chu_y_xe_chay_thay_cung_hong_bao_khan_con_xe_goc_song_lai_bao_thong_tin():
     hong = [chuyen("di", "xuoi", gio(10, 8), xe_id="xe-1", trang_thai_xe="bao_tri", xe_thuc_te_id="xe-2", bien_so_xe_thuc_te="29B-2", trang_thai_xe_thuc_te="bao_tri")]
     assert [(v["ma"], v["muc_do"]) for v in dd.can_chu_y_chu_trinh(hong, BAY_GIO)] == [("xe_hong", "khan")]
-    song_lai = [chuyen("di", "xuoi", gio(10, 8), xe_id="xe-1", xe_thuc_te_id="xe-2", bien_so_xe_thuc_te="29B-2", trang_thai_xe_thuc_te="hoat_dong")]
-    assert [(v["ma"], v["muc_do"]) for v in dd.can_chu_y_chu_trinh(song_lai, BAY_GIO)] == [("xe_goc_san_sang", "thong_tin")]
+    # Xe gốc hoạt động nhưng chưa có mốc "có mặt ở văn phòng gốc" (chưa từng bảo trì / chưa được quản lý bật lại) → không nhắc
+    chua_sua = [chuyen("di", "xuoi", gio(10, 8), xe_id="xe-1", xe_thuc_te_id="xe-2", bien_so_xe_thuc_te="29B-2", trang_thai_xe_thuc_te="hoat_dong")]
+    assert dd.can_chu_y_chu_trinh(chua_sua, BAY_GIO) == []
+    # Quản lý bật lại Hoạt động (có mốc) + chu trình xuất phát đúng văn phòng gốc A → nhắc trả về
+    song_lai = [chuyen("di", "xuoi", gio(10, 8), xe_id="xe-1", xe_thuc_te_id="xe-2", bien_so_xe_thuc_te="29B-2", trang_thai_xe_thuc_te="hoat_dong",
+                       co_mat_o_goc_tu_xe=gio(9, 8), diem_goc_xe_id=A, ten_diem_goc_xe=TEN[A])]
+    viec = dd.can_chu_y_chu_trinh(song_lai, BAY_GIO)
+    assert [(v["ma"], v["muc_do"]) for v in viec] == [("xe_goc_san_sang", "canh_bao")] and TEN[A] in viec[0]["noi_dung"]
+    # Văn phòng gốc của xe gốc là B mà chu trình xuất phát ở A → không nhắc ở chu trình này
+    noi_khac = [{**song_lai[0], "diem_goc_xe_id": B}]
+    assert dd.can_chu_y_chu_trinh(noi_khac, BAY_GIO) == []
 
 
 def test_can_chu_y_canh_bao_vi_tri_va_sap_nang_truoc():
@@ -559,31 +573,111 @@ def test_thay_xe_chi_xet_chuyen_con_chua_khoi_hanh(monkeypatch):
     assert da_goi["thay"] == ("ct-1", "xe-1") and [n[0] for n in da_goi["bao"]] == ["kh-ve"]  # chỉ khách chuyến về được báo
 
 
-def _gia_lap_tra(monkeypatch, chuyen_list, xe_goc, lich_cua_xe=None):
+def _gia_lap_tra(monkeypatch, chuyen_list, xe_goc, lich_cua_xe=None, ct_sau=None, lich_theo_ct=None):
+    """Giả lập repo trả về xe gốc: `ct_sau` = {chu_trinh_id: chuyến} các chu trình SAU của xe gốc còn chạy thay; `lich_theo_ct` = lịch
+    xe gốc riêng cho từng chu trình. Trả (báo khách, [chu trình đã ghi trả về])."""
+    cac = {"ct-1": chuyen_list, **(ct_sau or {})}
     monkeypatch.setattr(dd, "_bay_gio", lambda: datetime.datetime(2030, 1, 9, tzinfo=datetime.timezone.utc))
-    monkeypatch.setattr(dd.repo, "lay_chu_trinh", lambda _id: chuyen_list)
+    monkeypatch.setattr(dd.repo, "lay_chu_trinh", lambda _id: cac[_id])
+    monkeypatch.setattr(dd.repo, "lay_xe", lambda _id: xe_goc)
+    monkeypatch.setattr(dd.repo, "chu_trinh_khac_dang_chay_thay", lambda x, bo: [
+        [c for c in ds if c["xe_thuc_te_id"]][0] for ct, ds in cac.items() if ct != bo])
     monkeypatch.setattr(dd.ve_repo, "tim_khach_hang_dang_hoat_dong_theo_chuyen", lambda chuyen_id: [{"khach_hang_id": f"kh-{chuyen_id}"}])
-    bao = []
+    bao, da_tra = [], []
     monkeypatch.setattr(dd.thong_bao, "gui", lambda nguoi_id, noi_dung, **kw: bao.append((nguoi_id, noi_dung)))
+    monkeypatch.setattr(dd.repo, "thong_tin_them_cua_chuyen", lambda c, x: {"so_ve": {}})
+    monkeypatch.setattr(dd.repo, "dem_don_tren_chuyen", lambda c: {})
+    monkeypatch.setattr(dd.nhan_su_repo, "danh_sach_bien_che_theo_xe", lambda _id: [])
 
-    def tra_repo(chu_trinh_id, kiem_tra):
-        kiem_tra(chuyen_list, xe_goc, lambda *a: lich_cua_xe or lich())
-        return [{**c, "xe_thuc_te_id": None, "bien_so_xe_thuc_te": None} for c in chuyen_list]
+    def tra_repo(xe_goc_id, ids, xet, ghi):
+        kq = []
+        for i, ct in enumerate(ids):
+            r = xet(i, ct, cac[ct], xe_goc, lambda *a, ct=ct: (lich_theo_ct or {}).get(ct) or lich_cua_xe or lich())
+            r["chu_trinh_id"] = ct
+            if r["tra_duoc"]:
+                r["chuyen_sau"] = [{**c, "xe_thuc_te_id": None, "bien_so_xe_thuc_te": None} for c in cac[ct]]
+                if ghi:
+                    da_tra.append(ct)
+            kq.append(r)
+            if i == 0 and not r["tra_duoc"]:
+                break
+        return kq
 
-    monkeypatch.setattr(dd.repo, "tra_xe_goc_cho_chu_trinh", tra_repo)
-    return bao
+    monkeypatch.setattr(dd.repo, "tra_xe_goc_nhieu_chu_trinh", tra_repo)
+    return bao, da_tra
 
 
-def _chu_trinh_dang_chay_thay():
-    return [chuyen("di", "xuoi", gio(10, 8), xe_id="xe-9", xe_thuc_te_id="xe-2", bien_so_xe_thuc_te="29B-2"),
-            chuyen("ve", "nguoc", gio(10, 15), xe_id="xe-9", xe_thuc_te_id="xe-2", bien_so_xe_thuc_te="29B-2")]
+def _chu_trinh_dang_chay_thay(ngay=10, ct="ct-1", ten=("di", "ve")):
+    return [chuyen(ten[0], "xuoi", gio(ngay, 8), xe_id="xe-9", xe_thuc_te_id="xe-2", bien_so_xe_thuc_te="29B-2", chu_trinh_id=ct),
+            chuyen(ten[1], "nguoc", gio(ngay, 15), xe_id="xe-9", xe_thuc_te_id="xe-2", bien_so_xe_thuc_te="29B-2", chu_trinh_id=ct)]
+
+
+def _gia_lap_xe_thay(monkeypatch, ke_tiep=None, cuoi=None, phut=None):
+    ghi = []
+    goc = dd.repo.lay_xe
+    monkeypatch.setattr(dd.repo, "lay_xe", lambda _id: xe(id=_id, bien_so="29B-2", diem_goc_id=B, ten_diem_goc=TEN[B]) if _id == "xe-2" else goc(_id))
+
+    monkeypatch.setattr(dd.repo, "chuyen_cua_xe_ngoai", lambda _id, loai_tru: {"ke_tiep": ke_tiep, "cuoi": cuoi})
+    monkeypatch.setattr(dd.repo, "phut_giua_hai_diem", lambda t, a, b: phut)
+    monkeypatch.setattr(dd.repo, "dat_co_mat_o_goc", lambda _id, luc: ghi.append((_id, luc)))
+    return ghi
 
 
 def test_tra_xe_goc_thanh_cong_bao_khach(monkeypatch):
-    bao = _gia_lap_tra(monkeypatch, _chu_trinh_dang_chay_thay(), xe(id="xe-9", bien_so="29B-1"))
+    bao, _ = _gia_lap_tra(monkeypatch, _chu_trinh_dang_chay_thay(), xe(id="xe-9", bien_so="29B-1"))
+    # Xe chạy thay không còn chuyến nào được gán: chuyến cuối kết thúc ở A lúc 8/1 14:00, văn phòng gốc B cách 300 phút → về tới 9/1 05:00
+    cuoi = chuyen("cu", "nguoc", gio(8, 8), tong_phut=360)  # chiều ngược B → A
+    ghi = _gia_lap_xe_thay(monkeypatch, cuoi=cuoi, phut=300)
     kq = dd.tra_xe_goc(ddv(), "ct-1")
     assert {c["xe_thuc_te_id"] for c in kq["cac_chuyen"]} == {None}
     assert sorted(n[0] for n in bao) == ["kh-di", "kh-ve"] and all("29B-1" in n[1] for n in bao)
+    # rời A lúc max(kết thúc chuyến cuối, bây giờ = 9/1 00:00) = 9/1 00:00 (UTC), + 300 phút
+    assert ghi == [("xe-2", datetime.datetime(2030, 1, 9, 5, 0, tzinfo=datetime.timezone.utc))]
+
+
+def test_tra_xe_goc_xe_thay_con_chuyen_ke_tiep_thi_o_lai(monkeypatch):
+    _gia_lap_tra(monkeypatch, _chu_trinh_dang_chay_thay(), xe(id="xe-9", bien_so="29B-1"))
+    ghi = _gia_lap_xe_thay(monkeypatch, ke_tiep=chuyen("sau", "xuoi", gio(11, 8)))
+    dd.tra_xe_goc(ddv(), "ct-1")
+    assert ghi == []  # không ghi mốc về văn phòng gốc
+
+
+def test_tra_xe_goc_tra_ca_cac_chu_trinh_sau_dang_chay_thay(monkeypatch):
+    sau = {"ct-2": _chu_trinh_dang_chay_thay(11, "ct-2", ("di2", "ve2")), "ct-0": _chu_trinh_dang_chay_thay(9, "ct-0", ("di0", "ve0"))}
+    bao, da_tra = _gia_lap_tra(monkeypatch, _chu_trinh_dang_chay_thay(), xe(id="xe-9", bien_so="29B-1"), ct_sau=sau)
+    ghi = _gia_lap_xe_thay(monkeypatch)
+    dd.tra_xe_goc(ddv(), "ct-1")
+    assert da_tra == ["ct-1", "ct-2"]  # chu trình 9/1 (trước chu trình chọn) giữ nguyên
+    assert sorted(n[0] for n in bao) == ["kh-di", "kh-di2", "kh-ve", "kh-ve2"]
+    assert [g[0] for g in ghi] == ["xe-2"]  # xe chạy thay hết chuyến → về gốc
+
+
+def test_tra_xe_goc_chu_trinh_sau_bi_chan_thi_giu_xe_thay_van_tra_chu_trinh_khac(monkeypatch):
+    # cách (b): ct-2 (11/1) trùng lịch xe gốc → giữ xe chạy thay; ct-3 (12/1) vẫn trả; xe chạy thay ở lại chạy ct-2
+    sau = {"ct-2": _chu_trinh_dang_chay_thay(11, "ct-2", ("di2", "ve2")), "ct-3": _chu_trinh_dang_chay_thay(12, "ct-3", ("di3", "ve3"))}
+    vuong = chuyen("vuong", "xuoi", gio(11, 9), xe_id="xe-9", chu_trinh_id="ct-x")
+    bao, da_tra = _gia_lap_tra(monkeypatch, _chu_trinh_dang_chay_thay(), xe(id="xe-9", bien_so="29B-1"), ct_sau=sau,
+                               lich_theo_ct={"ct-2": lich(trong_khoang=[vuong])})
+    ghi = _gia_lap_xe_thay(monkeypatch, ke_tiep=sau["ct-2"][0])
+    kt = dd.kiem_tra_tra_xe_goc(ddv(), "ct-1")
+    assert kt["co_the_tra"] and [(c["chu_trinh_id"], c["tra_duoc"]) for c in kt["cac_chu_trinh"]] == [("ct-1", True), ("ct-2", False), ("ct-3", True)]
+    assert kt["cac_chu_trinh"][1]["chan"] and kt["xe_thay"][0]["chuyen_ke_tiep"]["ma"] == "MA-di2"
+    dd.tra_xe_goc(ddv(), "ct-1")
+    assert da_tra == ["ct-1", "ct-3"] and ghi == []
+    assert not any(n[0] in ("kh-di2", "kh-ve2") for n in bao)
+
+
+def test_tra_xe_goc_chu_trinh_chon_bi_chan_thi_khong_tra_gi(monkeypatch):
+    sau = {"ct-2": _chu_trinh_dang_chay_thay(11, "ct-2", ("di2", "ve2"))}
+    vuong = chuyen("vuong", "xuoi", gio(10, 9), xe_id="xe-9", chu_trinh_id="ct-x")
+    _, da_tra = _gia_lap_tra(monkeypatch, _chu_trinh_dang_chay_thay(), xe(id="xe-9", bien_so="29B-1"), ct_sau=sau,
+                             lich_theo_ct={"ct-1": lich(trong_khoang=[vuong])})
+    _gia_lap_xe_thay(monkeypatch)
+    kt = dd.kiem_tra_tra_xe_goc(ddv(), "ct-1")
+    assert not kt["co_the_tra"] and [c["chu_trinh_id"] for c in kt["cac_chu_trinh"]] == ["ct-1"] and kt["xe_thay"] == []
+    with pytest.raises(GiaTriLoi, match="Chưa trả về xe gốc 29B-1"):
+        dd.tra_xe_goc(ddv(), "ct-1")
+    assert da_tra == []
 
 
 def test_tra_xe_goc_chu_trinh_khong_co_xe_chay_thay_bi_chan(monkeypatch):
@@ -593,8 +687,8 @@ def test_tra_xe_goc_chu_trinh_khong_co_xe_chay_thay_bi_chan(monkeypatch):
 
 
 def test_tra_xe_goc_khi_xe_goc_chua_hoat_dong_lai_bi_chan(monkeypatch):
-    bao = _gia_lap_tra(monkeypatch, _chu_trinh_dang_chay_thay(), xe(id="xe-9", bien_so="29B-1", trang_thai="bao_tri"))
-    with pytest.raises(GiaTriLoi, match=r"Chưa trả về xe gốc 29B-1 được: .*hoạt động"):
+    bao, _ = _gia_lap_tra(monkeypatch, _chu_trinh_dang_chay_thay(), xe(id="xe-9", bien_so="29B-1", trang_thai="bao_tri"))
+    with pytest.raises(GiaTriLoi, match=r"Chưa trả về xe gốc 29B-1 được: Xe 29B-1 chưa sửa xong \(đang bảo trì\)"):
         dd.tra_xe_goc(ddv(), "ct-1")
     assert bao == []
 
@@ -766,3 +860,45 @@ def test_moi_ma_can_chu_y_deu_co_trong_schema():
     hop_le = set(typing.get_args(CanChuY.model_fields["ma"].annotation))
     da_dung = set(re.findall(r'them\("([a-z_]+)"', inspect.getsource(dd.can_chu_y_chu_trinh)))
     assert da_dung and da_dung <= hop_le, da_dung - hop_le
+
+
+# ---------------------------------------------------------------- xe về văn phòng gốc (13/12/2026)
+def test_vi_tri_xe_sau_khi_sua_xong_la_van_phong_goc():
+    dau = chuyen("di", "xuoi", gio(10, 8))  # xuất phát ở A
+    truoc_cu = chuyen("cu", "xuoi", gio(8, 8))  # chuyến cũ kết thúc ở B lúc 8/1 14:00
+    # sửa xong 9/1 08:00 (mới hơn chuyến cũ), văn phòng gốc A → ở A, đúng điểm xuất phát
+    vt = dd.vi_tri_xe(dau, xe(co_mat_o_goc_tu=gio(9, 8)), lich(truoc=truoc_cu))
+    assert vt["nguon"] == "ve_goc" and vt["diem_id"] == A and vt["dung_diem_xuat_phat"]
+    # mốc cũ hơn chuyến gần nhất → bỏ qua, tính theo chuyến như cũ (ở B)
+    vt = dd.vi_tri_xe(dau, xe(co_mat_o_goc_tu=gio(7, 8)), lich(truoc=truoc_cu))
+    assert vt["nguon"] == "sau_chuyen" and vt["diem_id"] == B
+
+
+def test_vi_tri_xe_dang_chay_ve_goc_chua_kip_chuyen_bi_chan():
+    dau = chuyen("di", "xuoi", gio(10, 8))
+    x = xe(co_mat_o_goc_tu=gio(10, 12))  # tới văn phòng gốc A lúc 10/1 12:00, sau giờ chuyến xuất phát 08:00
+    vt = dd.vi_tri_xe(dau, x, lich())
+    assert vt["nguon"] == "dang_ve_goc" and not vt["dung_diem_xuat_phat"]
+    ly_do = dd.danh_gia_xe_chi_tiet([dau], x, lich())
+    assert [l["ma"] for l in ly_do] == ["sai_vi_tri"] and "đang chạy về văn phòng gốc" in ly_do[0]["noi_dung"]
+
+
+def test_kiem_tra_tra_xe_goc_hien_du_thong_tin(monkeypatch):
+    goc = xe(id="xe-9", bien_so="29B-1", trang_thai="bao_tri")
+    _gia_lap_tra(monkeypatch, _chu_trinh_dang_chay_thay(), goc, ct_sau={"ct-0": _chu_trinh_dang_chay_thay(9, "ct-0", ("di0", "ve0"))})
+    _gia_lap_xe_thay(monkeypatch, ke_tiep=chuyen("sau", "xuoi", gio(11, 8)))
+    monkeypatch.setattr(dd.repo, "thong_tin_them_cua_chuyen", lambda c, x: {"so_ve": {"di": 5}})
+    monkeypatch.setattr(dd.repo, "dem_don_tren_chuyen", lambda c: {"ve": 2})
+    monkeypatch.setattr(dd.nhan_su_repo, "danh_sach_bien_che_theo_xe", lambda _id: [
+        {"chuc_danh": "tai_xe", "ho_ten": "TX", "so_dien_thoai": "1", "trang_thai": "dang_hoat_dong"},
+        {"chuc_danh": "phu_xe", "ho_ten": "Cũ", "so_dien_thoai": "2", "trang_thai": "da_ket_thuc"}])
+    kq = dd.kiem_tra_tra_xe_goc(ddv(), "ct-1")
+    assert not kq["co_the_tra"] and "chưa sửa xong" in kq["chan"][0]["noi_dung"] and kq["xe_thay"] == []
+    ct = kq["cac_chu_trinh"][0]
+    assert ct["duoc_chon"] and [(c["ma"], c["so_ve"], c["so_don"]) for c in ct["cac_chuyen"]] == [("MA-di", 5, 0), ("MA-ve", 0, 2)]
+    assert ct["vi_tri"]["ma_chuyen_dau"] == "MA-di"
+    assert [n["ho_ten"] for n in kq["to_lai"]] == ["TX"]
+    assert [c["ma"] for c in kq["chu_trinh_truoc"]] == ["MA-di0"]
+    goc["trang_thai"] = "hoat_dong"
+    kq = dd.kiem_tra_tra_xe_goc(ddv(), "ct-1")
+    assert kq["co_the_tra"] and kq["xe_thay"][0]["ve_goc"] is False and kq["xe_thay"][0]["chuyen_ke_tiep"]["ma"] == "MA-sau"

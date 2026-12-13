@@ -24,6 +24,11 @@ const MENU_DIEU_DO = [
     href: "/nhan-vien/dieu-do/tra-cuu.html",
     icon: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M8 11h6M11 8v6"/>',
   },
+  {
+    label: "Nhật ký của tôi",
+    href: "/nhan-vien/dieu-do/nhat-ky.html",
+    icon: '<path d="M8 6h12M8 12h12M8 18h12"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
+  },
 ];
 
 // Chỉ điều độ viên dùng các trang này (quản lý giám sát ở trang của mình — chốt 29/11/2026); giữ tên hàm cho các trang đang gọi

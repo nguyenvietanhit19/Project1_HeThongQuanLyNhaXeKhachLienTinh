@@ -269,7 +269,8 @@ def danh_sach_chuyen_da_chay(xe_id: str, tu_ngay, den_ngay) -> list[dict]:
             cur.execute(
                 """
                 SELECT cx.id, cx.ma, cx.chieu, cx.chu_trinh_id, cx.gio_khoi_hanh, cx.trang_thai,
-                       t.ten AS tuyen_ten, t.ma AS ma_tuyen,
+                       t.ten AS tuyen_ten, t.ma AS ma_tuyen, xt.bien_so, (cx.xe_thuc_te_id IS NOT NULL) AS xe_chay_thay,
+                       CASE WHEN cx.xe_thuc_te_id IS NOT NULL THEN xg.bien_so END AS bien_so_xe_goc,
                        (SELECT dd.ten FROM tuyen_diem_don_tra d JOIN diem_don_tra dd ON dd.id = d.diem_don_tra_id WHERE d.tuyen_id = cx.tuyen_id
                         ORDER BY CASE WHEN cx.chieu = 'xuoi' THEN d.thu_tu ELSE -d.thu_tu END LIMIT 1) AS ten_diem_di,
                        (SELECT dd.ten FROM tuyen_diem_don_tra d JOIN diem_don_tra dd ON dd.id = d.diem_don_tra_id WHERE d.tuyen_id = cx.tuyen_id
@@ -283,6 +284,8 @@ def danh_sach_chuyen_da_chay(xe_id: str, tu_ngay, den_ngay) -> list[dict]:
                 FROM chuyen_xe cx
                 JOIN tuyen t ON t.id = cx.tuyen_id
                 JOIN loai_xe lx ON lx.id = cx.loai_xe_id
+                JOIN xe xg ON xg.id = cx.xe_id
+                JOIN xe xt ON xt.id = COALESCE(cx.xe_thuc_te_id, cx.xe_id)
                 WHERE cx.xe_id = %s
                   AND cx.trang_thai <> 'chua_khoi_hanh'
                   AND (cx.gio_khoi_hanh AT TIME ZONE 'Asia/Ho_Chi_Minh')::date >= %s

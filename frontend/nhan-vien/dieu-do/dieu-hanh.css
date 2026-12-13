@@ -56,7 +56,7 @@
 .dd-nut { padding: 6px 10px; font-size: 12.5px; flex: 1 1 auto; }
 
 /* ---------- Hộp chi tiết ---------- */
-.dd-hop { max-width: 720px; }
+.dd-hop { max-width: 880px; }
 .dd-hop__dau { justify-content: space-between; }
 .dd-hop__dong { border: none; background: rgba(255, 255, 255, 0.16); color: #fff; width: 34px; height: 34px; border-radius: 10px; font-size: 22px; cursor: pointer; }
 .dd-ct__dau { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 12px; }
@@ -95,6 +95,17 @@
 .dd-xt__dau { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
 .dd-xt__chan { font-size: 12.5px; color: #b42318; }
 .dd-xt__canh { font-size: 12.5px; font-weight: 600; color: #8A5000; }
+.dd-xt-loc-hang { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 2px; }
+.dd-xt-loc { border: 1.5px solid #E6E2EF; background: #fff; border-radius: 999px; padding: 4px 12px; font-size: 13px; cursor: pointer; }
+.dd-xt-loc b { margin-left: 4px; }
+.dd-xt-loc.is-active { border-color: var(--color-secondary); background: #F6F3FB; font-weight: 700; }
+.dd-xt__vt { font-size: 13px; color: var(--color-text-muted); }
+.dd-xt__vt b { color: var(--color-text-primary); }
+.dd-xt__ok { font-size: 12px; font-weight: 700; color: #15663A; }
+.dd-xt__nhan { display: flex; flex-wrap: wrap; gap: 4px; }
+.dd-xt__the { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 1px 9px; }
+.dd-xt__the--chan { background: #FDE8E6; color: #b42318; }
+.dd-xt__the--canh { background: #FFF1D6; color: #8A5000; }
 .dd-xt-khong summary { cursor: pointer; font-size: 13px; color: var(--color-text-muted); }
 .dd-xt-ly-do { display: grid; gap: 4px; font-size: 13px; color: var(--color-text-muted); }
 
@@ -121,3 +132,47 @@
   .dd-ht__diem { grid-template-columns: 18px minmax(0, 1fr); }
   .dd-ht__gio { grid-column: 2; }
 }
+
+/* Nhật ký thao tác điều độ (nhat-ky-dieu-do.js) — dùng ở trang điều độ viên và trang quản lý */
+.nkdd-loc { margin-bottom: 16px; }
+.nkdd-gio { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nkdd-ma { font-family: monospace; font-size: 12.5px; }
+.nkdd-nd { max-width: 460px; white-space: normal; word-break: break-word; }
+.nkdd-co-ct { cursor: pointer; }
+.nkdd-xem { font-size: 12.5px; font-weight: 700; color: var(--color-secondary); }
+.nkdd-ct { display: grid; gap: 8px; padding: 6px 4px; font-size: 13.5px; }
+.nkdd-ct p { margin: 0; }
+.nkdd-bang { width: 100%; border-collapse: collapse; font-size: 13px; background: #fff; }
+.nkdd-bang th, .nkdd-bang td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #ECE9F3; }
+.nkdd-bang th { font-size: 12px; color: var(--color-text-muted); }
+.nkdd-phan-trang { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+.nkdd-phan-trang button[disabled] { opacity: .45; cursor: not-allowed; }
+
+/* Hộp "Trả về xe gốc" (tra-xe-goc.js) */
+.txg { max-width: 820px; }
+.txg-than { display: flex; flex-direction: column; gap: 12px; }
+.txg-khoi { padding: 10px 14px; border-radius: 10px; font-size: 14px; line-height: 1.5; }
+.txg-khoi ul { margin: 4px 0 0; padding-left: 18px; }
+.txg-khoi--loi { background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B; }
+.txg-khoi--canh { background: #FFFBEB; border: 1px solid #FDE68A; color: #92400E; }
+.txg-kv { margin: 0; }
+.txg-the { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.txg-the--ok { background: #DCFCE7; color: #15803D; }
+.txg-the--loi { background: #FEE2E2; color: #B91C1C; }
+.txg-the--canh { background: #FEF3C7; color: #B45309; }
+.txg-nguoi { margin-right: 10px; font-size: 13.5px; }
+.txg-muc { margin: 4px 0 0; font-size: 14px; font-weight: 800; color: #3F2B6B; }
+.txg-bang { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.txg-bang th, .txg-bang td { padding: 7px 8px; border-bottom: 1px solid #EEEAF5; text-align: left; }
+.txg-bang th { font-size: 12px; color: var(--color-text-muted); font-weight: 700; }
+.txg-ma { padding: 1px 6px; border-radius: 6px; background: #EEF0F4; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+.txg-xe-thay { display: flex; flex-wrap: wrap; gap: 6px; padding: 9px 12px; border-radius: 10px; background: #F7F5FC; font-size: 14px; }
+.txg-ct { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid #EEEAF5; border-radius: 12px; }
+.txg-ct--chan { background: #FFFAFA; border-color: #FECACA; }
+.txg-ct__dau { margin: 0; font-size: 14px; font-weight: 700; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.txg-vi-tri { margin: 0; font-size: 13.5px; }
+.txg-ds { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.8; }
+.txg-chan { display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 12px 22px; border-top: 1px solid #EEEAF5; }
+.txg-chan button { width: auto; padding: 10px 20px; }
+.txg-dong-y:disabled { opacity: 0.5; cursor: not-allowed; }
+.txg-loi { flex: 1; color: #B91C1C; font-size: 13px; font-weight: 600; }

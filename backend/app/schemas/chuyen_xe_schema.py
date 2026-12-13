@@ -1,6 +1,8 @@
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, computed_field
+
+from app.utils.trang_thai_don import mo_ta_trang_thai as _mo_ta_trang_thai
 
 from app.schemas.xe_schema import BienCheHienTai
 
@@ -185,6 +187,17 @@ class HangHoaResponse(BaseModel):
     ngay_tao: datetime | None = None
     diem_gui_id: str | None = None
     diem_nhan_id: str | None = None
+    thoi_gian_den_diem_nhan: datetime | None = None
+    ngay_giao: datetime | None = None
+    bien_so_xe: str | None = None
+    gio_khoi_hanh: datetime | None = None
+    trang_thai_chuyen: str | None = None
+    chuyen_dang_hoan: bool | None = None
+
+    @computed_field
+    @property
+    def mo_ta_trang_thai(self) -> str:
+        return _mo_ta_trang_thai(self.__dict__)
 
 
 class ThongTinChuyenResponse(BaseModel):
@@ -202,6 +215,8 @@ class ThongTinChuyenResponse(BaseModel):
     gio_roi_diem: datetime | None = None
     loai_su_co: str | None = None
     ly_do_su_co: str | None = None
+    xe_chay_thay: bool = False
+    bien_so_xe_goc: str | None = None  # có khi xe khác đang chạy thay xe gốc
 
 
 class GheSoDoResponse(BaseModel):
@@ -219,6 +234,7 @@ class TongQuanChuyenResponse(BaseModel):
     hanh_khach: list[HanhKhachResponse]
     hang_hoa: list[HangHoaResponse]
     so_do_ghe: list[GheSoDoResponse] = []
+    dien_bien: list[DienBienChuyen] = []
 
 
 class ChuyenDaChayResponse(BaseModel):
@@ -232,6 +248,9 @@ class ChuyenDaChayResponse(BaseModel):
     chu_trinh_id: str | None = None
     ten_diem_di: str | None = None
     ten_diem_den: str | None = None
+    bien_so: str | None = None  # xe thực tế chạy chuyến
+    xe_chay_thay: bool = False
+    bien_so_xe_goc: str | None = None
     gio_khoi_hanh: datetime
     trang_thai: str
     tong_ghe: int | None = None
@@ -245,6 +264,8 @@ class LichSuTrangThaiDonResponse(BaseModel):
     den_trang_thai: str
     thoi_gian: datetime
     ten_nguoi_thuc_hien: str | None = None  # None = hệ thống tự chuyển
+    mo_ta: str | None = None  # câu rõ nghĩa cho mốc (app/utils/trang_thai_don.cau_moc_don)
+    muc: str | None = None  # thuong | canh_bao | loi
 
 
 class ChiTietDonHangResponse(BaseModel):
@@ -253,6 +274,7 @@ class ChiTietDonHangResponse(BaseModel):
     id: str
     ma_van_don: str
     trang_thai: str
+    mo_ta_trang_thai: str | None = None
     can_nang_kg: float
     ten_loai_hang: str | None = None
     mo_ta_hang: str | None = None
@@ -270,6 +292,7 @@ class ChiTietDonHangResponse(BaseModel):
     bien_so_xe: str | None = None
     thoi_gian_den_diem_nhan: datetime | None = None
     lich_su_trang_thai: list[LichSuTrangThaiDonResponse]
+    hanh_trinh: dict | None = None  # hành trình chi tiết như nhân viên gửi hàng (theo_doi_don_service.hanh_trinh_noi_bo)
 
 
 class DongNghiepResponse(BaseModel):

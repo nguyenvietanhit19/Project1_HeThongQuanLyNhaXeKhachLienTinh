@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="icon" type="image/png" href="/shared/assets/favicon.png" />
+<title>Nhật ký điều độ — Quản lý</title>
+<link rel="stylesheet" href="/shared/design-tokens.css" />
+<link rel="stylesheet" href="/nhan-vien/quan-ly/style.css" />
+<link rel="stylesheet" href="/nhan-vien/quan-ly/thong-bao.css" />
+<link rel="stylesheet" href="/nhan-vien/dieu-do/dieu-hanh.css?v=5" />
+</head>
+<body class="nhan-vien-shell">
+  <div class="nv-layout">
+    <aside class="nv-sidebar" id="nv-sidebar"></aside>
+
+    <div class="nv-main">
+      <header class="nv-topbar">
+        <h1>Nhật ký điều độ</h1>
+      </header>
+
+      <main class="nv-content">
+        <div class="nv-page-intro">
+          <div class="nv-page-intro__icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>
+          </div>
+          <div class="nv-page-intro__body">
+            <p class="nv-page-intro__title">Nhật ký thao tác của điều độ viên</p>
+            <p class="nv-page-intro__desc">Mọi thao tác điều độ (gán / đổi / gỡ xe, xe chạy thay, hoãn, xử lý sự cố, hủy chuyến) để đối soát trách nhiệm. Dòng hủy chuyến lưu kèm danh sách vé hoàn và đơn hàng lúc hủy. Chỉ xem, không sửa hay xóa được dòng nào.</p>
+          </div>
+          <div class="nv-page-intro__stat">
+            <span class="nv-page-intro__stat-num" id="stat-so-luong">—</span>
+            <span class="nv-page-intro__stat-label">dòng</span>
+          </div>
+        </div>
+        <div id="nhat-ky"></div>
+      </main>
+    </div>
+  </div>
+
+  <script src="/nhan-vien/quan-ly/api-client.js"></script>
+  <script src="/nhan-vien/quan-ly/auth-check.js"></script>
+  <script src="/nhan-vien/quan-ly/nav.js"></script>
+  <script src="/nhan-vien/quan-ly/tai-khoan.js"></script>
+  <script src="/nhan-vien/quan-ly/thong-bao.js?v=2"></script>
+  <script src="/nhan-vien/dieu-do/nhat-ky-dieu-do.js?v=1"></script>
+  <script>
+    const nguoiDung = yeuCauVaiTro("quan_ly");
+    if (nguoiDung) {
+      renderSidebar(document.getElementById("nv-sidebar"), "/nhan-vien/quan-ly/nhat-ky-dieu-do.html");
+      NhatKyDieuDo.gan(document.getElementById("nhat-ky"), { duongDan: "/quan-ly/nhat-ky-dieu-do", laQuanLy: true });
+    }
+  </script>
+</body>
+</html>

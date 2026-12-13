@@ -6,12 +6,15 @@
 <title>Thống kê — Phụ xe</title>
 <link rel="stylesheet" href="/shared/design-tokens.css?v=2" />
 <link rel="stylesheet" href="phu-xe.css?v=32" />
-<link rel="stylesheet" href="phu-xe-pro.css?v=17" />
+<link rel="stylesheet" href="phu-xe-pro.css?v=18" />
 <link rel="stylesheet" href="phu-xe-moi.css?v=6" />
 <link rel="manifest" href="manifest.webmanifest" />
 <script src="phu-xe-theme.js?v=1"></script>
 <style>
   /* Lưới thẻ số liệu/ô ngày đã chuyển sang phu-xe.css (2 cột điện thoại, 4 cột tablet) */
+  .xct-xe { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 0; }
+  .xct-xe small { flex-basis: 100%; color: var(--color-text-muted); }
+  .xct-tieu { margin: 14px 0 8px; font-size: 15px; }
 </style>
 </head>
 <body class="phu-xe-page">
@@ -60,6 +63,12 @@
           <div class="nhan">Chuyến gặp sự cố / bị hủy</div>
         </div>
       </div>
+    </div>
+
+    <!-- Xe của tôi + các chuyến (đang/sắp chạy) mà xe khác chạy thay xe của mình -->
+    <div class="card" id="khu-xe-cua-toi" hidden>
+      <h2 class="trip-history__tieu-de">Xe của tôi</h2>
+      <div id="noi-dung-xe-cua-toi"></div>
     </div>
 
     <!-- Chi tiết từng chuyến trong khoảng ngày đã chọn — bấm 1 chuyến để xem khách, hàng, hành trình -->
@@ -123,8 +132,43 @@
       document.getElementById("khoang-ngay").textContent = `Từ ${dang(document.getElementById("tu_ngay").value)} đến ${dang(document.getElementById("den_ngay").value)}`;
     }
 
+    const gioDayDu = (iso) => `${gioPhut(iso)} ${ngayNgan(iso)}`;
+    const NHAN_SAP = { chua_khoi_hanh: "Chưa khởi hành", dang_chay: "Đang chạy", gap_su_co: "Gặp sự cố", da_huy: "Đã hủy · xe đang quay về" };
+
+    // Xe biên chế của mình + chuyến nào đang/sắp chạy bằng xe khác (xe thay thế) — danh sách "đã chạy" bên dưới không có chuyến chưa khởi hành
+    async function taiXeCuaToi() {
+      try {
+        const [bc, dsChuyen] = await Promise.all([apiGet("/phu-xe/bien-che-cua-toi"), apiGet("/phu-xe/chuyen-cua-toi")]);
+        const dong = bc.bien_che.filter((b) => b.trang_thai === "dang_hoat_dong");
+        const nghi = bc.bien_che.filter((b) => b.trang_thai !== "dang_hoat_dong");
+        const xeHtml = dong.map((b) => `
+          <div class="xct-xe">
+            <span class="ct-the__bien">${esc(b.bien_so)}</span>
+            <span>${esc(b.ten_loai_xe || "")} · ${b.ma_tuyen ? `tuyến ${esc(b.ma_tuyen)} ${esc(b.ten_tuyen || "")}` : "xe dự phòng (không cố định tuyến)"}</span>
+            ${b.dong_nghiep && b.dong_nghiep.length ? `<small>Đi cùng: ${b.dong_nghiep.map((d) => esc(d.ho_ten)).join(", ")}</small>` : ""}
+          </div>`).join("") || '<p class="ct-trong">Bạn chưa được xếp vào xe nào.</p>';
+        const thay = dsChuyen.filter((c) => c.xe_chay_thay);
+        const goc = dong[0] ? dong[0].bien_so : "xe của bạn";
+        const thayHtml = thay.length ? `
+          <h3 class="xct-tieu">Chuyến đang chạy bằng xe thay thế <span class="count-badge">${thay.length}</span></h3>
+          <div class="ct-the__ds">${thay.map((c) => `
+            <a class="ct-chang ct-chang--chan" href="chi-tiet-chuyen.html?chuyen_id=${encodeURIComponent(c.id)}&ve=thong-ke">
+              <span class="ct-chang__chieu${c.chieu === "nguoc" ? " ct-chang__chieu--ve" : ""}">${c.chieu === "nguoc" ? "Về" : "Đi"}</span>
+              <span class="ct-chang__gio"><b>${gioPhut(c.gio_khoi_hanh)}</b><small>${ngayNgan(c.gio_khoi_hanh)}</small></span>
+              <span class="ct-chang__giua">
+                <div class="ct-chang__tuyen">${esc(c.ten_diem_di && c.ten_diem_den ? `${c.ten_diem_di} → ${c.ten_diem_den}` : c.tuyen_ten)}</div>
+                <div class="tk-so"><span>Xe <b>${esc(c.bien_so)}</b> chạy thay xe <b>${esc(goc)}</b></span></div>
+              </span>
+              <span class="ct-chang__tt">${esc(NHAN_SAP[c.trang_thai] || c.trang_thai)}</span>
+            </a>`).join("")}</div>` : '<p class="hint">Hiện không có chuyến nào chạy bằng xe thay thế.</p>';
+        document.getElementById("noi-dung-xe-cua-toi").innerHTML = xeHtml + (nghi.length ? `<p class="hint">Tạm nghỉ ở: ${nghi.map((b) => esc(b.bien_so)).join(", ")}</p>` : "") + thayHtml;
+        document.getElementById("khu-xe-cua-toi").hidden = false;
+      } catch (_) { /* không chặn phần thống kê nếu không tải được */ }
+    }
+
     async function taiThongKe() {
       capNhatKhoangNgay();
+      taiXeCuaToi();
       const loiEl = document.getElementById("loi");
       const ketQuaEl = document.getElementById("ket-qua");
       loiEl.hidden = true;
@@ -236,8 +280,9 @@
           <span class="ct-chang__chieu${c.chieu === "nguoc" ? " ct-chang__chieu--ve" : ""}">${c.chieu === "nguoc" ? "Về" : "Đi"}</span>
           <span class="ct-chang__gio"><b>${gioPhut(c.gio_khoi_hanh)}</b><small>${ngayNgan(c.gio_khoi_hanh)}${khacNgay && khoaThe !== null ? " (hôm sau)" : ""}</small></span>
           <span class="ct-chang__giua">
-            <div class="ct-chang__tuyen">${esc(tuyen)}</div>
+            <div class="ct-chang__tuyen">${esc(tuyen)}${c.xe_chay_thay ? ' <span class="ct-the__thay">xe chạy thay</span>' : ""}</div>
             <div class="tk-so">
+              ${c.bien_so ? `<span>Xe <b>${esc(c.bien_so)}</b>${c.xe_chay_thay && c.bien_so_xe_goc ? ` <small>(thay ${esc(c.bien_so_xe_goc)})</small>` : ""}</span>` : ""}
               <span><b>${c.so_ve_ban}</b>${c.tong_ghe ? `/${c.tong_ghe}` : ""} vé</span>
               <span><b>${Number(c.doanh_thu).toLocaleString("vi-VN")}</b>đ</span>
               <span><b>${c.so_don_hang}</b> đơn hàng</span>

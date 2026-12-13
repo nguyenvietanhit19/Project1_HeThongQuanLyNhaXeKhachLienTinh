@@ -19,8 +19,10 @@ from app.repositories import phan_cong_dieu_do_repository as phan_cong_repo
 from app.repositories import su_kien_chuyen_repository as su_kien_repo
 from app.repositories import ve_repository as ve_repo
 from app.repositories import xe_repository as xe_repo
+from app.services import nhat_ky_dieu_do_service as nhat_ky
 from app.services import su_co_giua_duong_service
 from app.services import thong_bao_khach_service as thong_bao
+from app.services import xe_ve_goc_service
 from app.services.lich_chay_service import KHOANG_NGHI_TOI_THIEU_PHUT
 from app.utils import bien_che
 from app.utils.loi import CamTruyCap, GiaTriLoi, KhongTimThay
@@ -87,6 +89,8 @@ def can_chu_y_chu_trinh(chuyen: list[dict], bay_gio: datetime.datetime, nhan_su_
     Chỉ xét chuyến còn `chua_khoi_hanh`. Mức độ: khan (làm ngay) > canh_bao > thong_tin. Hàm thuần, không đụng DB."""
     ket_qua: list[dict] = []
     da_co: set[str] = set()
+    # Chuyến chạy thay sớm nhất của chu trình — "Trả về xe gốc" xét vị trí xe gốc ở chuyến này
+    dau_thay = next((c for c in chuyen if c["trang_thai"] == "chua_khoi_hanh" and c["xe_thuc_te_id"]), None)
 
     for c in chuyen:
         if c["trang_thai"] != "chua_khoi_hanh":
@@ -109,8 +113,9 @@ def can_chu_y_chu_trinh(chuyen: list[dict], bay_gio: datetime.datetime, nhan_su_
         if c["xe_thuc_te_id"]:
             if c["trang_thai_xe_thuc_te"] != "hoat_dong":
                 them("xe_hong", "khan", f"Xe chạy thay {c['bien_so_xe_thuc_te']} không còn hoạt động — cần thay xe khác")
-            elif c["trang_thai_xe"] == "hoat_dong":
-                them("xe_goc_san_sang", "thong_tin", f"Xe gốc {c['bien_so_xe']} đã hoạt động lại — có thể trả chu trình về xe gốc")
+            elif c is dau_thay and xe_goc_tra_ve_duoc(c):
+                them("xe_goc_san_sang", "canh_bao", f"Xe gốc {c['bien_so_xe']} đã sửa xong, đang ở {c.get('ten_diem_goc_xe') or 'văn phòng gốc'} — "
+                     f"trả chu trình về xe gốc để giải phóng xe {c['bien_so_xe_thuc_te']}")
         elif c["trang_thai_xe"] != "hoat_dong":
             them("xe_hong", "khan", f"Xe {c['bien_so_xe']} đang không hoạt động (bảo trì) — cần thay xe cho chu trình")
         if nhan_su_xe is not None:
@@ -127,6 +132,15 @@ def can_chu_y_chu_trinh(chuyen: list[dict], bay_gio: datetime.datetime, nhan_su_
             them("canh_bao_vi_tri", "canh_bao", f"Chuyến trước của xe gặp sự cố, xe có thể không kịp tới điểm xuất phát của chuyến {c['ma']} — kiểm tra lại")
     thu_tu = {"khan": 0, "canh_bao": 1, "thong_tin": 2}
     return sorted(ket_qua, key=lambda v: thu_tu[v["muc_do"]])
+
+
+def xe_goc_tra_ve_duoc(c: dict) -> bool:
+    """Nhắc "xe gốc đã sửa xong" (13/12/2026): xe gốc đã được quản lý bật Hoạt động lại (có mốc có mặt ở văn phòng gốc — mốc bị xóa khi xe bị
+    thay) và chuyến chạy thay đầu tiên của chu trình xuất phát đúng văn phòng gốc đó, sau mốc ấy. Chu trình xuất phát nơi khác thì không
+    nhắc (xe gốc không có mặt ở đó)."""
+    moc = c.get("co_mat_o_goc_tu_xe")
+    return (c.get("trang_thai_xe") == "hoat_dong" and bool(moc) and str(c.get("diem_goc_xe_id")) == str(c.get("diem_di_id"))
+            and c["gio_khoi_hanh"] >= moc)
 
 
 def xe_da_quay_ve_sai_diem(c: dict) -> bool:
@@ -214,12 +228,20 @@ def danh_gia_xe_chi_tiet(chuyen_xet: list[dict], xe: dict, lich: dict) -> list[d
 
     vi_tri = vi_tri_xe(dau, xe, lich)
     if not vi_tri["dung_diem_xuat_phat"]:
-        nguon = f"sau chuyến {vi_tri['chuyen_ma']}" if vi_tri["nguon"] == "sau_chuyen" else "điểm gốc của xe"
-        them(
-            "sai_vi_tri",
-            f"Lúc {_gio_vn(dau['gio_khoi_hanh'])} xe sẽ ở {vi_tri['ten_diem']} ({nguon}), không phải {dau['ten_diem_di']} "
-            f"nơi chuyến {dau['ma']} xuất phát",
-        )
+        if vi_tri["nguon"] == "dang_ve_goc":
+            them(
+                "sai_vi_tri",
+                f"Xe đang chạy về văn phòng gốc {vi_tri['ten_diem']}, tới khoảng {_gio_vn(vi_tri['tu_luc'])} — chưa có mặt ở "
+                f"{dau['ten_diem_di']} lúc {_gio_vn(dau['gio_khoi_hanh'])} chuyến {dau['ma']} xuất phát",
+            )
+        else:
+            nguon = {"sau_chuyen": f"sau chuyến {vi_tri['chuyen_ma']}", "ve_goc": "văn phòng gốc — xe đã về sau sửa chữa / thôi chạy thay"}.get(
+                vi_tri["nguon"], "điểm gốc của xe")
+            them(
+                "sai_vi_tri",
+                f"Lúc {_gio_vn(dau['gio_khoi_hanh'])} xe sẽ ở {vi_tri['ten_diem']} ({nguon}), không phải {dau['ten_diem_di']} "
+                f"nơi chuyến {dau['ma']} xuất phát",
+            )
 
     if lich["sau"] and str(lich["sau"]["diem_di_id"]) != str(cuoi["diem_den_id"]):
         them(
@@ -242,7 +264,20 @@ def danh_gia_xe(chuyen_xet: list[dict], xe: dict, lich: dict) -> list[str]:
 def vi_tri_xe(chuyen_dau: dict, xe: dict, lich: dict) -> dict:
     """Vị trí DỰ KIẾN của xe lúc chuyến đầu của chu trình khởi hành, suy ra từ lịch (không phải GPS): điểm đến của chuyến gần nhất
     đã gán cho xe và kết thúc trước giờ đó, chưa có thì điểm gốc của xe (NGHIEP_VU.md mục 3.3). `dung_diem_xuat_phat` = trùng điểm
-    xuất phát của chuyến đầu."""
+    xuất phát của chuyến đầu.
+    Mốc `co_mat_o_goc_tu` (chốt 13/12/2026: xe sửa xong / thôi chạy thay thì về văn phòng gốc) mới hơn chuyến gần nhất ⇒ xe ở văn phòng gốc
+    (`ve_goc`); mốc còn sau giờ chuyến đầu khởi hành ⇒ xe đang chạy về, chưa có mặt (`dang_ve_goc`, luôn sai vị trí)."""
+    moc_goc = xe.get("co_mat_o_goc_tu")
+    if moc_goc and (not lich["truoc"] or lich["truoc"]["gio_ket_thuc"] <= moc_goc):
+        dang_ve = moc_goc > chuyen_dau["gio_khoi_hanh"]
+        return {
+            "diem_id": xe["diem_goc_id"],
+            "ten_diem": xe["ten_diem_goc"],
+            "nguon": "dang_ve_goc" if dang_ve else "ve_goc",
+            "chuyen_ma": None,
+            "tu_luc": moc_goc,
+            "dung_diem_xuat_phat": not dang_ve and str(xe["diem_goc_id"]) == str(chuyen_dau["diem_di_id"]),
+        }
     if lich["truoc"]:
         truoc = lich["truoc"]
         diem_id, ten_diem = truoc["diem_den_id"], truoc["ten_diem_den"]
@@ -305,9 +340,13 @@ def danh_sach_xe_cho_chu_trinh(nguoi_dung: NguoiDungHienTai, chu_trinh_id: str, 
         xe_hien_tai = {str(c["xe_id"]) for c in chuyen_xet if c["xe_id"]}
     lich_theo_xe = repo.lich_cac_xe([x["id"] for x in ds_xe], tu_khung, den_khung, moc_truoc, [str(c["id"]) for c in chuyen])
     ket_qua = []
+    vi_tri_theo_xe = {str(xe["id"]): vi_tri_xe(dau, xe, lich_theo_xe[str(xe["id"])]) for xe in ds_xe}
+    thong_tin_diem = repo.thong_tin_diem(list({str(v["diem_id"]) for v in vi_tri_theo_xe.values()}))
     for xe in ds_xe:
         lich = lich_theo_xe[str(xe["id"])]
         ly_do = danh_gia_xe_chi_tiet(chuyen_xet, xe, lich)
+        vi_tri = vi_tri_theo_xe[str(xe["id"])]
+        vi_tri.update({k: (thong_tin_diem.get(str(vi_tri["diem_id"])) or {}).get(k) for k in ("ten_khu_vuc", "dia_chi")})
         sau = lich["sau"]
         ket_qua.append({
             "xe_id": xe["id"],
@@ -321,7 +360,7 @@ def danh_sach_xe_cho_chu_trinh(nguoi_dung: NguoiDungHienTai, chu_trinh_id: str, 
             "loai_xe": _tom_tat_loai_xe(xe["loai_xe_id"], xe["ma_loai_xe"], xe["ten_loai_xe"], xe["so_ghe"], xe["so_tang"]),
             "dung_loai": str(xe["loai_xe_id"]) == str(dau["loai_xe_id"]),
             "tuyen_co_dinh": {"ma": xe["ma_tuyen_co_dinh"], "ten": xe["ten_tuyen_co_dinh"]} if xe["tuyen_id"] else None,
-            "vi_tri": vi_tri_xe(dau, xe, lich),
+            "vi_tri": vi_tri,
             "chuyen_ke_tiep": (
                 {"ma": sau["ma"], "gio_khoi_hanh": sau["gio_khoi_hanh"], "ten_diem_di": sau["ten_diem_di"], "ten_diem_den": sau["ten_diem_den"]}
                 if sau else None
@@ -467,35 +506,128 @@ def thay_xe(nguoi_dung: NguoiDungHienTai, chu_trinh_id: str, xe_id: str, ly_do: 
     return _dung_chu_trinh(chuyen)
 
 
-def tra_xe_goc(nguoi_dung: NguoiDungHienTai, chu_trinh_id: str) -> dict:
-    """UC-20 (gán lại xe gốc): bỏ xe chạy thay, các chuyến chưa khởi hành của chu trình chạy lại bằng xe gốc — chỉ khi xe gốc đã hoạt động
-    lại và phù hợp lịch/vị trí như khi gán mới."""
+def _ly_do_tra_xe_goc(chuyen_xet: list[dict], xe_goc: dict, lich: dict) -> tuple[list[dict], list[dict]]:
+    """(chặn, cảnh báo) khi trả chu trình về xe gốc — cùng quy tắc như gán mới, câu "không hoạt động" nói rõ xe chưa sửa xong."""
+    chan, canh_bao = [], []
+    for ly_do in danh_gia_xe_chi_tiet(chuyen_xet, xe_goc, lich):
+        if ly_do["ma"] == "khong_hoat_dong":
+            ly_do = {"ma": "khong_hoat_dong", "noi_dung": (
+                f"Xe {xe_goc['bien_so']} chưa sửa xong (đang bảo trì) — chờ quản lý chuyển xe sang Hoạt động" if xe_goc["trang_thai"] == "bao_tri"
+                else f"Xe {xe_goc['bien_so']} đã ngừng sử dụng — không trả về được")}
+        (canh_bao if ly_do["ma"] in MA_CANH_BAO else chan).append(ly_do)
+    return chan, canh_bao
+
+
+def _ke_hoach_tra_xe_goc(nguoi_dung: NguoiDungHienTai, chu_trinh_id: str, ghi: bool) -> tuple[dict, list[dict], list[dict]]:
+    """Trả về xe gốc từ chu trình được chọn ĐẾN HẾT các chu trình sau của xe gốc còn đang chạy thay (chốt 13/12/2026), xét lần lượt
+    trong 1 giao dịch (`repo.tra_xe_goc_nhieu_chu_trinh`):
+    - chu trình được chọn bị chặn ⇒ không trả chu trình nào;
+    - chu trình sau bị chặn (trùng lịch, sai vị trí...) ⇒ bỏ qua, giữ xe chạy thay, vẫn trả các chu trình hợp lệ còn lại (cách b).
+    Trả (xe_goc, [kết quả từng chu trình theo giờ: tra_duoc, chuyen_xet, chan, canh_bao, vi_tri, chuyen_sau], [chu trình TRƯỚC đó còn
+    đang chạy thay — không đụng tới]). `ghi=False` = xem trước, không đổi gì."""
     tuyen_ids = _pham_vi_tuyen(nguoi_dung)
+    chuyen = repo.lay_chu_trinh(chu_trinh_id)
+    if not chuyen:
+        raise KhongTimThay("Không tìm thấy chu trình")
+    _kiem_tra_thuoc_pham_vi(chuyen, tuyen_ids)
+    chuyen_xet = [c for c in chuyen if c["trang_thai"] == "chua_khoi_hanh" and c["xe_thuc_te_id"] and c["xe_id"]]
+    if not chuyen_xet:
+        raise GiaTriLoi("Chu trình này không có xe nào đang chạy thay")
+    dau = chuyen_xet[0]
+    xe_goc_id = str(dau["xe_id"])
+    khac = repo.chu_trinh_khac_dang_chay_thay(xe_goc_id, chu_trinh_id)
+    truoc = [c for c in khac if c["gio_khoi_hanh"] < dau["gio_khoi_hanh"]]
+    ids = [chu_trinh_id] + [str(c["chu_trinh_id"]) for c in khac if c["gio_khoi_hanh"] >= dau["gio_khoi_hanh"]]
 
-    def kiem_tra(chuyen: list[dict], xe_goc: dict | None, lich_xe) -> None:
-        if not chuyen:
-            raise KhongTimThay("Không tìm thấy chu trình")
-        _kiem_tra_thuoc_pham_vi(chuyen, tuyen_ids)
-        chuyen_xet = [c for c in chuyen if c["trang_thai"] == "chua_khoi_hanh" and c["xe_thuc_te_id"]]
-        if not chuyen_xet or xe_goc is None:
-            raise GiaTriLoi("Chu trình này không có xe nào đang chạy thay")
-        tu_khung, den_khung, moc_truoc = _khung_chu_trinh(chuyen_xet)
-        lich = lich_xe(tu_khung, den_khung, moc_truoc, [str(c["id"]) for c in chuyen])
-        vi_pham = danh_gia_xe(chuyen_xet, xe_goc, lich)
-        if vi_pham:
-            raise GiaTriLoi(f"Chưa trả về xe gốc {xe_goc['bien_so']} được: " + "; ".join(vi_pham))
+    def xet(thu_tu: int, ct: str, ds: list[dict], xe_goc: dict | None, lich_xe) -> dict:
+        cx = [c for c in ds if c["trang_thai"] == "chua_khoi_hanh" and c["xe_thuc_te_id"] and str(c["xe_id"]) == xe_goc_id]
+        if not cx or xe_goc is None:
+            if thu_tu == 0:
+                raise GiaTriLoi("Chu trình này không có xe nào đang chạy thay")
+            return {"tra_duoc": False, "bo_qua": True}
+        if tuyen_ids is not None and str(cx[0]["tuyen_id"]) not in tuyen_ids:  # chỉ xảy ra với chu trình sau (chu trình chọn đã xét)
+            return {"tra_duoc": False, "chuyen_xet": cx, "canh_bao": [], "vi_tri": None, "chan": [
+                {"ma": "ngoai_pham_vi", "noi_dung": f"Chu trình thuộc tuyến {cx[0]['ten_tuyen']}, bạn chưa được phân công phụ trách tuyến này"}]}
+        tu_khung, den_khung, moc_truoc = _khung_chu_trinh(cx)
+        lich = lich_xe(tu_khung, den_khung, moc_truoc, [str(c["id"]) for c in ds])
+        chan, canh_bao = _ly_do_tra_xe_goc(cx, xe_goc, lich)
+        return {"tra_duoc": not chan, "chuyen_xet": cx, "chan": chan, "canh_bao": canh_bao, "vi_tri": vi_tri_xe(cx[0], xe_goc, lich)}
 
-    truoc = [c for c in repo.lay_chu_trinh(chu_trinh_id) if c["trang_thai"] == "chua_khoi_hanh" and c["xe_thuc_te_id"]]
-    chuyen = repo.tra_xe_goc_cho_chu_trinh(chu_trinh_id, kiem_tra)
-    bien_so_goc = truoc[0]["bien_so_xe"] if truoc else ""
-    _dien_bien_va_bao_phu_xe([c for c in chuyen if c["id"] in {t["id"] for t in truoc}], "tra_xe_goc",
-                             lambda c: f"Trả về xe gốc {bien_so_goc} (thôi dùng xe chạy thay)", nguoi_dung,
-                             xe_bao=[t["xe_id"] for t in truoc] + [t["xe_thuc_te_id"] for t in truoc])
-    _bao_khach_doi_xe(
-        [c for c in chuyen if c["id"] in {t["id"] for t in truoc}],
-        lambda c: f"Chuyến {c['ma']} ({_gio_vn(c['gio_khoi_hanh'])}) chạy lại bằng xe biển số {bien_so_goc}",
-    )
-    return _dung_chu_trinh(chuyen)
+    kq = [k for k in repo.tra_xe_goc_nhieu_chu_trinh(xe_goc_id, ids, xet, ghi) if not k.get("bo_qua")]
+    return repo.lay_xe(xe_goc_id), kq, truoc
+
+
+def _xe_thay_sau_khi_tra(ket_qua: list[dict], bay_gio: datetime.datetime) -> list[dict]:
+    """Mỗi xe chạy thay của các chu trình trả được: ở lại (còn chuyến được gán, kể cả chu trình bị chặn) hay chạy về văn phòng gốc."""
+    da_tra = [c for k in ket_qua if k["tra_duoc"] for c in k["chuyen_xet"]]
+    loai_tru = [str(c["id"]) for c in da_tra]
+    return [xe_ve_goc_service.sau_khi_thoi_chay_thay(x, loai_tru, bay_gio) for x in dict.fromkeys(str(c["xe_thuc_te_id"]) for c in da_tra)]
+
+
+def kiem_tra_tra_xe_goc(nguoi_dung: NguoiDungHienTai, chu_trinh_id: str) -> dict:
+    """Xem trước "Trả về xe gốc" (chốt 13/12/2026, chưa thay đổi gì): từng chu trình sẽ trả (chu trình được chọn + các chu trình sau còn
+    chạy thay) với điều kiện chặn / cảnh báo / vị trí / các chuyến kèm số vé, đơn; tổ lái xe gốc; xe chạy thay sau đó ở lại hay về gốc."""
+    xe_goc, kq, truoc = _ke_hoach_tra_xe_goc(nguoi_dung, chu_trinh_id, ghi=False)
+    xet_ids = [str(c["id"]) for k in kq for c in k["chuyen_xet"]]
+    them = repo.thong_tin_them_cua_chuyen(xet_ids, [])
+    so_don = repo.dem_don_tren_chuyen(xet_ids)
+    to_lai = [{"chuc_danh": b.get("chuc_danh"), "ho_ten": b["ho_ten"], "so_dien_thoai": b.get("so_dien_thoai")}
+              for b in nhan_su_repo.danh_sach_bien_che_theo_xe(str(xe_goc["id"])) if b.get("trang_thai") == "dang_hoat_dong"]
+    chon = kq[0]
+
+    def mot(k: dict) -> dict:
+        d = k["chuyen_xet"][0]
+        return {
+            "chu_trinh_id": k["chu_trinh_id"], "duoc_chon": k is chon, "tra_duoc": k["tra_duoc"], "chan": k["chan"], "canh_bao": k["canh_bao"],
+            "vi_tri": {**k["vi_tri"], "ten_diem_xuat_phat": d["ten_diem_di"], "gio_xuat_phat": d["gio_khoi_hanh"], "ma_chuyen_dau": d["ma"]}
+            if k["vi_tri"] else None,
+            "cac_chuyen": [{"ma": c["ma"], "chieu": c["chieu"], "gio_khoi_hanh": c["gio_khoi_hanh"], "ten_diem_di": c["ten_diem_di"],
+                            "ten_diem_den": c["ten_diem_den"], "bien_so_xe_thuc_te": c["bien_so_xe_thuc_te"],
+                            "so_ve": them["so_ve"].get(str(c["id"]), 0), "so_don": so_don.get(str(c["id"]), 0)} for c in k["chuyen_xet"]],
+        }
+
+    return {
+        "co_the_tra": chon["tra_duoc"],
+        "xe_goc": {"bien_so": xe_goc["bien_so"], "trang_thai": xe_goc["trang_thai"], "ten_diem_goc": xe_goc["ten_diem_goc"],
+                   "co_mat_o_goc_tu": xe_goc.get("co_mat_o_goc_tu"),
+                   "du_nhan_su": bien_che.du_nhan_su(xe_goc["so_tai_xe_hieu_luc"], xe_goc["so_phu_xe_hieu_luc"])},
+        "chan": chon["chan"],
+        "canh_bao": chon["canh_bao"],
+        "cac_chu_trinh": [mot(k) for k in kq],
+        "to_lai": to_lai,
+        "xe_thay": _xe_thay_sau_khi_tra(kq, _bay_gio()) if chon["tra_duoc"] else [],
+        "chu_trinh_truoc": [{"chu_trinh_id": c["chu_trinh_id"], "ma": c["ma"], "gio_khoi_hanh": c["gio_khoi_hanh"], "ten_diem_di": c["ten_diem_di"],
+                             "bien_so_xe_thuc_te": c["bien_so_xe_thuc_te"]} for c in truoc],
+    }
+
+
+def tra_xe_goc(nguoi_dung: NguoiDungHienTai, chu_trinh_id: str) -> dict:
+    """UC-20 (gán lại xe gốc): bỏ xe chạy thay ở chu trình được chọn và các chu trình sau của xe gốc còn chạy thay (`_ke_hoach_tra_xe_goc`,
+    cùng quy tắc với `kiem_tra_tra_xe_goc`). Xe chạy thay: còn chuyến được gán thì ở lại, không thì ghi mốc tới văn phòng gốc. Trả về
+    chu trình được chọn."""
+    xe_goc, kq, _ = _ke_hoach_tra_xe_goc(nguoi_dung, chu_trinh_id, ghi=True)
+    chon = kq[0]
+    if not chon["tra_duoc"]:
+        raise GiaTriLoi(f"Chưa trả về xe gốc {xe_goc['bien_so']} được: " + "; ".join(l["noi_dung"] for l in chon["chan"]))
+    bay_gio = _bay_gio()
+    sau_do = []
+    for xt in _xe_thay_sau_khi_tra(kq, bay_gio):
+        if xt["ve_goc"]:
+            xe_ve_goc_service.ghi_neu_ve_goc(xt)
+            sau_do.append(f"xe {xt['bien_so']} chạy về văn phòng gốc {xt['ten_diem_goc']}, tới khoảng {_gio_vn(xt['toi_luc'])}")
+        else:
+            sau_do.append(f"xe {xt['bien_so']} ở lại chạy chuyến {xt['chuyen_ke_tiep']['ma']}")
+    bien_so_goc = xe_goc["bien_so"]
+    for k in kq:
+        if not k["tra_duoc"]:
+            continue
+        xet = {str(c["id"]): c for c in k["chuyen_xet"]}
+        da_doi = [c for c in k["chuyen_sau"] if str(c["id"]) in xet]
+        _dien_bien_va_bao_phu_xe(da_doi, "tra_xe_goc",
+                                 lambda c: f"Trả về xe gốc {bien_so_goc} (thôi dùng xe chạy thay)" + (f"; {'; '.join(sau_do)}" if sau_do else ""),
+                                 nguoi_dung, xe_bao=[c["xe_id"] for c in xet.values()] + [c["xe_thuc_te_id"] for c in xet.values()])
+        _bao_khach_doi_xe(da_doi, lambda c: f"Chuyến {c['ma']} ({_gio_vn(c['gio_khoi_hanh'])}) chạy lại bằng xe biển số {bien_so_goc}")
+    return _dung_chu_trinh(chon["chuyen_sau"])
 
 
 # ---------------------------------------------------------
@@ -711,6 +843,7 @@ def _dien_bien_va_bao_phu_xe(chuyen: list[dict], loai: str, noi_dung, nguoi_dung
     for c in chuyen:
         try:
             nd = noi_dung(c)
+            nhat_ky.ghi_an_toan(nguoi_dung.id, loai, [c["id"]], nd)  # trước diễn biến: lỗi diễn biến không làm mất nhật ký
             su_kien_repo.ghi([str(c["id"])], loai, nd, nguoi_dung.id)
             xe_ids = {str(x) for x in (xe_bao if xe_bao is not None else [c.get("xe_thuc_te_id") or c.get("xe_id")]) if x}
             nguoi_nhan = {n for x in sorted(xe_ids) for n in su_kien_repo.id_tai_khoan_phu_xe_cua_xe(x)}

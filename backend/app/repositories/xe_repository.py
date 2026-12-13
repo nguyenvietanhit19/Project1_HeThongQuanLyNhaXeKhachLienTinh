@@ -239,6 +239,39 @@ def dem_chuyen_chua_xong_cua_xe(xe_id: str) -> int:
         release_connection(conn)
 
 
+def danh_dau_co_mat_o_goc(xe_id: str) -> None:
+    """Xe vừa hoạt động lại (sửa xong): coi như có mặt ở văn phòng gốc từ bây giờ (chốt 13/12/2026)."""
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("UPDATE xe SET co_mat_o_goc_tu = now() WHERE id = %s", (xe_id,))
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        release_connection(conn)
+
+
+def dieu_do_vien_cua_chuyen_chay_thay(xe_id: str) -> list[str]:
+    """Điều độ viên (đang hoạt động) phụ trách tuyến của các chuyến chưa xong mà xe gốc này đang được xe khác chạy thay."""
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT DISTINCT d.nguoi_dung_id FROM chuyen_xe c
+                JOIN dieu_do_vien_tuyen d ON d.tuyen_id = c.tuyen_id
+                JOIN nguoi_dung nd ON nd.id = d.nguoi_dung_id AND nd.vai_tro = 'dieu_do_vien' AND nd.dang_hoat_dong
+                WHERE c.xe_id = %s AND c.xe_thuc_te_id IS NOT NULL AND c.trang_thai = 'chua_khoi_hanh'
+                """,
+                (xe_id,),
+            )
+            return [str(r[0]) for r in cur.fetchall()]
+    finally:
+        release_connection(conn)
+
+
 def dem_chuyen_dang_chay_thay(xe_id: str) -> int:
     """Số chuyến chưa xong của xe gốc này đang được xe khác chạy thay (xe_thuc_te_id) — UC-34/UC-40."""
     conn = get_connection()

@@ -54,13 +54,15 @@ def test_sua_xe_bao_tri_ve_hoat_dong_co_chuyen_chay_thay_thi_bao_dieu_do_vien(mo
     monkeypatch.setattr(xs.repo, "tim_xe_theo_id", lambda _id: _xe(trang_thai="bao_tri"))
     monkeypatch.setattr(xs.repo, "sua_xe", lambda *a: None)
     monkeypatch.setattr(xs.repo, "dem_chuyen_dang_chay_thay", lambda _id: 3)
-    monkeypatch.setattr(xs.nguoi_dung_repo, "danh_sach_id_theo_vai_tro", lambda vt: ["ddv-1", "ddv-2"])
+    monkeypatch.setattr(xs.repo, "dieu_do_vien_cua_chuyen_chay_thay", lambda _id: ["ddv-1", "ddv-2"])  # chỉ ĐĐV phụ trách tuyến
+    co_mat = []
+    monkeypatch.setattr(xs.repo, "danh_dau_co_mat_o_goc", lambda _id: co_mat.append(_id))
     da_bao = []
     monkeypatch.setattr(xs.thong_bao_repo, "tao", lambda nguoi_id, nd: da_bao.append(nguoi_id))
     monkeypatch.setattr(xs, "broadcast_sync", lambda *_: None)
 
     xs.sua_xe("xe-1", "29B-1", "loai-1", "diem-1", None, "hoat_dong")
-    assert da_bao == ["ddv-1", "ddv-2"]
+    assert da_bao == ["ddv-1", "ddv-2"] and co_mat == ["xe-1"]  # sửa xong = có mặt ở văn phòng gốc
 
 
 def test_sua_xe_khong_bao_neu_khong_co_chuyen_chay_thay(monkeypatch):
@@ -68,6 +70,7 @@ def test_sua_xe_khong_bao_neu_khong_co_chuyen_chay_thay(monkeypatch):
     monkeypatch.setattr(xs.repo, "tim_xe_theo_id", lambda _id: _xe(trang_thai="bao_tri"))
     monkeypatch.setattr(xs.repo, "sua_xe", lambda *a: None)
     monkeypatch.setattr(xs.repo, "dem_chuyen_dang_chay_thay", lambda _id: 0)
+    monkeypatch.setattr(xs.repo, "danh_dau_co_mat_o_goc", lambda _id: None)
     da_bao = []
     monkeypatch.setattr(xs.thong_bao_repo, "tao", lambda *a: da_bao.append(a))
     xs.sua_xe("xe-1", "29B-1", "loai-1", "diem-1", None, "hoat_dong")

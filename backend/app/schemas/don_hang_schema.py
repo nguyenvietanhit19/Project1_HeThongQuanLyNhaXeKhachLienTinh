@@ -9,7 +9,9 @@ from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, StringConstraints, model_validator
+from pydantic import BaseModel, Field, StringConstraints, computed_field, model_validator
+
+from app.utils.trang_thai_don import mo_ta_trang_thai as _mo_ta_trang_thai
 
 TrangThaiDonHang = Literal["cho_van_chuyen", "da_len_xe", "cho_lay", "da_giao", "qua_han_luu_kho", "da_huy"]
 PhuongThucThanhToan = Literal["nguoi_gui_tra_truoc", "cod_nguoi_nhan_tra"]
@@ -173,11 +175,28 @@ class LichSuLienHeResponse(BaseModel):
     ngay_tao: datetime
 
 
+class HanhTrinhNoiBoResponse(BaseModel):
+    """Hành trình chi tiết của đơn cho nhân viên (theo_doi_don_service.hanh_trinh_noi_bo)."""
+    trang_thai: str
+    mo_ta_trang_thai: str
+    ten_diem_gui: str | None = None
+    ten_diem_nhan: str | None = None
+    gio_xuat_phat: datetime | None = None
+    xe_dang_di_chuyen: bool = False
+    han_giu_hang: datetime | None = None
+    chuyen: dict | None = None  # ma_chuyen, trang_thai, dang_hoan, bien_so_xe, bien_so_xe_goc, tre_phut...
+    lien_he: list[dict] = []  # {vai_tro, ho_ten, so_dien_thoai}
+    cac_diem: list[dict] = []
+    moc: list[dict] = []  # {loai, thoi_gian, noi_dung, muc, nguon: don|chuyen, nguoi}
+
+
 class LichSuTrangThaiResponse(BaseModel):
     tu_trang_thai: str | None = None
     den_trang_thai: str
     ten_nguoi_thuc_hien: str | None = Field(None, description="Rỗng = hệ thống tự chuyển")
     thoi_gian: datetime
+    mo_ta: str | None = None  # câu rõ nghĩa cho mốc (app/utils/trang_thai_don.cau_moc_don)
+    muc: str | None = None  # thuong | canh_bao | loi
 
 
 class GoiYKhachResponse(BaseModel):
@@ -197,6 +216,12 @@ class DonHangResponse(BaseModel):
     id: UUID
     ma_van_don: str
     tuyen_id: UUID
+
+    @computed_field
+    @property
+    def mo_ta_trang_thai(self) -> str:
+        """1 câu: đơn đang ở đâu / chờ gì (app/utils/trang_thai_don.py)."""
+        return _mo_ta_trang_thai(self.__dict__)
     chuyen_id: UUID | None = None
     diem_gui_id: UUID
     diem_nhan_id: UUID
@@ -299,6 +324,18 @@ class DonHangTraCuuCongKhaiResponse(BaseModel):
     sdt_diem_nhan: str | None = None
     ten_loai_hang: str | None = None
     so_kien: int = 1
+    # Hành trình chi tiết (theo_doi_don_service.hanh_trinh_cong_khai, chốt 13/12/2026) — biển số xe để người nhận ra đón đúng xe
+    mo_ta_trang_thai: str | None = None
+    chuyen_id: UUID | None = None  # để trang khách theo dõi real-time chủ đề "chuyen:<id>" (id chuyến vốn đã công khai ở sơ đồ ghế)
+    bien_so_xe: str | None = None
+    gio_khoi_hanh: datetime | None = None
+    trang_thai_chuyen: str | None = None
+    chuyen_dang_hoan: bool | None = None
+    gio_xuat_phat: datetime | None = None
+    xe_dang_di_chuyen: bool = False
+    han_giu_hang: datetime | None = None
+    cac_diem: list[dict] = []  # {ten, ten_khu_vuc, loai, gio_du_kien, gio_thuc_te, vai_tro: gui|nhan|None}
+    moc: list[dict] = []  # {loai, thoi_gian, noi_dung, muc: thuong|canh_bao|loi} — câu soạn sẵn, không có nguyên văn nội bộ
 
 
 # ---------------------------------------------------------

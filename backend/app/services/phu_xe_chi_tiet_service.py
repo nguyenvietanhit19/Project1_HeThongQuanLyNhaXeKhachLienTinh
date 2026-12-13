@@ -12,9 +12,10 @@ from app.repositories import nhan_su_van_hanh_repository as nhan_su_repo
 from app.repositories import su_kien_chuyen_repository as su_kien_repo
 from app.repositories import ve_repository as ve_repo
 from app.repositories import xe_repository as xe_repo
-from app.services import chuyen_xe_service
+from app.services import chuyen_xe_service, theo_doi_don_service
 from app.services.chuyen_xe_service import lay_chuyen_cua_phu_xe
 from app.utils.loi import CamTruyCap, GiaTriLoi, KhongDuQuyen, KhongTimThay
+from app.utils.trang_thai_don import gan_mo_ta_moc, mo_ta_trang_thai
 
 
 def _so_do_ghe_cua_chuyen(chuyen: dict) -> list[dict]:
@@ -46,7 +47,10 @@ def tong_quan_chuyen(chuyen_id: str, nguoi_dung_id: str) -> dict:
             "gio_roi_diem": chuyen.get("gio_roi_diem"),
             "loai_su_co": chuyen.get("loai_su_co"),
             "ly_do_su_co": chuyen.get("ly_do_su_co"),
+            "xe_chay_thay": bool(chuyen["xe_thuc_te_id"]),
+            "bien_so_xe_goc": chuyen_xe_repo.lay_ten_tuyen_va_bien_so(chuyen["tuyen_id"], chuyen["xe_id"])["bien_so"] if chuyen["xe_thuc_te_id"] else None,
         },
+        "dien_bien": su_kien_repo.theo_chuyen(chuyen_id),
         "hanh_trinh": chuyen_xe_service.hanh_trinh(chuyen_id, nguoi_dung_id),
         "hanh_khach": ve_repo.tim_hanh_khach_cua_chuyen(chuyen_id),
         "hang_hoa": don_hang_repo.tim_hang_hoa_cua_chuyen(chuyen_id),
@@ -72,7 +76,9 @@ def chi_tiet_don_hang(don_hang_id: str, nguoi_dung_id: str) -> dict:
 
     return {
         **don,
-        "lich_su_trang_thai": don_hang_repo.lay_lich_su_trang_thai(don_hang_id),
+        "mo_ta_trang_thai": mo_ta_trang_thai(don),
+        "lich_su_trang_thai": gan_mo_ta_moc(don_hang_repo.lay_lich_su_trang_thai(don_hang_id), don),
+        "hanh_trinh": theo_doi_don_service.hanh_trinh_noi_bo(don),
     }
 
 

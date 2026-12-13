@@ -47,6 +47,7 @@ const MENU_QUAN_LY = [
     con: [
       { label: "Tài khoản cán bộ", href: "/nhan-vien/quan-li-nhan-su/tai-khoan.html", icon: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M19 8v6M16 11h6"/>' },
       { label: "Nhật ký thao tác", href: "/nhan-vien/quan-li-nhan-su/nhat-ky.html", icon: '<path d="M8 6h12M8 12h12M8 18h12"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>' },
+      { label: "Nhật ký điều độ", href: "/nhan-vien/quan-ly/nhat-ky-dieu-do.html", icon: '<path d="M8 6h12M8 12h12M8 18h12"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/><rect x="2" y="16" width="5" height="4" rx="1"/>' },
     ],
   },
 ];

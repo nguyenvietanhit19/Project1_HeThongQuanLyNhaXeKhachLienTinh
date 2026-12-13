@@ -22,6 +22,7 @@ from app.repositories import lich_su_hoan_tien_repository as hoan_tien_repo
 from app.repositories import su_co_giua_duong_repository as repo
 from app.repositories import su_kien_chuyen_repository as su_kien_repo
 from app.repositories import ve_repository as ve_repo
+from app.services import nhat_ky_dieu_do_service as nhat_ky
 from app.services import thong_bao_khach_service as thong_bao
 from app.services import vnpay_service
 from app.utils.loi import GiaTriLoi, KhongTimThay
@@ -53,11 +54,13 @@ def _ten(c: dict) -> str:
 
 
 # ---------------------------------------------------------------- thông báo
-def _ghi(chuyen_ids, loai: str, noi_dung: str, nguoi_id: str | None) -> None:
+def _ghi(chuyen_ids, loai: str, noi_dung: str, nguoi_id: str | None, chi_tiet: dict | None = None) -> None:
+    """Diễn biến của chuyến + nhật ký điều độ (chỉ ghi khi người làm là điều độ viên — nhat_ky_dieu_do_repository.ghi tự lọc)."""
     try:
         su_kien_repo.ghi([str(x) for x in chuyen_ids], loai, noi_dung, nguoi_id)
     except Exception:  # noqa: BLE001
         logger.exception("Không ghi được diễn biến %s", loai)
+    nhat_ky.ghi_an_toan(nguoi_id, loai, chuyen_ids, noi_dung, chi_tiet)
 
 
 def _bao_khach(chuyen_id: str, noi_dung: str) -> None:
@@ -98,6 +101,7 @@ def _thu_hoan_vnpay(ds: list[dict], nguoi_id: str) -> int:
             kq = vnpay_service.hoan_tien_toan_phan(v["ma_tham_chieu_vnpay"], int(v["gia"]), v["ma_giao_dich_cong_thanh_toan"], str(nguoi_id))
             if kq and kq.get("vnp_ResponseCode") == "00" and kq.get("vnp_TransactionStatus") == "00":
                 hoan_tien_repo.cap_nhat_da_hoan_tu_dong(str(v["hoan_tien_id"]), str(kq.get("vnp_TransactionNo", "")))
+                v["da_hoan_vnpay"] = True  # để nhật ký điều độ ghi vé nào đã hoàn ngay
                 so += 1
         except Exception:  # noqa: BLE001
             logger.exception("Hoàn VNPay vé %s lỗi — để kế toán xử lý", v.get("ma_ve"))
@@ -239,26 +243,36 @@ def _danh_gia_xe_thay(c: dict, ds_xe: list[dict], tuong_lai: list[dict], xe_hong
     for l in repo.lich_cac_xe([x["id"] for x in ds_xe], bay_gio):
         if str(l["id"]) not in nhan_ids:
             lich.setdefault(str(l["xe_chay_id"]), []).append(l)
+    vi_tri = repo.vi_tri_cac_xe([x["id"] for x in ds_xe if str(x["id"]) != xe_hong], bay_gio, str(c["tuyen_id"]))
     ket_qua = []
     for x in ds_xe:
         if str(x["id"]) == xe_hong:
             continue
-        ly_do, canh_bao = [], []
+        nhan = []  # mỗi xe có thể mang nhiều trạng thái cùng lúc: (mã, nội dung, chặn?)
         if x["trang_thai"] != "hoat_dong":
-            ly_do.append("Xe không ở trạng thái hoạt động")
+            nhan.append(("khong_hoat_dong", "Xe không ở trạng thái hoạt động", True))
         for l in lich.get(str(x["id"]), []):
             if l["trang_thai"] in ("dang_chay", "gap_su_co"):
-                ly_do.append(f"Đang ở chuyến {l['ma']} ({'gặp sự cố' if l['trang_thai'] == 'gap_su_co' else 'đang chạy'})")
+                nhan.append(("dang_o_chuyen_khac", f"Đang ở chuyến {l['ma']} ({'gặp sự cố' if l['trang_thai'] == 'gap_su_co' else 'đang chạy'})", True))
             elif any(l["gio_khoi_hanh"] < den and l["gio_ket_thuc"] > tu for tu, den, _ in khung):
-                ly_do.append(f"Trùng lịch với chuyến {l['ma']} ({_gio(l['gio_khoi_hanh'])})")
+                nhan.append(("trung_lich", f"Trùng lịch với chuyến {l['ma']} ({_gio(l['gio_khoi_hanh'])})", True))
+        vt = vi_tri.get(str(x["id"]))
+        if vt and not vt["tren_tuyen"]:
+            nhan.append(("xa_tuyen", f"Xe đang ở {vt['ten_diem']} ({vt['ten_khu_vuc']}), không nằm trên tuyến {c.get('ten_tuyen') or c['ma']} — không tới nơi kịp", True))
+        if x.get("tuyen_id") and str(x["tuyen_id"]) != str(c["tuyen_id"]):
+            nhan.append(("tuyen_co_dinh", f"Xe cố định tuyến khác ({x.get('ma_tuyen_co_dinh') or ''})", False))
         if str(x["loai_xe_id"]) != str(c["loai_xe_id"]):
-            canh_bao.append(f"Khác loại xe: {x['ten_loai_xe']} (chuyến dùng {c['ten_loai_xe']}) — sơ đồ ghế có thể không khớp")
+            nhan.append(("khac_loai", f"Khác loại xe: {x['ten_loai_xe']} (chuyến dùng {c['ten_loai_xe']}) — sơ đồ ghế có thể không khớp", False))
         if not bien_che.du_nhan_su(x["so_tai_xe_hieu_luc"], x["so_phu_xe_hieu_luc"]):
-            canh_bao.append(f"Xe {bien_che.mo_ta_thieu(x['so_tai_xe_hieu_luc'], x['so_phu_xe_hieu_luc'])}")
+            nhan.append(("thieu_nhan_su", f"Xe {bien_che.mo_ta_thieu(x['so_tai_xe_hieu_luc'], x['so_phu_xe_hieu_luc'])}", False))
+        ly_do = [nd for _, nd, chan in nhan if chan]
         ket_qua.append({
             "xe_id": x["id"], "bien_so": x["bien_so"], "ten_loai_xe": x["ten_loai_xe"], "so_ghe": x["so_ghe"],
             "dung_loai": str(x["loai_xe_id"]) == str(c["loai_xe_id"]), "ten_diem_goc": x.get("ten_diem_goc"),
-            "hop_le": not ly_do, "ly_do": ly_do, "canh_bao": canh_bao,
+            "xe_du_phong": not x.get("tuyen_id"),
+            "vi_tri": {k: vt.get(k) for k in ("ten_diem", "ten_khu_vuc", "dia_chi", "tren_tuyen")} if vt else None,
+            "hop_le": not ly_do, "ly_do": ly_do, "canh_bao": [nd for _, nd, chan in nhan if not chan],
+            "trang_thai": [{"ma": m, "noi_dung": nd, "chan": chan} for m, nd, chan in nhan],
         })
     return sorted(ket_qua, key=lambda x: (not x["hop_le"], not x["dung_loai"], len(x["canh_bao"]), x["bien_so"]))
 
@@ -329,7 +343,8 @@ def huy_chuyen_quay_ve(nguoi_dung: NguoiDungHienTai, chuyen_id: str, ly_do: str)
     so_vnpay = _thu_hoan_vnpay(hoan, nguoi_dung.id)
     tom_tat = (f"hoàn 100% cho {len(hoan)} vé chưa tới nơi; {so_ve_huy} vé chưa lên xe bị hủy"
                + (f"; {so_tren_xe} khách trên xe được chở về đúng điểm đã lên" if so_tren_xe else ""))
-    _ghi([chuyen_id], "huy_chuyen_quay_ve", f"Hủy chuyến, xe quay về: {ly_do}. {tom_tat[0].upper() + tom_tat[1:]}", nguoi_dung.id)
+    _ghi([chuyen_id], "huy_chuyen_quay_ve", f"Hủy chuyến, xe quay về: {ly_do}. {tom_tat[0].upper() + tom_tat[1:]}", nguoi_dung.id,
+         nhat_ky.anh_chup_huy(anh, hoan, ly_do, "huy_chuyen_quay_ve"))
     for v in hoan:
         if v.get("khach_hang_id"):
             thong_bao.gui(v["khach_hang_id"], f"{_ten(c)} không thể tiếp tục do {ly_do} và đã bị hủy. Vé {v['ma_ve']} được hoàn 100% "
@@ -462,7 +477,7 @@ def huy_truoc_gio_chay(nguoi_dung: NguoiDungHienTai, chuyen_id: str, ly_do: str)
             f"{len(don_tra_ve)} đơn hàng đã chất lên xe trả về văn phòng gửi chờ chuyến sau" if don_tra_ve else ""]
     tom_tat = "; ".join(p for p in phan if p) or "chuyến chưa có vé hay hàng nào"
     _ghi([chuyen_id], "huy_truoc_gio_chay", f"Hủy chuyến trước giờ chạy do bất khả kháng: {ly_do}. {tom_tat[0].upper() + tom_tat[1:]}",
-         nguoi_dung.id)
+         nguoi_dung.id, nhat_ky.anh_chup_huy(anh, hoan, ly_do, "huy_truoc_gio_chay"))
 
     da_bao = set()
     for v in hoan:

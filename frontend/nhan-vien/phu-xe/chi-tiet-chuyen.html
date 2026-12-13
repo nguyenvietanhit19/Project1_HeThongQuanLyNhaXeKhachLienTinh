@@ -6,8 +6,9 @@
 <title>Tổng quan chuyến — Phụ xe</title>
 <link rel="stylesheet" href="/shared/design-tokens.css?v=2" />
 <link rel="stylesheet" href="phu-xe.css?v=32" />
-<link rel="stylesheet" href="phu-xe-pro.css?v=17" />
+<link rel="stylesheet" href="phu-xe-pro.css?v=18" />
 <link rel="stylesheet" href="phu-xe-moi.css?v=6" />
+<link rel="stylesheet" href="/shared/hanh-trinh-don.css?v=1" />
 <link rel="manifest" href="manifest.webmanifest" />
 <script src="phu-xe-theme.js?v=1"></script>
 </head>
@@ -39,6 +40,7 @@
       <button class="tab is-active" role="tab" data-tab="khach">Hành khách <span class="count-badge" id="dem-khach">0</span></button>
       <button class="tab" role="tab" data-tab="hang">Hàng hóa <span class="count-badge" id="dem-hang">0</span></button>
       <button class="tab" role="tab" data-tab="hanh-trinh">Hành trình</button>
+      <button class="tab" role="tab" data-tab="dien-bien">Diễn biến <span class="count-badge" id="dem-dien-bien">0</span></button>
     </div>
 
     <div class="card section" id="tab-khach" hidden>
@@ -56,6 +58,10 @@
 
     <div class="card section" id="tab-hanh-trinh" hidden>
       <div id="ds-hanh-trinh"></div>
+    </div>
+
+    <div class="card section" id="tab-dien-bien" hidden>
+      <div id="ds-dien-bien-khung"></div>
     </div>
 
     <div class="section" id="khu-thao-tac" style="text-align:center;" hidden>
@@ -79,6 +85,7 @@
   <script src="../shared/auth-check.js"></script>
   <script src="tai-khoan-menu.js?v=8"></script>
   <script src="/shared/so-dien-thoai.js"></script>
+  <script src="/shared/hanh-trinh-don.js?v=1"></script>
   <script src="phu-xe-cai-dat.js?v=3"></script>
   <script src="thong-bao.js?v=4"></script>
   <script src="khach-chi-tiet.js?v=5"></script>
@@ -123,11 +130,12 @@
       khong_den: ["Không đến", "badge--loi"],
     };
     const HANG = {
-      cho_van_chuyen: ["Chờ chất", "badge--cho"],
+      cho_van_chuyen: ["Chờ chất lên xe", "badge--cho"],
       da_len_xe: ["Đang trên xe", "badge--tren"],
-      cho_lay: ["Đã dỡ hàng xuống", "badge--xong"],
+      cho_lay: ["Đã dỡ tại VP nhận", "badge--xong"],
       da_giao: ["Đã giao", "badge--xong"],
       qua_han_luu_kho: ["Hàng tồn", "badge--loi"],
+      da_huy: ["Đã hủy", "badge--loi"],
     };
     const CHUYEN = { chua_khoi_hanh: "Chưa khởi hành", dang_chay: "Đang chạy", gap_su_co: "Gặp sự cố", hoan_thanh: "Đã hoàn thành", da_huy: "Đã hủy" };
     const nhan = (bang, k) => bang[k] || [k, ""];
@@ -263,6 +271,7 @@
               <span class="sub">${esc(d.ten_diem_gui)} → ${esc(d.ten_diem_nhan)}</span>
               ${d.mo_ta_hang ? `<span class="sub">${esc(d.mo_ta_hang)}</span>` : ""}
               <span class="sub sub--phu">Khối lượng <b>${esc(d.can_nang_kg)}kg</b>${Number(d.so_kien) > 1 ? ` · <b>${esc(d.so_kien)} kiện</b>` : ""}</span>
+              ${d.mo_ta_trang_thai ? `<span class="sub sub--mo-ta">${esc(d.mo_ta_trang_thai)}</span>` : ""}
             </span>
             ${badge(HANG, d.trang_thai)}
           </button>`).join("")
@@ -276,7 +285,7 @@
         const d = await apiGet(`/phu-xe/don-hang/${donId}/chi-tiet`);
         const lichSu = d.lich_su_trang_thai.length
           ? d.lich_su_trang_thai.map((m) => `
-              <li><b>${esc(nhan(HANG, m.den_trang_thai)[0])}</b>
+              <li><b>${esc(m.mo_ta || nhan(HANG, m.den_trang_thai)[0])}</b>
                 <span class="sub sub--gio"><b>${gio(m.thoi_gian)}</b></span>
                 <span class="sub">${esc(m.ten_nguoi_thuc_hien || "Hệ thống tự chuyển")}</span></li>`).join("")
           : '<li class="sub">Chưa có mốc nào.</li>';
@@ -284,6 +293,7 @@
           <div class="tk-ho-so__dau">
             <div><h2>${esc(d.ma_van_don)}</h2>${badge(HANG, d.trang_thai)}</div>
           </div>
+          ${d.mo_ta_trang_thai ? `<p class="sub sub--mo-ta">${esc(d.mo_ta_trang_thai)}</p>` : ""}
           <dl class="info-list">
             <dt>Người gửi</dt><dd>${esc(d.ten_nguoi_gui)}<br>${goi(d.sdt_nguoi_gui)}</dd>
             <dt>Người nhận</dt><dd>${esc(d.ten_nguoi_nhan)}<br>${goi(d.sdt_nguoi_nhan)}</dd>
@@ -292,8 +302,9 @@
             <dt>Cước</dt><dd>${tien(d.gia_cuoc)}<br>${d.phuong_thuc_thanh_toan === "cod_nguoi_nhan_tra" ? "Người nhận trả (COD)" : "Người gửi đã trả"}</dd>
             ${d.thoi_gian_den_diem_nhan ? `<dt>Dỡ xuống lúc</dt><dd>${gio(d.thoi_gian_den_diem_nhan)}</dd>` : ""}
           </dl>
-          <h3 class="muc-nho">Lịch sử trạng thái</h3>
-          <ul class="timeline-list">${lichSu}</ul>`;
+          <h3 class="muc-nho">Hành trình đơn hàng</h3>
+          ${d.hanh_trinh ? '<div id="sheet-hanh-trinh"></div>' : `<ul class="timeline-list">${lichSu}</ul>`}`;
+        if (d.hanh_trinh) HanhTrinhDon.gan(document.getElementById("sheet-hanh-trinh"), d.hanh_trinh);
       } catch (err) {
         document.getElementById("sheet-noi-dung").innerHTML = `<p class="text-error">${esc(err.message)}</p>`;
       }
@@ -313,6 +324,21 @@
           </div>`).join("");
     }
 
+    // ---------- Diễn biến (bảng su_kien_chuyen): ai làm gì, lúc nào — mới nhất trên cùng ----------
+    const NHAN_VAI_DIEN_BIEN = { phu_xe: "Phụ xe", dieu_do_vien: "Điều độ viên", quan_ly: "Quản lý" };
+    function veDienBien() {
+      const ds = duLieu.dien_bien || [];
+      document.getElementById("dem-dien-bien").textContent = ds.length;
+      document.getElementById("ds-dien-bien-khung").innerHTML = ds.length
+        ? `<ol class="dien-bien">${ds.slice().reverse().map((d) => `
+          <li class="dien-bien__dong dien-bien__dong--${esc(d.vai_tro || "he_thong")}">
+            <span class="dien-bien__gio">${esc(gio(d.thoi_gian))}</span>
+            <span class="dien-bien__nd">${esc(d.noi_dung)}</span>
+            <span class="dien-bien__ai">${d.nguoi ? `${esc(NHAN_VAI_DIEN_BIEN[d.vai_tro] || "")} ${esc(d.nguoi)}` : "Hệ thống"}</span>
+          </li>`).join("")}</ol>`
+        : '<p class="hint">Chuyến này chưa có diễn biến nào được ghi lại.</p>';
+    }
+
     // ---------- Khung chi tiết ----------
     function moSheet(html) {
       document.getElementById("sheet-noi-dung").innerHTML = html;
@@ -326,7 +352,7 @@
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") dongSheet(); });
 
     // ---------- Chuyển mục ----------
-    const THU_TU_TAB = ["khach", "hang", "hanh-trinh"];
+    const THU_TU_TAB = ["khach", "hang", "hanh-trinh", "dien-bien"];
     function datThumb(khongChuyen) {
       const khung = document.getElementById("tabs");
       const tab = khung.querySelector(".tab.is-active");
@@ -356,7 +382,7 @@
         t.classList.toggle("is-active", t.dataset.tab === ten);
         t.setAttribute("aria-selected", String(t.dataset.tab === ten));
       });
-      ["khach", "hang", "hanh-trinh"].forEach((k) => (document.getElementById("tab-" + k).hidden = k !== ten));
+      THU_TU_TAB.forEach((k) => (document.getElementById("tab-" + k).hidden = k !== ten));
       datThumb();
       if (truoc !== ten) {   // nội dung mới trượt vào từ phía tab mới (sang phải → vào từ phải)
         const el = document.getElementById("tab-" + ten);
@@ -372,9 +398,9 @@
     // Dùng Pointer Events + `touch-action: pan-y` trên vùng danh sách (phu-xe-pro.css): trình duyệt chỉ giữ cuộn DỌC, cử chỉ ngang giao hẳn cho trang —
     // cách cũ (touchstart/touchend) hay bị trình duyệt "nuốt" khi ngón tay hơi lệch xuống. Chuột kéo ngang trên máy tính cũng dùng được.
     (function () {
-      const THU_TU = ["khach", "hang", "hanh-trinh"];
+      const THU_TU = THU_TU_TAB;
       let bd = null;
-      ["ds-khach", "ds-hang", "ds-hanh-trinh"].forEach((id) => {
+      ["ds-khach", "ds-hang", "ds-hanh-trinh", "ds-dien-bien-khung"].forEach((id) => {
         document.getElementById(id).addEventListener("pointerdown", (e) => {
           if (e.pointerType === "mouse" && e.button !== 0) return;
           if (e.target.closest("input, textarea, select")) return;
@@ -446,6 +472,7 @@
       const lop = { dang_chay: "chip--ok", hoan_thanh: "chip--ok", gap_su_co: "chip--danger", da_huy: "chip--danger", chua_khoi_hanh: "chip--warn" }[c.trang_thai] || "";
       document.getElementById("tieu-de-meta").innerHTML =
         `<span class="chip">${esc(c.bien_so || "Chưa gán xe")}</span>` +
+        (c.xe_chay_thay ? `<span class="chip chip--xe-thay">🔁 Xe thay thế · thay xe ${esc(c.bien_so_xe_goc || "")}</span>` : "") +
         `<span class="chip">${c.chieu === "nguoc" ? "Chiều ngược" : "Chiều xuôi"}</span>` +
         `<span class="chip">Giờ chạy ${esc(gio(c.gio_khoi_hanh))}</span>` +
         `<span class="chip ${lop}">${esc(CHUYEN[c.trang_thai] || c.trang_thai)}</span>` +
@@ -489,6 +516,7 @@
       veKhach();
       veHang();
       veHanhTrinh();
+      veDienBien();
       chonTab(tabHienTai);
     }
 

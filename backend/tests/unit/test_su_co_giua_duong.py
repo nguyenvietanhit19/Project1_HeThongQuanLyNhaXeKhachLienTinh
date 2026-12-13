@@ -34,8 +34,8 @@ def xe(id_, **k):
 
 
 @pytest.fixture
-def gia(monkeypatch, da_gui_thong_bao, dien_bien):
-    kq = {"chuyen": c(), "goi": [], "bao": da_gui_thong_bao, "dien_bien": dien_bien}
+def gia(monkeypatch, da_gui_thong_bao, dien_bien, nhat_ky_dieu_do):
+    kq = {"chuyen": c(), "goi": [], "bao": da_gui_thong_bao, "dien_bien": dien_bien, "nhat_ky": nhat_ky_dieu_do}
     monkeypatch.setattr(sc, "_bay_gio", lambda: BAY_GIO)
     monkeypatch.setattr(dd, "_bay_gio", lambda: BAY_GIO)
     monkeypatch.setattr(dd.phan_cong_repo, "danh_sach_tuyen_cua_dieu_do_vien", lambda _id: [{"id": "t1", "ma": "T1", "ten": "A - B"}])
@@ -89,6 +89,9 @@ def test_huy_chuyen_quay_ve_chi_su_co_khach_quan_va_bat_buoc_ly_do(gia, monkeypa
     assert "3 khách trên xe" in kq["thong_bao"] and "hoàn 100% cho 1 vé" in kq["thong_bao"]
     assert any(b[0] == "kh-9" and "300.000đ" in b[1] and "đúng điểm đã lên" in b[1] for b in gia["bao"])
     assert any(b[0] == "tk-px1" and "Đã quay về xong" in b[1] for b in gia["bao"])
+    nk = gia["nhat_ky"][-1]  # nhật ký điều độ: người hủy + ảnh chụp chi tiết vé hoàn
+    assert nk[0] == "ddv-1" and nk[1] == "huy_chuyen_quay_ve" and nk[4]["ly_do"] == "Sạt lở km 45"
+    assert nk[4]["ve_hoan"][0]["ma_ve"] == "VE1" and nk[4]["tong_tien_hoan"] == 300000
 
 
 def test_doi_nguyen_nhan_bi_chan_khi_da_co_khach_huy_hoan(gia, monkeypatch):
@@ -205,6 +208,7 @@ def test_danh_gia_xe_thay_khac_loai_chi_canh_bao_xe_ban_va_trung_lich_bi_chan(gi
          "gio_khoi_hanh": BAY_GIO + datetime.timedelta(hours=7), "gio_ket_thuc": BAY_GIO + datetime.timedelta(hours=9)},
     ]
     monkeypatch.setattr(sc.repo, "lich_cac_xe", lambda ids, tu: lich)
+    monkeypatch.setattr(sc.repo, "vi_tri_cac_xe", lambda ids, tu, t: {})
     ds = [xe("xe-1"), xe("xe-ok"), xe("xe-khac", loai_xe_id="lx-2", ten_loai_xe="Giường nằm", so_ghe=40), xe("xe-ban"), xe("xe-trung"),
           xe("xe-bt", trang_thai="bao_tri")]
     kq = {x["xe_id"]: x for x in sc._danh_gia_xe_thay(gia["chuyen"], ds, tuong_lai, "xe-1")}
@@ -221,6 +225,7 @@ def test_thay_xe_giua_duong_chuyen_ca_chuyen_sau_cua_xe_hong_va_bao_moi_nguoi(gi
                   "gio_ket_thuc": BAY_GIO + datetime.timedelta(hours=11)}]
     monkeypatch.setattr(sc.repo, "chuyen_chua_chay_cua_xe", lambda xe_id, bo_qua: tuong_lai)
     monkeypatch.setattr(sc.repo, "lich_cac_xe", lambda ids, tu: [])
+    monkeypatch.setattr(sc.repo, "vi_tri_cac_xe", lambda ids, tu, t: {})
     monkeypatch.setattr(sc.dieu_do_repo, "danh_sach_xe_de_chon", lambda: [xe("xe-1"), xe("xe-2", loai_xe_id="lx-2", ten_loai_xe="Giường nằm")])
     goi = {}
 
@@ -282,3 +287,17 @@ def test_phu_xe_gui_tinh_hinh(monkeypatch, da_gui_thong_bao, dien_bien):
     with pytest.raises(GiaTriLoi, match="gặp sự cố"):
         sc.phu_xe_bao_tinh_hinh("c1", "x", "px-1")
 
+
+
+def test_danh_gia_xe_thay_xe_xa_tuyen_bi_chan_va_xe_nhieu_trang_thai_hien_du(gia, monkeypatch):
+    monkeypatch.setattr(sc.repo, "lich_cac_xe", lambda ids, tu: [])
+    monkeypatch.setattr(sc.repo, "vi_tri_cac_xe", lambda ids, tu, t: {
+        "xe-xa": {"ten_diem": "VP số 5", "ten_khu_vuc": "Vinh", "dia_chi": "Trần Hưng Đạo", "tren_tuyen": False},
+        "xe-gan": {"ten_diem": "Mỹ Đình", "ten_khu_vuc": "Hà Nội", "dia_chi": "x", "tren_tuyen": True},
+    })
+    ds = [xe("xe-1"), xe("xe-xa", so_tai_xe_hieu_luc=0, so_phu_xe_hieu_luc=0, loai_xe_id="lx-2", ten_loai_xe="Giường nằm"), xe("xe-gan")]
+    kq = {x["xe_id"]: x for x in sc._danh_gia_xe_thay(gia["chuyen"], ds, [], "xe-1")}
+    xa = kq["xe-xa"]
+    assert not xa["hop_le"] and [t["ma"] for t in xa["trang_thai"]] == ["xa_tuyen", "khac_loai", "thieu_nhan_su"]
+    assert [t["chan"] for t in xa["trang_thai"]] == [True, False, False] and xa["vi_tri"]["ten_khu_vuc"] == "Vinh"
+    assert kq["xe-gan"]["hop_le"] and kq["xe-gan"]["trang_thai"] == []
