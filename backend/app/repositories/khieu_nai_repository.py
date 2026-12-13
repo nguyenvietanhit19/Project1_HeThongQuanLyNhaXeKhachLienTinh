@@ -33,12 +33,14 @@ SELECT_KHIEU_NAI = """
         d.gia_cuoc AS cuoc_don,
         dn.ten AS ten_diem_nhan,
         nv.ho_ten AS ten_nhan_vien_lap,
-        kt.ho_ten AS ten_ke_toan_chi
+        kt.ho_ten AS ten_ke_toan_chi,
+        ck.ho_ten AS ten_nguoi_dang_chuyen
     FROM khieu_nai_don_hang k
     JOIN don_hang d ON d.id = k.don_hang_id
     LEFT JOIN diem_don_tra dn ON dn.id = d.diem_nhan_id
     LEFT JOIN nguoi_dung nv ON nv.id = k.nhan_vien_lap_id
     LEFT JOIN nguoi_dung kt ON kt.id = k.ke_toan_chi_id
+    LEFT JOIN nguoi_dung ck ON ck.id = k.dang_chuyen_khoan_boi
 """
 
 
@@ -127,14 +129,51 @@ def _doi_trang_thai(sql_update: str, tham_so: tuple, hanh_dong: str, ghi_chu: st
 
 
 def da_chi(khieu_nai_id: str, ke_toan_id: str, ma_giao_dich: str) -> dict | None:
+    """Chỉ người đang chuyển khoản (đã bấm "Bắt đầu chuyển khoản") mới xác nhận đã chi được."""
     return _doi_trang_thai(
         """
         UPDATE khieu_nai_don_hang
-        SET trang_thai = 'hoan_tat', ke_toan_chi_id = %s, thoi_gian_chi = now(), ma_giao_dich_chi = %s
-        WHERE id = %s AND trang_thai = 'cho_chi'
+        SET trang_thai = 'hoan_tat', ke_toan_chi_id = %s, thoi_gian_chi = now(), ma_giao_dich_chi = %s,
+            dang_chuyen_khoan_boi = NULL, dang_chuyen_khoan_luc = NULL
+        WHERE id = %s AND trang_thai = 'cho_chi' AND dang_chuyen_khoan_boi = %s
         RETURNING don_hang_id
         """,
-        (ke_toan_id, ma_giao_dich, khieu_nai_id), "da_chi", f"Mã giao dịch: {ma_giao_dich}", ke_toan_id, khieu_nai_id,
+        (ke_toan_id, ma_giao_dich, khieu_nai_id, ke_toan_id), "da_chi", f"Mã giao dịch: {ma_giao_dich}", ke_toan_id, khieu_nai_id,
+    )
+
+
+def _cap_nhat_1_dong(sql: str, tham_so: tuple) -> bool:
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(sql, tham_so)
+            ok = cur.rowcount == 1
+        conn.commit()
+        return ok
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        release_connection(conn)
+
+
+def bat_dau_chuyen_khoan(khieu_nai_id: str, ke_toan_id: str, nhan_thay: bool) -> bool:
+    """Đánh dấu kế toán đang chuyển khoản; người khác đang chuyển thì chỉ được khi `nhan_thay`. Bấm lại: giữ giờ bắt đầu."""
+    return _cap_nhat_1_dong(
+        """UPDATE khieu_nai_don_hang
+           SET dang_chuyen_khoan_luc = CASE WHEN dang_chuyen_khoan_boi = %s THEN dang_chuyen_khoan_luc ELSE now() END,
+               dang_chuyen_khoan_boi = %s
+           WHERE id = %s AND trang_thai = 'cho_chi'
+             AND (dang_chuyen_khoan_boi IS NULL OR dang_chuyen_khoan_boi = %s OR %s)""",
+        (ke_toan_id, ke_toan_id, khieu_nai_id, ke_toan_id, nhan_thay),
+    )
+
+
+def thoi_chuyen_khoan(khieu_nai_id: str, ke_toan_id: str) -> bool:
+    return _cap_nhat_1_dong(
+        """UPDATE khieu_nai_don_hang SET dang_chuyen_khoan_boi = NULL, dang_chuyen_khoan_luc = NULL
+           WHERE id = %s AND trang_thai = 'cho_chi' AND dang_chuyen_khoan_boi = %s""",
+        (khieu_nai_id, ke_toan_id),
     )
 
 
@@ -172,13 +211,15 @@ def lich_su_theo_don(don_hang_id: str) -> list[dict]:
 
 
 def danh_sach(trang_thai: str | None, gioi_han: int = 200) -> list[dict]:
-    """Danh sách biên bản (quản lý / kế toán): lọc theo trạng thái; lập sớm nhất lên trước (khoản chờ chi lâu nhất)."""
+    """Danh sách biên bản (quản lý / kế toán): lọc theo trạng thái; lập sớm nhất lên trước (khoản chờ chi lâu nhất),
+    riêng biên bản đã chi (`hoan_tat`) thì vừa chi lên trước."""
     dieu_kien = "WHERE k.trang_thai = %s" if trang_thai else ""
     tham_so: tuple = (trang_thai, gioi_han) if trang_thai else (gioi_han,)
     conn = get_connection()
     try:
         with conn.cursor() as cur:
-            cur.execute(f"{SELECT_KHIEU_NAI} {dieu_kien} ORDER BY k.thoi_gian_lap ASC LIMIT %s", tham_so)
+            thu_tu = "k.thoi_gian_chi DESC NULLS LAST" if trang_thai == "hoan_tat" else "k.thoi_gian_lap ASC"
+            cur.execute(f"{SELECT_KHIEU_NAI} {dieu_kien} ORDER BY {thu_tu} LIMIT %s", tham_so)
             return _thanh_danh_sach_dict(cur, cur.fetchall())
     finally:
         release_connection(conn)

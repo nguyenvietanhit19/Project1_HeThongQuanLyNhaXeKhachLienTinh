@@ -81,6 +81,13 @@ class KhieuNaiResponse(BaseModel):
     ten_ke_toan_chi: str | None = None
     thoi_gian_chi: datetime | None = None
     ma_giao_dich_chi: str | None = None
+    dang_chuyen_khoan_boi: str | None = None  # kế toán đã bấm "Bắt đầu chuyển khoản" (chưa xác nhận đã chi)
+    dang_chuyen_khoan_luc: datetime | None = None
+    ten_nguoi_dang_chuyen: str | None = None
+
+
+class BatDauChuyenKhoanRequest(BaseModel):
+    nhan_thay: bool = False  # người khác đang chuyển mà mình nhận làm thay (đã hỏi lại người đó)
 
 
 class LichSuKhieuNaiResponse(BaseModel):

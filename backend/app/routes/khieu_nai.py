@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, Query, status
 from app.middleware.auth_middleware import NguoiDungHienTai, yeu_cau_vai_tro
 from app.schemas.don_hang_schema import DonHangResponse
 from app.schemas.khieu_nai_schema import (
+    BatDauChuyenKhoanRequest,
     DaChiKhieuNaiRequest,
     KhieuNaiDonResponse,
     KhieuNaiResponse,
@@ -62,6 +63,23 @@ def ghi_khong_du_dieu_kien(don_hang_id: UUID, du_lieu: KhongDuDieuKienRequest, n
 @router.get("/khieu-nai", response_model=list[KhieuNaiResponse])
 def danh_sach_khieu_nai(nguoi_dung: QuyenXemDanhSach, trang_thai: Annotated[TrangThaiKhieuNai | None, Query()] = None):
     return khieu_nai_service.danh_sach(trang_thai)
+
+
+@router.get("/khieu-nai/{khieu_nai_id}/chi-tiet")
+def chi_tiet_bien_ban(khieu_nai_id: UUID, nguoi_dung: QuyenXemDanhSach):
+    """Biên bản + thông tin đơn (xem / in biên bản) + nhật ký khiếu nại của đơn — trang Chi bồi thường của kế toán."""
+    return khieu_nai_service.chi_tiet_bien_ban(str(khieu_nai_id), nguoi_dung.id)
+
+
+@router.post("/khieu-nai/{khieu_nai_id}/bat-dau-chuyen-khoan", response_model=KhieuNaiResponse)
+def bat_dau_chuyen_khoan(khieu_nai_id: UUID, du_lieu: BatDauChuyenKhoanRequest, nguoi_dung: QuyenKeToan):
+    """Kế toán đánh dấu mình đang chuyển khoản biên bản này (trước khi tự chuyển tiền ngoài hệ thống)."""
+    return khieu_nai_service.bat_dau_chuyen_khoan(str(khieu_nai_id), nguoi_dung.id, du_lieu.nhan_thay)
+
+
+@router.post("/khieu-nai/{khieu_nai_id}/thoi-chuyen-khoan", response_model=KhieuNaiResponse)
+def thoi_chuyen_khoan(khieu_nai_id: UUID, nguoi_dung: QuyenKeToan):
+    return khieu_nai_service.thoi_chuyen_khoan(str(khieu_nai_id), nguoi_dung.id)
 
 
 @router.post("/khieu-nai/{khieu_nai_id}/da-chi", response_model=KhieuNaiResponse)
