@@ -7,7 +7,7 @@
 <title>GoBus — Đặt vé xe khách liên tỉnh</title>
 <meta name="description" content="Tìm chuyến xe khách liên tỉnh GoBus theo điểm đi, điểm đến và ngày — xem giờ chạy, giá vé và sơ đồ ghế, không cần đăng nhập." />
 <link rel="stylesheet" href="/shared/design-tokens.css" />
-<link rel="stylesheet" href="/khach-hang/trang-chu.css" />
+<link rel="stylesheet" href="/khach-hang/trang-chu.css?v=2" />
 </head>
 <body class="tc-trang">
   <header class="tc-nav" id="tc-nav-goc"></header>
@@ -64,7 +64,20 @@
     </form>
   </section>
 
-  <main class="tc-noi-dung"></main>
+  <main class="tc-noi-dung">
+    <section class="tc-pho-bien" id="tc-pho-bien" aria-labelledby="tc-pho-bien-tieu-de" hidden>
+      <h2 id="tc-pho-bien-tieu-de">Tuyến đường phổ biến</h2>
+      <div class="tc-pho-bien__khung">
+        <button type="button" class="tc-pho-bien__cuon tc-pho-bien__cuon--trai" id="tc-pho-bien-truoc" aria-label="Xem tuyến trước" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <div class="tc-pho-bien__day" id="tc-pho-bien-day"></div>
+        <button type="button" class="tc-pho-bien__cuon tc-pho-bien__cuon--phai" id="tc-pho-bien-sau" aria-label="Xem tuyến tiếp theo" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+        </button>
+      </div>
+    </section>
+  </main>
 
   <footer class="tc-chan" id="tc-chan-goc"></footer>
 
@@ -87,6 +100,6 @@
   <script src="/khach-hang/tien-ich-ngay.js"></script>
   <script src="/khach-hang/o-tim-kiem.js"></script>
   <script src="/khach-hang/dat-ve.js"></script>
-  <script src="/khach-hang/trang-chu.js"></script>
+  <script src="/khach-hang/trang-chu.js?v=2"></script>
 </body>
 </html>
