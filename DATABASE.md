@@ -687,6 +687,35 @@ Tín hiệu **không chứa dữ liệu** (chỉ id chủ đề) nên không c�
 
 ---
 
+### 6.5. `tuyen_pho_bien` *(migration `20261215_1000`, chốt 15/12/2026)*
+
+Thẻ "Tuyến đường phổ biến" trên trang chủ khách hàng, quản lý cấu hình ở trang "Giao diện khách hàng" (`NGHIEP_VU.md` mục 8.7 ý 1f).
+
+| Cột | Kiểu | Ghi chú |
+|---|---|---|
+| `id` | UUID PK | |
+| `tuyen_id` | UUID FK → `tuyen` | Tuyến lấy chặng — dùng để biết thẻ còn hợp lệ không (2 khu vực còn trên tuyến, khu vực đi còn văn phòng trên tuyến) |
+| `khu_vuc_di_id`, `khu_vuc_den_id` | UUID FK → `khu_vuc` | Chặng của thẻ (có thể là chặng con / chiều ngược của tuyến). CHECK khác nhau; **UNIQUE (đi, đến)**: mỗi chặng 1 thẻ |
+| `gia_tu` | NUMERIC(12,0) | > 0, do quản lý nhập (gợi ý = giá gốc của chặng trong bộ giá hiện hành) — chỉ để hiển thị, không dùng tính tiền |
+| `gia_goc_gach` | NUMERIC(12,0) NULL | Giá gạch ngang, CHECK > `gia_tu` |
+| `anh_public_id` | TEXT | `public_id` ảnh **công khai** trên Cloudinary (delivery `upload`); URL dựng lúc trả về |
+| `thu_tu` | INTEGER | Thứ tự hiển thị (nhỏ trước); thẻ mới vào cuối, đổi chỗ thì đánh số lại 1..n |
+| `dang_hien` | BOOLEAN | `false` = khách không thấy |
+| `ngay_tao` | TIMESTAMPTZ | |
+
+### 6.6. `cau_hinh_he_thong` *(migration `20261215_1100`, chốt 15/12/2026)*
+
+Cấu hình chung do quản lý sửa, dạng khóa → giá trị (mỗi khóa 1 dòng). Khóa nào hợp lệ, kiểm tra giá trị ra sao do backend quy định (`services/cau_hinh_service.py`); thiếu dòng thì dùng giá trị mặc định trong code.
+
+| Cột | Kiểu | Ghi chú |
+|---|---|---|
+| `khoa` | TEXT PK | Hiện chỉ có `hotline` — hotline **chung** của nhà xe (8–11 chữ số), khác hotline từng văn phòng `diem_don_tra.sdt_lien_he`. Migration tạo sẵn dòng `hotline = 0123459999` (số gán cứng trước đây) |
+| `gia_tri` | TEXT | |
+| `nguoi_sua_id` | UUID NULL FK → `nguoi_dung` | Quản lý sửa lần cuối (NULL = giá trị tạo sẵn) |
+| `thoi_gian_sua` | TIMESTAMPTZ | |
+
+Đọc công khai: `GET /cau-hinh/cong-khai` (không lộ người sửa); quản lý: `GET /quan-ly/cau-hinh`, `PUT /quan-ly/cau-hinh/hotline`.
+
 ## 7. Các giá trị tính động — cố ý không lưu thành cột/bảng riêng
 
 Nhất quán với nguyên tắc "tính động qua query, không cache số liệu" — tránh rủi ro lệch với dữ liệu gốc:
@@ -743,13 +772,20 @@ diem_don_tra 1──N ve (diem_don_id), diem_don_tra 1──N ve (diem_tra_id)
 nguoi_dung(khach_hang) 0──N ve
 
 ve 1──1 lich_su_hoan_tien
-nguoi_dung 0──N lich_su_hoan_tien (nhan_vien_xu_ly_id)
+nguoi_dung 0──N lich_su_hoan_tien (nhan_vien_xu_ly_id, dang_chuyen_khoan_boi, tai_khoan_nhap_boi)
+lich_su_hoan_tien 1──N cuoc_goi_hoan_tien N──1 nguoi_dung (nguoi_id — kế toán gọi)
 
 tuyen 1──N don_hang        (tuyen_id — chọn lúc nhận hàng)
 chuyen_xe 0──N don_hang    (chuyen_id — nullable, chỉ gán lúc phụ xe chọn xếp lên xe, mục 10.2)
 diem_don_tra 1──N don_hang (diem_gui_id), diem_don_tra 1──N don_hang (diem_nhan_id)
 loai_hang 1──N don_hang
 nguoi_dung 1──N don_hang (nhan_vien_gui_id)
+don_hang 1──N khieu_nai_don_hang      (biên bản khiếu nại; nguoi_dung 0──N khieu_nai_don_hang qua nhan_vien_lap_id, ke_toan_chi_id, dang_chuyen_khoan_boi)
+don_hang 1──N lich_su_khieu_nai_don
+
+tuyen 1──N tuyen_pho_bien             (thẻ tuyến phổ biến trên trang chủ khách hàng)
+khu_vuc 1──N tuyen_pho_bien (khu_vuc_di_id), khu_vuc 1──N tuyen_pho_bien (khu_vuc_den_id)
+nguoi_dung(quan_ly) 0──N cau_hinh_he_thong (nguoi_sua_id)
 
 nguoi_dung 1──N thong_bao
 ve 0──N thong_bao
@@ -768,7 +804,7 @@ nguoi_dung(quan_ly_nhan_su) 1──N nhat_ky_quan_ly_nhan_su
 - **Cơ chế "đặt cọc" cho lô nhiều vé** (`NGHIEP_VU.md` mục 3.4): khi lô >600.000đ chưa đủ số vé `la_ve_dat_coc` được thanh toán trong 5 phút, toàn bộ lô (cùng `ma_dat_cho`) phải chuyển `het_han` — đây là logic Service quét theo `ma_dat_cho`, không có constraint DB nào diễn tả trực tiếp được, cần test kỹ ở tầng integration test.
 - **Cơ chế "hoãn" chuyến (`chuyen_xe.dang_hoan`) + ngưỡng cảnh báo 6 tiếng** (`NGHIEP_VU.md` mục 3.3): việc bật/tắt `dang_hoan` (không dời `gio_khoi_hanh`, lý do lưu ở `ly_do_hoan`), và mở quyền hủy-hoàn-100% cho vé `da_thanh_toan` (UC-41) đều là logic Service, không phải constraint DB — đặc biệt lưu ý chuyến **không bao giờ** được phép tự động chuyển `da_huy` chỉ vì hết xe thay thế, kể cả khi vượt ngưỡng cảnh báo. Có **2 đường bật cờ `dang_hoan`** cần cài đặt riêng: điều độ viên bật thủ công (UC-20, xe đã gán rồi hỏng) và job định kỳ tự bật (UC-44 ⏱, chưa từng gán được xe mà đã tới `gio_khoi_hanh`) — job UC-44 nên gộp chung vào đúng `jobs/quet_het_han.py` (`ARCHITECTURE.md` mục 5), quét `chuyen_xe` có `xe_id IS NULL AND gio_khoi_hanh <= now() AND trang_thai = 'chua_khoi_hanh'`.
 - **Xử lý sự cố giữa đường theo `chuyen_xe.loai_su_co`** (`NGHIEP_VU.md` mục 3.3/4/7, UC-19, chốt lại 07/12/2026): phụ xe chỉ báo khi xe không tự đi tiếp được (sự cố nhỏ: "Báo trễ", không đổi trạng thái); **không có ngưỡng nào tự động đổi trạng thái hay hoàn tiền**. `loi_nha_xe`: từ khi xe dừng (`gio_bat_dau_su_co`) đủ **2 tiếng**, khách (chưa lên xe hoặc đang trên xe) được hủy vé nhận hoàn 100% — vé `da_huy` + `lich_su_hoan_tien` `loi_nha_xe_giua_duong`; chưa đủ 2 tiếng khách tự xuống thì `da_xuong_xe`, không hoàn; khách chờ tiếp không hoàn. `loi_khach_quan`: không hoàn, khách tự xuống `da_xuong_xe`; điều độ viên xác nhận không thể tiếp tục → chuyến `da_huy` + `quay_ve_tu_luc`, hoàn 100% vé chưa tới nơi ngay (`bat_kha_khang_khong_hoan_thanh`), vé chưa lên → `da_huy`, vé đang trên xe giữ `da_len_xe` tới khi phụ xe trả về điểm đã lên (→ `da_huy`), đơn đang trên xe trả về văn phòng gửi → `cho_van_chuyen`, `chuyen_id = NULL`; phụ xe xác nhận `quay_ve_xong_luc` khi hết khách / hàng. Không đổi nguyên nhân sự cố được nữa khi đã có vé được hoàn vì sự cố. Mỗi sự cố chỉ điều xe thay 1 lần (`gio_dieu_xe_thay`).
-- **Chuyển khoản thủ công của `ke_toan` (UC-22) chỉ ghi nhận kết quả, không tích hợp ngân hàng**: hệ thống không có API/webhook nào với ngân hàng cho bước này (khác VNPay dùng cho thanh toán/hoàn tự động) — `ke_toan` tự chuyển khoản ngoài hệ thống rồi mới quay lại nhập `so_tai_khoan_nhan`/`ten_ngan_hang_nhan`/`ten_chu_tai_khoan_nhan` và đánh dấu `trang_thai = 'da_hoan_chuyen_khoan_thu_cong'` — chỉ để lưu vết đối soát, hệ thống không tự động xác minh các thông tin này đúng hay không.
+- **Chuyển khoản thủ công của `ke_toan` (UC-22) chỉ ghi nhận kết quả, không tích hợp ngân hàng**: hệ thống không có API/webhook nào với ngân hàng cho bước này (khác VNPay dùng cho thanh toán/hoàn tự động). Trình tự (chốt 14/12/2026): kế toán **lưu trước** `so_tai_khoan_nhan`/`ten_ngan_hang_nhan`/`ten_chu_tai_khoan_nhan` khi khách đọc qua điện thoại (`tai_khoan_nhap_boi/_luc`) → bấm "Bắt đầu chuyển khoản" (`dang_chuyen_khoan_boi/_luc`, chặn kế toán khác) → tự chuyển khoản ngoài hệ thống → nhập mã giao dịch và đánh dấu `trang_thai = 'da_hoan_chuyen_khoan_thu_cong'` — chỉ để lưu vết đối soát, hệ thống không tự động xác minh các thông tin này đúng hay không.
 - **Phân quyền đọc `lich_su_hoan_tien`**: các cột `so_tai_khoan_nhan`/`ten_ngan_hang_nhan`/`ten_chu_tai_khoan_nhan` là dữ liệu nhạy cảm — chỉ `ke_toan`/`quan_ly` đọc được, các vai trò khác (kể cả nhân viên quầy vé tra cứu tình trạng hoàn tiền, mục 8.4 `NGHIEP_VU.md`) chỉ thấy `trang_thai`/`thoi_gian_hoan_xong`, không thấy thông tin tài khoản.
 - **Phân quyền đọc hồ sơ nhân sự**: `nhan_su_van_hanh.so_cccd`, `ngay_sinh` và `giay_to_nhan_su` (số giấy tờ, ảnh) là dữ liệu nhạy cảm — chỉ `quan_ly_nhan_su`/`quan_ly` đọc được; ảnh phát qua URL có chữ ký, không lưu URL cố định.
 - **Ngưỡng cảnh báo giấy tờ (mặc định 30 ngày, UC-49)**: hệ thống chưa có bảng cấu hình tham số, tạm để hằng số trong `backend/app/config.py`.
