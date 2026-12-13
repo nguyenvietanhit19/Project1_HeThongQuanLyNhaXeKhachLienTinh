@@ -7,7 +7,7 @@ nhận fixture này làm tham số và đọc danh sách.
 
 import pytest
 
-from app.repositories import chuyen_xe_repository, su_kien_chuyen_repository
+from app.repositories import chuyen_xe_repository, nhat_ky_dieu_do_repository, su_kien_chuyen_repository
 from app.services import thong_bao_khach_service
 
 
@@ -36,4 +36,12 @@ def xe_dang_ban(monkeypatch):
     ds: list[dict] = []
     monkeypatch.setattr(chuyen_xe_repository, "chuyen_khac_dang_giu_xe",
                         lambda xe_ids, bo_qua=None: [b for b in ds if str(b.get("xe_chay_id")) in {str(x) for x in xe_ids} and str(b["id"]) != str(bo_qua)])
+    return ds
+
+
+@pytest.fixture(autouse=True)
+def nhat_ky_dieu_do(monkeypatch):
+    """Nhật ký điều độ không ghi DB thật: danh sách các lần ghi (nguoi_id, hanh_dong, chuyen_ids, noi_dung, chi_tiet)."""
+    ds: list[tuple] = []
+    monkeypatch.setattr(nhat_ky_dieu_do_repository, "ghi", lambda nguoi, hd, ids, nd, ct=None: ds.append((nguoi, hd, list(ids), nd, ct)) or len(ids))
     return ds
