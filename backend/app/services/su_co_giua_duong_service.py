@@ -444,7 +444,8 @@ def bao_cac_vai_tro_khi_huy(c: dict, nguoi_huy_id: str, quay_ve: bool, ly_do: st
             tien_cho = sum(int(v.get("gia") or 0) for v in hoan)
             _gui_an_toan(nguoi_dung_repo.danh_sach_id_theo_vai_tro("ke_toan", chi_dang_hoat_dong=True),
                          f"{ten_chuyen} bị hủy do bất khả kháng ({ly_do}): {cho_ke_toan} vé chờ hoàn tiền thủ công"
-                         f"{'' if so_vnpay else f', tổng {_tien(tien_cho)}'} — lý do hoàn: bất khả kháng không hoàn thành chuyến.")
+                         f"{'' if so_vnpay else f', tổng {_tien(tien_cho)}'} — lý do hoàn: bất khả kháng không hoàn thành chuyến.",
+                         "/nhan-vien/ke-toan/hoan-tien.html")
 
         # 4) Gửi hàng: văn phòng NHẬN (đơn sẽ không tới); hủy giữa đường thì cả văn phòng GỬI (hàng được chở về)
         if don:

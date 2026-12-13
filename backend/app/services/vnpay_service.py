@@ -184,15 +184,18 @@ def hoan_tien_toan_phan(
     ma_giao_dich_cong: str,
     nguoi_tao: str,
     ip: str = "127.0.0.1",
+    mot_phan: bool = False,
 ) -> dict | None:
-    """Gửi yêu cầu hoàn toàn phần qua Merchant API VNPay; None nếu không xác minh được phản hồi."""
+    """Gửi yêu cầu hoàn qua Merchant API VNPay; None nếu không xác minh được phản hồi.
+    `mot_phan=True`: hoàn một phần (loại 03) — 1 vé trong giao dịch cả lượt đặt nhiều vé; mặc định hoàn toàn phần (02).
+    Phản hồi lỗi có chữ ký đúng (VD 91 không thấy giao dịch, 94 trùng yêu cầu) vẫn được trả về để báo lý do."""
     bay_gio = datetime.datetime.now(datetime.timezone.utc)
     params = {
         "vnp_RequestId": uuid.uuid4().hex,
         "vnp_Version": "2.1.0",
         "vnp_Command": "refund",
         "vnp_TmnCode": VNPAY_TMN_CODE,
-        "vnp_TransactionType": "02",
+        "vnp_TransactionType": "03" if mot_phan else "02",
         "vnp_TxnRef": ma_tham_chieu,
         "vnp_Amount": int(so_tien) * 100,
         "vnp_TransactionNo": ma_giao_dich_cong or "0",
@@ -236,6 +239,8 @@ def hoan_tien_toan_phan(
     if not actual or not hmac.compare_digest(expected.lower(), actual.lower()):
         logger.error("VNPay refund response signature mismatch for reference %s", ma_tham_chieu)
         return None
+    if result.get("vnp_ResponseCode") != "00":
+        return result
     try:
         amount = int(result.get("vnp_Amount", 0))
     except (TypeError, ValueError):
