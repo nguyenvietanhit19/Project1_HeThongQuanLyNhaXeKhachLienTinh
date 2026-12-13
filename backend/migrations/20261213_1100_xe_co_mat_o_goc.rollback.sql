@@ -1,0 +1,1 @@
+ALTER TABLE xe DROP COLUMN IF EXISTS co_mat_o_goc_tu;

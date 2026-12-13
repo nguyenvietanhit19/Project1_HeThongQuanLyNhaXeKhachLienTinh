@@ -8,7 +8,6 @@ from decimal import Decimal
 import psycopg2.errors
 
 from app.repositories import dia_diem_repository as dia_diem_repo
-from app.repositories import nguoi_dung_repository as nguoi_dung_repo
 from app.repositories import thong_bao_repository as thong_bao_repo
 from app.repositories import xe_repository as repo
 from app.services.websocket_manager import broadcast_sync
@@ -140,13 +139,16 @@ def sua_xe(xe_id: str, bien_so: str, loai_xe_id: str, diem_goc_id: str, tuyen_id
     except psycopg2.errors.UniqueViolation:
         raise GiaTriLoi(f'Đã tồn tại xe có biển số "{bien_so}"')
 
-    # Xe sửa xong (bao_tri -> hoat_dong) mà đang có chuyến được xe khác chạy thay:
-    # nhắc điều độ viên xem lại để gán lại xe gốc nếu phù hợp (UC-34, UC-40).
-    if xe_cu["trang_thai"] == "bao_tri" and trang_thai == "hoat_dong":
+    # Xe hoạt động lại (sửa xong — chốt 13/12/2026): coi như xe đã về văn phòng gốc từ lúc này (vị trí khi gán / trả về xe gốc).
+    # Đang có chuyến được xe khác chạy thay thì báo điều độ viên phụ trách các tuyến đó để trả về xe gốc (UC-34, UC-40);
+    # trang Điều hành cũng nhắc ở chu trình xuất phát từ văn phòng gốc.
+    if xe_cu["trang_thai"] != "hoat_dong" and trang_thai == "hoat_dong":
+        repo.danh_dau_co_mat_o_goc(xe_id)
         so_chuyen = repo.dem_chuyen_dang_chay_thay(xe_id)
         if so_chuyen:
-            noi_dung = f"Xe {bien_so} đã sửa xong, đang có {so_chuyen} chuyến do xe khác chạy thay — hãy xem lại để gán lại xe gốc nếu phù hợp."
-            for dieu_do_vien_id in nguoi_dung_repo.danh_sach_id_theo_vai_tro("dieu_do_vien"):
+            noi_dung = (f"Xe {bien_so} đã sửa xong, đang ở văn phòng gốc {xe_cu.get('ten_diem_goc') or ''} — còn {so_chuyen} chuyến do xe khác "
+                        "chạy thay: trả về xe gốc ở chu trình xuất phát từ văn phòng gốc.")
+            for dieu_do_vien_id in repo.dieu_do_vien_cua_chuyen_chay_thay(xe_id):
                 thong_bao_repo.tao(dieu_do_vien_id, noi_dung)
                 broadcast_sync(dieu_do_vien_id, noi_dung)
 

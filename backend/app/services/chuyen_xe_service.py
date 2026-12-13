@@ -357,6 +357,9 @@ def xac_nhan_toi_diem(chuyen_id: str, diem_don_tra_id: str, nguoi_dung_id: str) 
     da_hoan_thanh = diem_don_tra_id == diem_cuoi_tuyen
     if da_hoan_thanh:
         chuyen_xe_repo.cap_nhat_hoan_thanh(chuyen_id)
+        # Xe chạy thay xong chuyến chạy thay cuối cùng, không còn chuyến được gán → tự chạy về văn phòng gốc (13/12/2026)
+        from app.services import xe_ve_goc_service  # import muộn: xe_ve_goc_service → dieu_do_repository, tránh nạp vòng
+        xe_ve_goc_service.sau_khi_hoan_thanh_chuyen(chuyen)
 
     # mục 8.2 điểm 5 — cập nhật ETA cho khách đang chờ đón ở các điểm PHÍA
     # SAU điểm vừa xác nhận (không phải toàn bộ khách trên chuyến).
