@@ -31,7 +31,18 @@ const LY_DO_HOAN = {
   loi_nha_xe_giua_duong: "Lỗi nhà xe giữa đường",
   hoan_truoc_gio_chay: "Khách hủy trước giờ chạy",
   tu_dong_hoan_qua_3_tieng: "Tự động hoàn (hoãn quá 3 tiếng)",
+  thanh_toan_khong_ghi_nhan: "Thanh toán không ghi nhận được",
 };
+const KET_QUA_GOI = { khong_nghe_may: "Không nghe máy", hen_goi_lai: "Hẹn gọi lại", da_lay_tai_khoan: "Đã lấy được tài khoản" };
+
+/** Khoản hoàn vé đang chờ đang ở bước nào bên kế toán: [chữ, mức màu]. */
+function tienDoHoan(r) {
+  if (r.ten_nguoi_dang_chuyen) return [`${r.ten_nguoi_dang_chuyen} đang chuyển khoản`, "dang"];
+  if (r.co_tai_khoan_nhan) return ["Đã có tài khoản, chờ chuyển", "tot"];
+  if (r.cuoc_goi_ket_qua === "hen_goi_lai") return [`Hẹn gọi lại ${gioVN(r.cuoc_goi_hen_luc)}`, "canh"];
+  if (r.cuoc_goi_ket_qua) return [KET_QUA_GOI[r.cuoc_goi_ket_qua] || r.cuoc_goi_ket_qua, r.cuoc_goi_ket_qua === "khong_nghe_may" ? "nguy" : "tot"];
+  return ["Chưa gọi khách", "xam"];
+}
 const TRANG_THAI_CHUYEN = {
   chua_khoi_hanh: "Chưa khởi hành", dang_chay: "Đang chạy", gap_su_co: "Gặp sự cố", hoan_thanh: "Hoàn thành", da_huy: "Đã hủy",
 };
@@ -139,6 +150,93 @@ function kyDangXem() {
 }
 
 // ===================================================================================================================
+// Giải thích từng mục (dấu "?" — rê chuột hoặc Tab tới để đọc). Tra theo đúng nhãn thẻ số / tiêu đề khối.
+// ===================================================================================================================
+const SO_SANH = " Mũi tên so với kỳ trước cùng số ngày.";
+const GIAI_THICH = {
+  // --- Thẻ số ---
+  "Doanh thu thuần": "= Tiền vé + Cước gửi hàng − Tiền hoàn. Tiền hoàn gồm hoàn vé và hoàn cước hàng (hủy đơn, phần hoàn 100% cước trong biên bản khiếu nại); tiền đền bù khiếu nại không trừ ở đây." + SO_SANH,
+  "Tiền vé": "Tiền vé đã thu trong kỳ, tính theo ngày khách trả tiền (không phải ngày đặt hay ngày đi). Vé đặt chưa trả tiền chưa được tính." + SO_SANH,
+  "Cước gửi hàng": "Cước gửi hàng đã thu trong kỳ, tính theo ngày thu tiền: đơn trả trước tính lúc nhận gửi, đơn người nhận trả tính lúc giao hàng." + SO_SANH,
+  "Cước đã thu": "Cước gửi hàng đã thu trong kỳ, tính theo ngày thu tiền: đơn trả trước tính lúc nhận gửi, đơn người nhận trả tính lúc giao hàng." + SO_SANH,
+  "Tỷ lệ lấp đầy": "= Số ghế đã bán ÷ Tổng số ghế, chỉ tính các chuyến đã chạy (hoàn thành, đang chạy, gặp sự cố) khởi hành trong kỳ. Mỗi ghế chỉ đếm một lần dù bán nhiều chặng." + SO_SANH,
+  "Chuyến đã chạy": "Số chuyến đã xuất bến có giờ khởi hành trong kỳ: hoàn thành, đang chạy hoặc gặp sự cố trên đường. Chuyến bị hủy không tính." + SO_SANH,
+  "Tiền hoàn": "Tổng tiền phải hoàn trong kỳ: hoàn vé (tính lúc xác định được hoàn, kể cả khoản kế toán chưa chuyển xong) + hoàn cước hàng (hủy đơn, phần hoàn cước trong biên bản khiếu nại). Giảm là tốt." + SO_SANH,
+  "Giá vé trung bình": "= Tiền vé ÷ Số vé đã thu tiền trong kỳ." + SO_SANH,
+  "Tổng số chuyến": "Mọi chuyến có giờ khởi hành trong kỳ, gồm cả chuyến chưa chạy và chuyến bị hủy." + SO_SANH,
+  "Đã chạy": "Số chuyến đã xuất bến trong kỳ (hoàn thành, đang chạy, gặp sự cố trên đường)." + SO_SANH,
+  "Xuất phát đúng giờ": "Tỷ lệ chuyến xuất bến muộn không quá 15 phút so với giờ khởi hành, trong các chuyến đã xác nhận xuất phát. Dòng dưới là số phút trễ trung bình." + SO_SANH,
+  "Bị hủy": "Số chuyến khởi hành trong kỳ đã bị hủy (trước giờ chạy). Giảm là tốt." + SO_SANH,
+  "Gặp sự cố": "Số chuyến khởi hành trong kỳ có ghi nhận sự cố, chia theo lỗi do nhà xe hay do nguyên nhân khách quan. Giảm là tốt." + SO_SANH,
+  "Vé đã đặt": "Mọi vé được tạo trong kỳ, tính theo ngày đặt — kể cả vé sau đó bị hủy hoặc hết hạn giữ chỗ. Một lượt đặt có thể gồm nhiều vé." + SO_SANH,
+  "Vé đã bán": "Vé đặt trong kỳ và đã trả tiền: đã thanh toán, đã lên xe, đã xuống xe, hoặc khách không đến nhưng đã trả tiền. Dòng dưới là tổng giá trị." + SO_SANH,
+  "Tỷ lệ hủy / hết hạn": "= (Vé bị hủy + Vé hết hạn giữ chỗ vì không thanh toán) ÷ Vé đã đặt trong kỳ. Giảm là tốt." + SO_SANH,
+  "Tỷ lệ không đến": "= Vé khách không đến ÷ (Vé đã lên xe + đã xuống xe + không đến). Giảm là tốt." + SO_SANH,
+  "Khách đặt vé": "Số khách khác nhau có vé đã bán trong kỳ (theo tài khoản, hoặc theo số điện thoại nếu mua tại quầy / hotline). Dòng dưới: số tài khoản khách đăng ký mới trong kỳ." + SO_SANH,
+  "Đơn nhận gửi": "Số đơn tiếp nhận trong kỳ, tính theo ngày tạo đơn (kể cả đơn bị hủy sau đó). Dòng dưới: tổng khối lượng và số đơn người nhận trả cước." + SO_SANH,
+  "Đã giao": "Số đơn giao xong cho người nhận trong kỳ, tính theo ngày giao. Dòng dưới: thời gian trung bình từ lúc nhận gửi tới lúc giao." + SO_SANH,
+  "Đơn bị hủy": "Số đơn bị hủy trong kỳ, tính theo ngày hủy. Dòng dưới: tiền cước đã hoàn cho các đơn này. Giảm là tốt." + SO_SANH,
+  "Khiếu nại hàng": "Số biên bản khiếu nại hàng lập trong kỳ. Dòng dưới: tổng tiền nhà xe chịu (hoàn cước + đền bù). Giảm là tốt." + SO_SANH,
+  "Thu hộ chưa thu": "Tổng cước của các đơn người nhận trả mà chưa thu được tiền (chưa giao), tính tới thời điểm hiện tại — không phụ thuộc kỳ đang xem.",
+  "Hoàn vé phát sinh": "Tiền hoàn vé phát sinh trong kỳ, tính theo lúc xác định vé được hoàn (khách hủy, nhà xe hủy chuyến, sự cố…), kể cả khoản kế toán chưa chuyển xong. Giảm là tốt." + SO_SANH,
+  "Đã hoàn xong": "Tiền hoàn vé đã trả xong cho khách trong kỳ, tính theo ngày hoàn xong. \"Tự động\" là khoản cổng VNPay hoàn ngay, còn lại do kế toán chuyển khoản." + SO_SANH,
+  "Đang chờ chuyển": "Tiền hoàn vé đang chờ kế toán chuyển khoản, tính tới hiện tại (mọi thời điểm, không phụ thuộc kỳ). \"Lâu nhất\" là số ngày khoản chờ lâu nhất đã nằm chờ.",
+  "Thời gian chuyển khoản": "Thời gian trung bình (giờ) từ lúc xác định được hoàn tới lúc kế toán chuyển khoản xong, chỉ tính khoản hoàn thủ công hoàn xong trong kỳ. Giảm là tốt." + SO_SANH,
+  "Hoàn cước hàng": "Tiền cước hàng trả lại khách trong kỳ: hoàn khi hủy đơn (theo ngày hủy) + phần hoàn 100% cước trong biên bản khiếu nại (theo ngày lập). Phần này được trừ vào doanh thu thuần." + SO_SANH,
+  "Bồi thường khiếu nại": "Tổng tiền nhà xe chịu theo các biên bản khiếu nại lập trong kỳ = hoàn cước + đền bù giá trị hàng. Chỉ phần hoàn cước trừ vào doanh thu; đền bù là chi phí riêng." + SO_SANH,
+  "Biên bản chờ chi": "Tiền của các biên bản khiếu nại đã lập nhưng kế toán chưa chi cho khách, tính tới hiện tại (mọi thời điểm, không phụ thuộc kỳ).",
+  "Xe đang hoạt động": "Số xe đang ở trạng thái hoạt động tại thời điểm hiện tại, chia theo xe cố định tuyến và xe dự phòng.",
+  "Xe bảo trì": "Số xe đang bảo trì tại thời điểm hiện tại — không gán được vào chuyến cho tới khi chuyển lại hoạt động.",
+  "Xe thiếu nhân sự": "Xe cố định tuyến đang hoạt động nhưng có dưới 2 tài xế hoặc chưa có phụ xe đi kèm, nên chưa gán được vào chuyến.",
+  "Tài xế đang làm": "Số tài xế đang làm việc tại thời điểm hiện tại. Dòng dưới: số tài xế đã nghỉ việc.",
+  "Phụ xe đang làm": "Số phụ xe đang làm việc tại thời điểm hiện tại. Dòng dưới: số phụ xe đã nghỉ việc.",
+  "Giấy tờ cần gia hạn": "Số giấy tờ của tài xế / phụ xe (bằng lái, chứng chỉ…) đã hết hạn hoặc sẽ hết hạn trong 30 ngày tới.",
+  // --- Tiêu đề khối ---
+  "Doanh thu theo thời gian": "Tiền vé, cước hàng và tiền hoàn theo từng ngày / tuần / tháng trong kỳ, cùng quy ước tính như các thẻ số phía trên (theo ngày thu tiền, ngày hoàn).",
+  "Cần xử lý": "Những việc đang tồn đọng tại thời điểm hiện tại (không phụ thuộc kỳ đang xem). Bấm vào từng dòng để tới nơi xử lý.",
+  "Doanh thu theo tuyến": "Tiền vé và cước hàng đã thu của từng tuyến trong kỳ; bảng bên dưới có thêm tiền hoàn, doanh thu thuần, số chuyến và lấp đầy.",
+  "Nguồn thu": "Tổng tiền đã thu trong kỳ chia theo nguồn: vé bán trực tuyến, tại quầy, qua hotline và cước gửi hàng (chưa trừ hoàn).",
+  "Phương thức thanh toán": "Tổng tiền đã thu trong kỳ chia theo cách trả: vé chuyển khoản (VNPay) hay tiền mặt; cước hàng do người gửi trả trước hay người nhận trả khi lấy hàng (thu hộ).",
+  "Theo tuyến": "Doanh thu vé, cước hàng, tiền hoàn và doanh thu thuần của từng tuyến trong kỳ.",
+  "Theo điểm / văn phòng": "Tiền thu theo nơi phát sinh: vé tính ở điểm đón, cước trả trước tính ở văn phòng gửi, cước người nhận trả tính ở văn phòng nhận. Bảng hiện 10 điểm thu nhiều nhất.",
+  "Số chuyến theo thời gian": "Số chuyến theo ngày khởi hành: đã chạy, có sự cố, bị hủy, chưa khởi hành.",
+  "Tỷ lệ lấp đầy theo thời gian": "Tỷ lệ lấp đầy (ghế bán ÷ tổng ghế) của các chuyến đã chạy, theo ngày khởi hành.",
+  "Lấp đầy theo thứ và giờ khởi hành": "Mỗi ô là tỷ lệ lấp đầy của các chuyến đã chạy rơi vào thứ trong tuần và khung giờ khởi hành đó. Ô càng đậm càng đông khách — dùng để xem nên tăng / bớt chuyến vào giờ nào.",
+  "Lấp đầy theo tuyến": "Tỷ lệ lấp đầy các chuyến đã chạy của từng tuyến trong kỳ.",
+  "Lấp đầy theo loại xe": "Tỷ lệ lấp đầy các chuyến đã chạy theo loại xe thực tế chạy chuyến.",
+  "Chi tiết theo tuyến": "Số chuyến, lấp đầy, đúng giờ, vé bán và doanh thu vé của từng tuyến. Vé và doanh thu ở đây chỉ tính trên chuyến đã chạy.",
+  "Chi tiết theo loại xe": "Số chuyến, lấp đầy, đúng giờ, vé bán và doanh thu vé theo loại xe. Vé và doanh thu ở đây chỉ tính trên chuyến đã chạy.",
+  "Chuyến bị hủy, gặp sự cố hoặc đang hoãn": "Danh sách chuyến khởi hành trong kỳ bị hủy, có sự cố, hoặc đang hoãn vì quá giờ mà chưa có xe. Cột cuối là số vé của chuyến bị ảnh hưởng.",
+  "Vé theo ngày đặt": "Số vé theo ngày khách đặt, chia thành đã bán, đang giữ chỗ (chưa trả tiền) và hủy / hết hạn.",
+  "Trạng thái vé": "Vé đặt trong kỳ chia theo trạng thái hiện tại: đã bán, đang giữ chỗ, đã hủy, hết hạn giữ chỗ.",
+  "Kênh bán": "Vé đã bán chia theo nơi bán: khách tự đặt trực tuyến, nhân viên bán tại quầy, hoặc bán qua hotline.",
+  "Khách hàng": "Vé đã bán chia theo người mua: khách có tài khoản, hoặc khách vãng lai mua không cần tài khoản (tại quầy / hotline).",
+  "Khách đặt trước giờ chạy bao lâu": "Vé đã bán chia theo khoảng thời gian từ lúc đặt tới giờ khởi hành — cho biết khách thường đặt sát giờ hay đặt sớm.",
+  "Hình thức thanh toán": "Vé đã bán chia theo cách trả: thanh toán ngay qua VNPay hoặc trả tại quầy (tiền mặt / chuyển khoản).",
+  "Chặng đi đông khách nhất": "Các cặp điểm đón – điểm trả có nhiều vé bán nhất trong kỳ, kèm tổng giá trị vé.",
+  "Hàng đang nằm ở đâu (hiện tại)": "Số đơn hàng theo tình trạng ngay lúc này (không phụ thuộc kỳ): chờ xếp lên xe, đang trên xe, chờ người nhận tới lấy. \"Chờ lấy quá lâu\" và \"Quá hạn lưu kho\" cần văn phòng gọi người nhận.",
+  "Đơn hàng theo thời gian": "Số đơn nhận gửi (theo ngày tạo), đơn đã giao (theo ngày giao) và đơn bị hủy (theo ngày hủy).",
+  "Theo văn phòng gửi": "Số đơn và cước theo văn phòng tiếp nhận hàng gửi. Cước không gồm đơn đã hủy.",
+  "Theo văn phòng nhận": "Số đơn theo văn phòng hàng được gửi tới (nơi người nhận lấy hàng).",
+  "Loại hàng": "Đơn nhận gửi trong kỳ chia theo loại hàng.",
+  "Trạng thái hiện tại của đơn nhận trong kỳ": "Các đơn tạo trong kỳ, xếp theo trạng thái của đơn ở thời điểm hiện tại.",
+  "Hoàn vé theo thời gian": "Tiền hoàn vé phát sinh và đã hoàn xong, theo ngày.",
+  "Theo lý do": "Tiền hoàn vé phát sinh trong kỳ chia theo lý do được hoàn (khách hủy, nhà xe hủy chuyến, sự cố…).",
+  "Khoản hoàn đang chờ chuyển (mọi thời điểm)": "Mọi khoản hoàn vé đang chờ kế toán chuyển khoản, kể cả phát sinh trước kỳ đang xem. Cột Tiến độ cho biết đã gọi khách, đã có tài khoản nhận hay đang chuyển khoản.",
+  "Biên bản khiếu nại hàng chờ chi (mọi thời điểm)": "Mọi biên bản khiếu nại đã lập nhưng kế toán chưa chi tiền cho khách, kể cả lập trước kỳ đang xem.",
+  "Số chuyến đã chạy theo xe": "Số chuyến mỗi xe thực tế đã chạy trong kỳ (theo xe chạy chuyến, kể cả xe thay thế khi có sự cố).",
+  "Lấp đầy theo xe": "Tỷ lệ lấp đầy các chuyến đã chạy của từng xe trong kỳ.",
+  "Hiệu suất từng xe trong kỳ": "Từng xe: biên chế tài xế / phụ xe hiện tại, số chuyến đã chạy và sự cố, lấp đầy, doanh thu vé trong kỳ (theo xe thực tế chạy chuyến) và số chuyến sắp chạy đã gán.",
+  "Giấy tờ hết hạn hoặc hết hạn trong 30 ngày tới": "Giấy tờ của tài xế / phụ xe đang làm việc đã hết hạn hoặc sẽ hết hạn trong 30 ngày tới, tính tới hôm nay.",
+};
+
+/** Nút "?" — đọc giải thích bằng cách rê chuột hoặc Tab tới (data-tip hiển thị bằng CSS). */
+function nutGiaiThich(chu) {
+  if (!chu) return "";
+  return `<span class="tkq-hoi" tabindex="0" role="note" aria-label="${esc(chu)}" data-tip="${esc(chu)}">?</span>`;
+}
+
+// ===================================================================================================================
 // Khối giao diện dùng chung
 // ===================================================================================================================
 /** Thẻ số chính. tot = "tang" (tăng là tốt) | "giam" (giảm là tốt) | null (không đánh giá). laTyLe: so chênh bằng điểm %. */
@@ -166,7 +264,7 @@ function theSo({ nhan, gt, cu, hienThi, tot = "tang", phu = "", laTyLe = false, 
     delta = `<span class="tkq-the__delta tkq-the__delta--${danhGia}" title="${esc(tip)}">${mui} ${esc(chu)}</span>`;
   }
   return `<div class="tkq-the ${lop}">
-      <span class="tkq-the__nhan">${esc(nhan)}</span>
+      <span class="tkq-the__nhan">${esc(nhan)}${nutGiaiThich(GIAI_THICH[nhan])}</span>
       <strong class="tkq-the__so">${gt === null || gt === undefined ? "—" : esc(hienThi(gt))}</strong>
       <span class="tkq-the__duoi">${delta}${phu ? `<small>${esc(phu)}</small>` : ""}</span>
     </div>`;
@@ -174,7 +272,7 @@ function theSo({ nhan, gt, cu, hienThi, tot = "tang", phu = "", laTyLe = false, 
 
 function khoi(tieuDe, noiDung, { rong = false, id = "", phai = "" } = {}) {
   return `<section class="tkq-khoi${rong ? " tkq-khoi--rong" : ""}"${id ? ` id="${id}"` : ""}>
-      <header class="tkq-khoi__dau"><h2>${esc(tieuDe)}</h2>${phai}</header>
+      <header class="tkq-khoi__dau"><h2>${esc(tieuDe)}${nutGiaiThich(GIAI_THICH[tieuDe])}</h2>${phai}</header>
       ${noiDung}
     </section>`;
 }
@@ -261,6 +359,7 @@ function veTongQuan(d) {
   const v = d.viec_can_xu_ly;
   const viec = [
     { so: v.hoan_dang_cho, nhan: "Khoản hoàn tiền đang chờ chuyển", phu: v.hoan_dang_cho ? tien(v.tien_hoan_dang_cho) : "", muc: "nguy", tab: "hoan-tien" },
+    { so: v.khieu_nai_cho_chi, nhan: "Biên bản khiếu nại hàng chờ chi", phu: v.khieu_nai_cho_chi ? tien(v.tien_khieu_nai_cho_chi) : "", muc: "nguy", tab: "hoan-tien" },
     // Quản lý giám sát (chốt 29/11/2026): mở trang của chính quản lý, không sang trang Gán xe / Gửi hàng của vai trò khác
     { so: v.chuyen_dang_hoan, nhan: "Chuyến đang hoãn (quá giờ chưa có xe)", muc: "nguy", href: "/nhan-vien/quan-ly/chuyen.html?xem=dang_hoan" },
     { so: v.chuyen_gap_su_co, nhan: "Chuyến đang gặp sự cố", muc: "nguy", href: "/nhan-vien/quan-ly/chuyen.html?xem=su_co" },
@@ -675,12 +774,18 @@ function veSauGuiHang(d) {
 function veHoanTien(d) {
   const h = d.hoan.hien_tai, hc = d.hoan.truoc;
   const choTu = h.cho_lau_nhat_tu ? Math.floor((Date.now() - new Date(h.cho_lau_nhat_tu)) / 86400000) : null;
+  const knChoTu = h.kn_cho_lau_nhat_tu ? Math.floor((Date.now() - new Date(h.kn_cho_lau_nhat_tu)) / 86400000) : null;
   const the = [
     theSo({ nhan: "Hoàn vé phát sinh", gt: h.tien_phat_sinh, cu: hc.tien_phat_sinh, hienThi: rutGon, nhanCu: tien(hc.tien_phat_sinh), tot: "giam", phu: `${so(h.phat_sinh)} khoản · ${tien(h.tien_phat_sinh)}` }),
     theSo({ nhan: "Đã hoàn xong", gt: h.tien_da_hoan, cu: hc.tien_da_hoan, hienThi: rutGon, nhanCu: tien(hc.tien_da_hoan), tot: null, phu: `${so(h.da_hoan)} khoản · ${so(h.da_hoan_tu_dong)} tự động` }),
     theSo({ nhan: "Đang chờ chuyển", gt: h.tien_dang_cho, hienThi: rutGon, tot: null, phu: h.dang_cho ? `${so(h.dang_cho)} khoản · lâu nhất ${so(choTu)} ngày` : "không còn khoản nào", lop: h.dang_cho ? "tkq-the--nguy" : "" }),
     theSo({ nhan: "Thời gian chuyển khoản", gt: h.gio_xu_ly_tb || null, cu: hc.gio_xu_ly_tb || null, hienThi: (g) => `${so(g)} giờ`, tot: "giam", phu: "trung bình, khoản hoàn thủ công" }),
-    theSo({ nhan: "Hoàn cước hàng", gt: h.tien_hoan_hang, cu: hc.tien_hoan_hang, hienThi: rutGon, nhanCu: tien(hc.tien_hoan_hang), tot: "giam", phu: `${so(h.don_hang_hoan)} đơn hủy` }),
+    theSo({ nhan: "Hoàn cước hàng", gt: h.tien_hoan_hang, cu: hc.tien_hoan_hang, hienThi: rutGon, nhanCu: tien(hc.tien_hoan_hang), tot: "giam", phu: `${so(h.don_hang_hoan)} đơn hủy · ${so(h.kn_lap)} biên bản khiếu nại` }),
+    theSo({ nhan: "Bồi thường khiếu nại", gt: h.tien_kn_boi_thuong, cu: hc.tien_kn_boi_thuong, hienThi: rutGon, nhanCu: tien(hc.tien_kn_boi_thuong), tot: "giam",
+      phu: `${so(h.kn_lap)} biên bản · hoàn cước ${tien(h.tien_kn_hoan_cuoc)} · đền bù ${tien(h.tien_kn_den_bu)}` }),
+    theSo({ nhan: "Biên bản chờ chi", gt: h.tien_kn_cho_chi, hienThi: rutGon, tot: null,
+      phu: h.kn_cho_chi ? `${so(h.kn_cho_chi)} biên bản · lâu nhất ${so(knChoTu)} ngày` : `không còn biên bản nào · đã chi ${tien(h.tien_kn_da_chi)} trong kỳ`,
+      lop: h.kn_cho_chi ? "tkq-the--nguy" : "" }),
   ].join("");
   return `
     <div class="tkq-the-luoi">${the}</div>
@@ -698,8 +803,19 @@ function veHoanTien(d) {
       { ten: "Chuyến", k: "ma_chuyen" }, { ten: "Lý do", fn: (r) => LY_DO_HOAN[r.ly_do] || r.ly_do },
       { ten: "Số tiền", k: "so_tien", kieu: "tien" }, { ten: "Phát sinh lúc", k: "thoi_gian_xac_dinh", kieu: "gio" },
       { ten: "Chờ", fn: (r) => `${so(Math.floor((Date.now() - new Date(r.thoi_gian_xac_dinh)) / 86400000))} ngày` },
-      { ten: "Tài khoản nhận", fn: (r) => (r.co_tai_khoan_nhan ? "Đã có" : "Chưa có") },
-    ], d.dang_cho, { trong: "Không còn khoản hoàn nào đang chờ" }), { rong: true })}`;
+      { ten: "Tiến độ", fn: (r) => tienDoHoan(r)[0], html: (r) => { const [chu, muc] = tienDoHoan(r); return `<span class="tkq-tien-do tkq-tien-do--${muc}">${esc(chu)}</span>`; } },
+    ], d.dang_cho, { trong: "Không còn khoản hoàn nào đang chờ" }), { rong: true })}
+    ${khoi("Biên bản khiếu nại hàng chờ chi (mọi thời điểm)", bang("Khiếu nại chờ chi", [
+      { ten: "Biên bản", k: "so_bien_ban", html: (r) => htmlMa(esc(r.so_bien_ban)) }, { ten: "Mã vận đơn", k: "ma_van_don" },
+      { ten: "Người khiếu nại", k: "ten_nguoi_khieu_nai" }, { ten: "Điện thoại", k: "sdt_nguoi_khieu_nai" },
+      { ten: "Loại", fn: (r) => { const s = LOAI_KHIEU_NAI[r.loai] || r.loai; return s.charAt(0).toUpperCase() + s.slice(1); } },
+      { ten: "Văn phòng nhận", k: "ten_diem_nhan" },
+      { ten: "Hoàn cước", k: "tien_hoan_cuoc", kieu: "tien" }, { ten: "Đền bù", k: "tien_den_bu", kieu: "tien" },
+      { ten: "Tổng chi", k: "tong_tien_chi", kieu: "tien" }, { ten: "Lập lúc", k: "thoi_gian_lap", kieu: "gio" },
+      { ten: "Chờ", fn: (r) => `${so(Math.floor((Date.now() - new Date(r.thoi_gian_lap)) / 86400000))} ngày` },
+      { ten: "Tiến độ", fn: (r) => (r.ten_nguoi_dang_chuyen ? `${r.ten_nguoi_dang_chuyen} đang chuyển khoản` : "Chờ kế toán chuyển"),
+        html: (r) => (r.ten_nguoi_dang_chuyen ? `<span class="tkq-tien-do tkq-tien-do--dang">${esc(r.ten_nguoi_dang_chuyen)} đang chuyển khoản</span>` : '<span class="tkq-tien-do tkq-tien-do--xam">Chờ kế toán chuyển</span>') },
+    ], d.khieu_nai_cho_chi, { trong: "Không còn biên bản nào chờ chi" }), { rong: true })}`;
 }
 
 function veSauHoanTien(d) {
@@ -964,5 +1080,15 @@ if (nguoiDung) {
     window.scrollTo({ top: 0, behavior: "smooth" });
   });
   document.getElementById("tkq-xuat").addEventListener("click", xuatExcel);
+  // Ô giải thích sát mép phải / trái cửa sổ thì mở vào trong cho khỏi bị cắt
+  const canhGiaiThich = (e) => {
+    const nut = e.target.closest?.(".tkq-hoi");
+    if (!nut) return;
+    const r = nut.getBoundingClientRect();
+    nut.classList.toggle("tkq-hoi--trai", window.innerWidth - r.right < 160);
+    nut.classList.toggle("tkq-hoi--phai", r.left < 160);
+  };
+  oNoiDung.addEventListener("mouseover", canhGiaiThich);
+  oNoiDung.addEventListener("focusin", canhGiaiThich);
   napTuyen().then(tai);
 }

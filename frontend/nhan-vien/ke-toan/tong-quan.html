@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="icon" type="image/png" href="/shared/assets/favicon.png" />
+<title>Tổng quan — Kế toán</title>
+<link rel="stylesheet" href="/shared/design-tokens.css" />
+<!-- Thẻ số + biểu đồ dùng chung với trang Thống kê của quản lý (thong-ke.css + thong-ke-bieu-do.js: bảng màu đã kiểm tra cho người mù màu,
+     một trục, có bảng nổi khi di chuột) -->
+<link rel="stylesheet" href="/nhan-vien/quan-ly/style.css" />
+<link rel="stylesheet" href="/nhan-vien/quan-ly/thong-ke.css" />
+<link rel="stylesheet" href="/nhan-vien/quan-ly/thong-bao.css" />
+<style>
+  .tqkt-the-link { text-decoration: none; color: inherit; }
+  .tqkt-the-link:hover .tkq-the { border-color: var(--color-secondary); }
+  .tqkt-xem-them { font-size: 13.5px; font-weight: 600; color: var(--color-secondary); text-decoration: none; white-space: nowrap; }
+  .tqkt-xem-them:hover { text-decoration: underline; }
+  .tqkt-ma { font-family: monospace; }
+  .tqkt-tien { font-weight: 700; white-space: nowrap; }
+  .tqkt-nho { white-space: nowrap; color: var(--tkq-chu-phu); font-size: 13px; }
+  .tqkt-hen { color: var(--tkq-nguy); font-weight: 600; }
+  .tkq-bang tr.tqkt-dong { cursor: pointer; }
+  .tkq-bang tr.tqkt-dong:hover td { background: #F6F6F8; }
+</style>
+</head>
+<body class="nhan-vien-shell">
+  <div class="nv-layout">
+    <aside class="nv-sidebar" id="nv-sidebar"></aside>
+
+    <div class="nv-main">
+      <header class="nv-topbar">
+        <h1>Tổng quan</h1>
+      </header>
+
+      <main class="nv-content">
+        <div class="nv-page-intro">
+          <div class="nv-page-intro__icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
+            </svg>
+          </div>
+          <div class="nv-page-intro__body">
+            <p class="nv-page-intro__title">Kế toán</p>
+            <p class="nv-page-intro__desc" id="tq-ngay">Đang tải...</p>
+          </div>
+          <div class="nv-page-intro__stat">
+            <span class="nv-page-intro__stat-num" id="stat-so-luong">—</span>
+            <span class="nv-page-intro__stat-label">khoản chờ</span>
+          </div>
+        </div>
+
+        <div class="tkq" id="tq">
+          <div class="tkq-bd-trong">Đang tải số liệu...</div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="/nhan-vien/ke-toan/api-client.js?v=2"></script>
+  <script src="/nhan-vien/ke-toan/auth-check.js"></script>
+  <script src="/nhan-vien/quan-ly/nav.js"></script>
+  <script src="/nhan-vien/quan-ly/tai-khoan.js"></script>
+  <script src="/nhan-vien/quan-ly/thong-bao.js?v=3"></script>
+  <script src="/nhan-vien/ke-toan/nav.js?v=4"></script>
+  <script src="/nhan-vien/quan-ly/thong-ke-bieu-do.js"></script>
+  <script>
+    const nguoiDung = yeuCauVaiTro("ke_toan");
+    if (nguoiDung) renderSidebar(document.getElementById("nv-sidebar"), "/nhan-vien/ke-toan/tong-quan.html", MENU_KE_TOAN, "Kế toán");
+
+    const esc = BD.esc;
+    // Cùng bảng màu trang Thống kê (đã kiểm tra cho người mù màu), mỗi nhóm giữ cố định 1 màu
+    const MAU = { vnpay: "#2a78d6", chuyen_khoan: "#eb6834", khieu_nai: "#1baf7a" };
+    const HOAN_TIEN = "/nhan-vien/ke-toan/hoan-tien.html";
+    const KHIEU_NAI = "/nhan-vien/ke-toan/chi-khieu-nai.html";
+    const LICH_SU = "/nhan-vien/ke-toan/lich-su.html";
+
+    const so = (n) => Number(n || 0).toLocaleString("vi-VN");
+    const tien = (n) => `${so(n)}đ`;
+    const tienGon = (n) => (n >= 1e6 ? `${String(Math.round(n / 1e5) / 10).replace(".", ",")} tr` : n >= 1e3 ? `${so(Math.round(n / 1e3))}k` : so(n));
+    const ngayVN = (iso) => (iso ? String(iso).slice(0, 10).split("-").reverse().join("/") : "—");
+    const gio = (iso) => (iso ? new Date(iso).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—");
+
+    function the({ nhan, gt, phu = "", lop = "", href = "" }) {
+      const html = `<div class="tkq-the ${lop}">
+          <span class="tkq-the__nhan">${esc(nhan)}</span>
+          <strong class="tkq-the__so">${esc(gt)}</strong>
+          <span class="tkq-the__duoi">${phu ? `<small>${esc(phu)}</small>` : ""}</span>
+        </div>`;
+      return href ? `<a class="tqkt-the-link" href="${href}">${html}</a>` : html;
+    }
+
+    function khoi(tieuDe, noiDung, { rong = false, phai = "" } = {}) {
+      return `<section class="tkq-khoi${rong ? " tkq-khoi--rong" : ""}">
+          <header class="tkq-khoi__dau"><h2>${esc(tieuDe)}</h2>${phai}</header>
+          ${noiDung}
+        </section>`;
+    }
+
+    const lienKetViec = (v) => (v.loai === "khieu_nai" ? `${KHIEU_NAI}?bien_ban=${encodeURIComponent(v.ma)}` : `${HOAN_TIEN}?khoan=${encodeURIComponent(v.id)}`);
+
+    function htmlViec(d) {
+      if (!d.viec_can_lam.length) return khoi("Việc cần làm", '<div class="tkq-bd-trong">Không có khoản nào đang chờ</div>', { rong: true });
+      const dong = d.viec_can_lam.map((v) => `<tr class="tqkt-dong" data-href="${esc(lienKetViec(v))}">
+          <td>${v.loai === "khieu_nai" ? "Bồi thường khiếu nại" : "Hoàn vé"}</td>
+          <td><span class="tqkt-ma">${esc(v.ma)}</span></td>
+          <td>${esc(v.ten || "—")}</td>
+          <td class="so"><span class="tqkt-tien">${tien(v.so_tien)}</span></td>
+          <td><span class="${v.ghi_chu === "Tới giờ hẹn gọi lại" ? "tqkt-hen" : ""}">${esc(v.ghi_chu)}</span>${v.co_the_hoan_vnpay ? ' <span class="pill pill--khu-vuc pill--nho">VNPay</span>' : ""}</td>
+          <td class="so"><span class="tqkt-nho">${esc(gio(v.cho_tu))}</span></td>
+        </tr>`).join("");
+      const conNua = d.tong_viec - d.viec_can_lam.length;
+      return khoi("Việc cần làm", `<div class="tkq-bang-cuon"><table class="tkq-bang">
+          <thead><tr><th>Loại</th><th>Mã</th><th>Người nhận</th><th class="so">Số tiền</th><th>Tình trạng</th><th class="so">Chờ từ</th></tr></thead>
+          <tbody>${dong}</tbody></table></div>${conNua > 0 ? `<div class="tkq-con-nua">và ${so(conNua)} khoản nữa</div>` : ""}`,
+        { rong: true, phai: `<span class="tkq-dem${d.tong_viec ? " tkq-dem--nguy" : ""}">${so(d.tong_viec)} khoản</span>` });
+    }
+
+    function htmlGanDay(ds) {
+      const noi = ds.length
+        ? `<div class="tkq-bang-cuon"><table class="tkq-bang"><thead><tr><th>Thời gian</th><th>Khoản</th><th class="so">Số tiền</th><th>Cách chi</th></tr></thead><tbody>
+            ${ds.map((x) => `<tr><td><span class="tqkt-nho">${esc(gio(x.thoi_gian))}</span></td>
+              <td>${esc(x.nhan_loai)} · <span class="tqkt-ma">${esc(x.ma)}</span></td>
+              <td class="so"><span class="tqkt-tien">${tien(x.so_tien)}</span></td>
+              <td>${esc(x.nhan_cach)}<br><span class="tqkt-nho">${esc(x.ten_nguoi_xu_ly || "Tự động")}</span></td></tr>`).join("")}
+          </tbody></table></div>`
+        : '<div class="tkq-bd-trong">Chưa chi khoản nào</div>';
+      return khoi("Chi gần đây", noi, { phai: `<a class="tqkt-xem-them" href="${LICH_SU}">Xem lịch sử →</a>` });
+    }
+
+    function ve(d) {
+      const h = d.hoan_ve, k = d.khieu_nai, t = d.thang_nay.tong;
+      const choTong = h.so + k.so;
+      document.getElementById("stat-so-luong").textContent = so(choTong);
+      document.getElementById("tq-ngay").textContent = `Số liệu tính tới ngày ${ngayVN(d.hom_nay)}.`;
+      const daChi = t.vnpay.tien + t.chuyen_khoan.tien + t.khieu_nai.tien;
+      const soChi = t.vnpay.so + t.chuyen_khoan.so + t.khieu_nai.so;
+
+      const theSo = [
+        the({ nhan: "Hoàn vé đang chờ", gt: so(h.so), phu: `${tien(h.tien)}${h.cho_lau_nhat_ngay ? ` · lâu nhất ${so(h.cho_lau_nhat_ngay)} ngày` : ""}`, lop: h.so ? "tkq-the--canh" : "", href: HOAN_TIEN }),
+        the({ nhan: "Tới giờ hẹn gọi lại", gt: so(h.toi_gio_hen), phu: `${so(h.chua_goi)} khoản chưa gọi`, lop: h.toi_gio_hen ? "tkq-the--nguy" : "", href: HOAN_TIEN }),
+        the({ nhan: "Hoàn lại qua VNPay được", gt: so(h.hoan_vnpay_duoc), phu: "khoản khách đã trả VNPay", href: HOAN_TIEN }),
+        the({ nhan: "Biên bản chờ chi", gt: so(k.so), phu: `${tien(k.tien)}${k.cho_lau_nhat_ngay ? ` · lâu nhất ${so(k.cho_lau_nhat_ngay)} ngày` : ""}`, lop: k.so ? "tkq-the--canh" : "", href: KHIEU_NAI }),
+        the({ nhan: "Đã chi tháng này", gt: tien(daChi), phu: `${so(soChi)} khoản`, lop: "tkq-the--chinh", href: LICH_SU }),
+      ].join("");
+
+      document.getElementById("tq").innerHTML = `
+        <div class="tkq-the-luoi">${theSo}</div>
+        ${htmlViec(d)}
+        <div class="tkq-luoi tkq-luoi--2-1">
+          ${khoi(`Đã chi theo ngày (từ ${ngayVN(d.thang_nay.tu_ngay)})`, '<div class="tkq-bd" id="bd-theo-ngay"></div>')}
+          ${khoi("Đã chi tháng này theo nhóm", '<div class="tkq-bd" id="bd-nhom"></div>')}
+        </div>
+        ${htmlGanDay(d.gan_day)}`;
+
+      document.querySelectorAll(".tqkt-dong").forEach((tr) => tr.addEventListener("click", () => { location.href = tr.dataset.href; }));
+
+      const ng = d.thang_nay.theo_ngay;
+      BD.thoiGian(document.getElementById("bd-theo-ngay"), {
+        nhan: ng.map((r) => String(Number(String(r.ngay).slice(8, 10)))), tieuDeMoc: ng.map((r) => `Ngày ${ngayVN(r.ngay)}`),
+        chuoi: [
+          { ten: "Hoàn qua VNPay", mau: MAU.vnpay, giaTri: ng.map((r) => r.vnpay) },
+          { ten: "Hoàn vé chuyển khoản", mau: MAU.chuyen_khoan, giaTri: ng.map((r) => r.chuyen_khoan) },
+          { ten: "Bồi thường khiếu nại", mau: MAU.khieu_nai, giaTri: ng.map((r) => r.khieu_nai) },
+        ],
+        chong: true, dinhDang: (n) => tien(n), dinhDangTruc: (n) => tienGon(n),
+        chuTrong: "Chưa chi khoản nào trong tháng này", moTa: "Số tiền đã chi mỗi ngày trong tháng",
+      });
+      BD.tron(document.getElementById("bd-nhom"), {
+        phan: [
+          { ten: "Hoàn qua VNPay", mau: MAU.vnpay, giaTri: t.vnpay.tien },
+          { ten: "Hoàn vé chuyển khoản", mau: MAU.chuyen_khoan, giaTri: t.chuyen_khoan.tien },
+          { ten: "Bồi thường khiếu nại", mau: MAU.khieu_nai, giaTri: t.khieu_nai.tien },
+        ],
+        giua: { so: tienGon(daChi), nhan: "đã chi" }, dinhDang: (n) => tien(n), chuTrong: "Chưa chi khoản nào trong tháng này",
+      });
+    }
+
+    (async () => {
+      if (!nguoiDung) return;
+      const goc = document.getElementById("tq");
+      try {
+        ve(await apiGet("/ke-toan/tong-quan"));
+      } catch (err) {
+        goc.innerHTML = `<div class="text-error">${esc(err.message)}</div>`;
+      }
+    })();
+  </script>
+</body>
+</html>

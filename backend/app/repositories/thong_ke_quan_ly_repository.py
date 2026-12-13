@@ -8,7 +8,9 @@ Quy ước tính tiền (khớp trang gửi hàng — NGHIEP_VU_GUI_HANG.md mụ
 - Tiền HOÀN vé ghi vào ngày hệ thống XÁC ĐỊNH phải hoàn (`lich_su_hoan_tien.thoi_gian_xac_dinh`) — kể cả khoản đang chờ kế toán chuyển,
   vì từ lúc đó tiền đã thuộc về khách.
 - Cước HÀNG: trả trước ghi ở văn phòng gửi, COD ghi ở văn phòng nhận, theo `thoi_gian_thu`; hoàn cước khi hủy đơn ghi theo `thoi_gian_huy`.
-- Doanh thu thuần = tiền vé + cước hàng − tiền hoàn (vé + hàng).
+- Biên bản KHIẾU NẠI hàng (chốt 14/12/2026): phần hoàn 100% cước tính là hoàn cước hàng (trừ doanh thu) theo ngày LẬP biên bản, ghi ở
+  văn phòng đã thu cước đó; phần đền bù thêm là chi phí bồi thường, KHÔNG trừ doanh thu — chỉ hiện ở tab Hoàn tiền.
+- Doanh thu thuần = tiền vé + cước hàng − tiền hoàn (vé + hàng, gồm hoàn cước khiếu nại).
 Số liệu CHUYẾN (lấp đầy, đúng giờ, hủy/sự cố) tính theo ngày KHỞI HÀNH của chuyến.
 """
 
@@ -111,6 +113,10 @@ tien AS (
     UNION ALL
     SELECT 'hoan_hang', d.thoi_gian_huy, d.so_tien_hoan::bigint, d.tuyen_id, 'hang', d.phuong_thuc_thanh_toan, d.diem_gui_id
     FROM don_hang d WHERE d.so_tien_hoan IS NOT NULL AND d.thoi_gian_huy IS NOT NULL
+    UNION ALL
+    SELECT 'hoan_hang', k.thoi_gian_lap, k.tien_hoan_cuoc::bigint, d.tuyen_id, 'hang', d.phuong_thuc_thanh_toan,
+           CASE WHEN d.phuong_thuc_thanh_toan = 'nguoi_gui_tra_truoc' THEN d.diem_gui_id ELSE d.diem_nhan_id END
+    FROM khieu_nai_don_hang k JOIN don_hang d ON d.id = k.don_hang_id
 ),
 tk AS (SELECT * FROM tien WHERE {_khoang('t')} AND {_tuyen('tuyen_id')})
 """
@@ -523,7 +529,26 @@ def tong_hoan(p: dict) -> dict:
             p,
         )
         h = _mot(cur)
-        kq["don_hang_hoan"], kq["tien_hoan_hang"] = h["so_don"], h["so_tien"]
+        kq["don_hang_hoan"], kq["tien_hoan_huy_don"] = h["so_don"], h["so_tien"]
+        # Biên bản khiếu nại: lập trong kỳ (hoàn cước + đền bù), đã chi trong kỳ, đang chờ chi (mọi thời điểm)
+        cur.execute(
+            f"""SELECT
+                    count(*) FILTER (WHERE {_khoang('k.thoi_gian_lap')}) AS kn_lap,
+                    COALESCE(sum(k.tien_hoan_cuoc) FILTER (WHERE {_khoang('k.thoi_gian_lap')}), 0)::bigint AS tien_kn_hoan_cuoc,
+                    COALESCE(sum(k.tien_den_bu) FILTER (WHERE {_khoang('k.thoi_gian_lap')}), 0)::bigint AS tien_kn_den_bu,
+                    count(*) FILTER (WHERE k.trang_thai = 'hoan_tat' AND {_khoang('k.thoi_gian_chi')}) AS kn_da_chi,
+                    COALESCE(sum(k.tien_hoan_cuoc + k.tien_den_bu) FILTER (WHERE k.trang_thai = 'hoan_tat'
+                             AND {_khoang('k.thoi_gian_chi')}), 0)::bigint AS tien_kn_da_chi,
+                    count(*) FILTER (WHERE k.trang_thai = 'cho_chi') AS kn_cho_chi,
+                    COALESCE(sum(k.tien_hoan_cuoc + k.tien_den_bu) FILTER (WHERE k.trang_thai = 'cho_chi'), 0)::bigint AS tien_kn_cho_chi,
+                    min(k.thoi_gian_lap) FILTER (WHERE k.trang_thai = 'cho_chi') AS kn_cho_lau_nhat_tu
+                FROM khieu_nai_don_hang k JOIN don_hang d ON d.id = k.don_hang_id WHERE {_tuyen('d.tuyen_id')}""",
+            p,
+        )
+        kq.update(_mot(cur))
+        kq["tien_kn_boi_thuong"] = kq["tien_kn_hoan_cuoc"] + kq["tien_kn_den_bu"]
+        # Hoàn cước hàng = hủy đơn + phần hoàn 100% cước của biên bản khiếu nại (khớp doanh thu thuần)
+        kq["tien_hoan_hang"] = kq["tien_hoan_huy_don"] + kq["tien_kn_hoan_cuoc"]
         return kq
     return _chay(ham)
 
@@ -573,10 +598,34 @@ def hoan_dang_cho(p: dict, gioi_han: int = 100) -> list[dict]:
             f"""SELECT h.id, h.ly_do, h.so_tien, h.thoi_gian_xac_dinh, (h.so_tai_khoan_nhan IS NOT NULL) AS co_tai_khoan_nhan,
                        v.ma_ve, COALESCE(kh.ho_ten, v.ten_khach_vang_lai, '') AS ten_khach,
                        COALESCE(kh.so_dien_thoai, v.sdt_khach_vang_lai, '') AS sdt_khach,
-                       c.ma AS ma_chuyen, c.gio_khoi_hanh, t.ma AS ma_tuyen, t.ten AS ten_tuyen
+                       c.ma AS ma_chuyen, c.gio_khoi_hanh, t.ma AS ma_tuyen, t.ten AS ten_tuyen,
+                       ck.ho_ten AS ten_nguoi_dang_chuyen, h.dang_chuyen_khoan_luc,
+                       cg.ket_qua AS cuoc_goi_ket_qua, cg.hen_goi_lai_luc AS cuoc_goi_hen_luc, cg.thoi_gian AS cuoc_goi_luc
                 {_TU_HOAN} JOIN tuyen t ON t.id = c.tuyen_id LEFT JOIN nguoi_dung kh ON kh.id = v.khach_hang_id
+                LEFT JOIN nguoi_dung ck ON ck.id = h.dang_chuyen_khoan_boi
+                LEFT JOIN LATERAL (SELECT g.ket_qua, g.hen_goi_lai_luc, g.thoi_gian FROM cuoc_goi_hoan_tien g
+                                   WHERE g.hoan_tien_id = h.id ORDER BY g.thoi_gian DESC LIMIT 1) cg ON true
                 WHERE h.trang_thai = 'cho_xu_ly' AND {_tuyen('c.tuyen_id')}
                 ORDER BY h.thoi_gian_xac_dinh LIMIT %(gioi_han)s""",
+            {**p, "gioi_han": gioi_han},
+        )
+        return _rows(cur)
+    return _chay(ham)
+
+
+def khieu_nai_cho_chi(p: dict, gioi_han: int = 100) -> list[dict]:
+    """Biên bản khiếu nại hàng CHƯA chi (không phụ thuộc kỳ), lập lâu nhất trước."""
+    def ham(cur):
+        cur.execute(
+            f"""SELECT k.id, k.so_bien_ban, d.ma_van_don, k.loai, k.ten_nguoi_khieu_nai, k.sdt_nguoi_khieu_nai,
+                       k.tien_hoan_cuoc, k.tien_den_bu, (k.tien_hoan_cuoc + k.tien_den_bu)::bigint AS tong_tien_chi,
+                       k.thoi_gian_lap, dn.ten AS ten_diem_nhan, t.ma AS ma_tuyen,
+                       ck.ho_ten AS ten_nguoi_dang_chuyen, k.dang_chuyen_khoan_luc
+                FROM khieu_nai_don_hang k JOIN don_hang d ON d.id = k.don_hang_id
+                LEFT JOIN tuyen t ON t.id = d.tuyen_id LEFT JOIN diem_don_tra dn ON dn.id = d.diem_nhan_id
+                LEFT JOIN nguoi_dung ck ON ck.id = k.dang_chuyen_khoan_boi
+                WHERE k.trang_thai = 'cho_chi' AND {_tuyen('d.tuyen_id')}
+                ORDER BY k.thoi_gian_lap LIMIT %(gioi_han)s""",
             {**p, "gioi_han": gioi_han},
         )
         return _rows(cur)
@@ -666,6 +715,10 @@ def viec_can_xu_ly(p: dict, gio_nhac_gan_xe: int = 48) -> dict:
             f"""SELECT
                   (SELECT count(*) {_TU_HOAN} WHERE h.trang_thai = 'cho_xu_ly' AND {_tuyen('c.tuyen_id')}) AS hoan_dang_cho,
                   (SELECT COALESCE(sum(h.so_tien), 0)::bigint {_TU_HOAN} WHERE h.trang_thai = 'cho_xu_ly' AND {_tuyen('c.tuyen_id')}) AS tien_hoan_dang_cho,
+                  (SELECT count(*) FROM khieu_nai_don_hang k JOIN don_hang d ON d.id = k.don_hang_id
+                     WHERE k.trang_thai = 'cho_chi' AND {_tuyen('d.tuyen_id')}) AS khieu_nai_cho_chi,
+                  (SELECT COALESCE(sum(k.tien_hoan_cuoc + k.tien_den_bu), 0)::bigint FROM khieu_nai_don_hang k JOIN don_hang d ON d.id = k.don_hang_id
+                     WHERE k.trang_thai = 'cho_chi' AND {_tuyen('d.tuyen_id')}) AS tien_khieu_nai_cho_chi,
                   (SELECT count(*) FROM don_hang d WHERE d.trang_thai = 'qua_han_luu_kho' AND {_tuyen('d.tuyen_id')}) AS hang_qua_han,
                   (SELECT count(*) FROM don_hang d WHERE d.trang_thai = 'cho_lay' AND d.co_canh_bao_cho_lau AND {_tuyen('d.tuyen_id')}) AS hang_cho_lau,
                   (SELECT count(*) FROM chuyen_xe c WHERE c.trang_thai = 'chua_khoi_hanh' AND c.dang_hoan AND {_tuyen('c.tuyen_id')}) AS chuyen_dang_hoan,

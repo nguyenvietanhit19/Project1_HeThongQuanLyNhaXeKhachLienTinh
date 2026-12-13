@@ -30,6 +30,7 @@ Chỉ xử lý **khiếu nại của người nhận tại văn phòng nhận**,
 5. **Lập biên bản = nhà xe nhận lỗi** → **hoàn 100% cước (hệ thống tự điền) + đền bù thêm** (số tiền đã thống nhất bên ngoài, **nhân viên nhập ngay trong form lập**). Đền bù thêm có thể bằng 0.
 6. **Hoàn cước cho người đến khiếu nại.**
 7. **Mọi khoản tiền chi ra do kế toán chuyển khoản, gộp thành một khoản**, không chi tiền mặt tại quầy, **không đụng két quầy**. Quản lý không bấm "đã chi" thay kế toán. Chưa có tài khoản kế toán thì khoản chi cứ ở trạng thái "Chờ chi".
+7a. **Thống kê quản lý** (chốt 14/12/2026): phần hoàn 100% cước tính là hoàn cước hàng, trừ vào doanh thu thuần theo ngày lập biên bản; phần đền bù thêm là chi phí bồi thường, không trừ doanh thu, chỉ hiện ở tab Hoàn tiền.
 8. Không đủ điều kiện (thiếu video, hoặc quản lý không chấp nhận): **không lập biên bản**, nhưng **ghi một dòng vào lịch sử đơn** để bảo vệ nhân viên.
 
 ## 3. Điều kiện để lập biên bản
@@ -91,7 +92,7 @@ Người nhận mang hàng + 2 video tới văn phòng nhận
 |---|---|
 | `nhan_vien_gui_hang` (văn phòng nhận của đơn) | Lập biên bản (kèm đền bù thêm); ghi dòng "không đủ điều kiện"; xem, in biên bản của đơn |
 | `quan_ly` | Xem, in tất cả (đã đồng ý bên ngoài trước khi lập, ký trên giấy). **Không** có thao tác duyệt; **không** bấm "Đã chi" |
-| `ke_toan` | Xem khoản chờ chi; bấm "Đã chi" kèm mã giao dịch (API ở đợt 1, trang riêng ở đợt 3) |
+| `ke_toan` | Xem khoản chờ chi; bấm "Bắt đầu chuyển khoản" (kế toán khác thấy ai đang chuyển, chỉ nhận thay khi đã hỏi lại), rồi "Đã chi" kèm mã giao dịch (chỉ người đang chuyển) — trang `nhan-vien/ke-toan/chi-khieu-nai.html` (14/12/2026) |
 | Vai trò khác | Không có quyền |
 
 ## 7. Thông báo
@@ -105,7 +106,7 @@ Người nhận mang hàng + 2 video tới văn phòng nhận
 - **Hộp Chi tiết đơn** (đơn `da_giao`, đúng văn phòng nhận): thêm khối **Khiếu nại** (nhãn trạng thái, thông tin biên bản, số tiền, dòng lịch sử, nút **In biên bản**) và nút **Lập biên bản** (chỉ hiện khi đủ điều kiện mục 3, trong hạn 72 giờ). Form có hai ô tick bắt buộc và khối **bồi hoàn**: hoàn 100% cước (tự điền), ô đền bù thêm, tổng chuyển khoản.
 - **Danh sách đơn gửi đi / hàng đến:** nhãn "Có khiếu nại" kèm trạng thái.
 - **Quản lý:** chỉ xem (danh sách biên bản ở đợt 2).
-- **Kế toán:** trang riêng ở đợt 3 (hàng đợi "Khoản chờ chi").
+- **Kế toán:** trang Chi bồi thường khiếu nại (`nhan-vien/ke-toan/chi-khieu-nai.html`).
 
 ## 9. Thống kê
 
@@ -119,7 +120,7 @@ Người nhận mang hàng + 2 video tới văn phòng nhận
 |---|---|
 | 1 ✅ | Migration 2 bảng (`20261209_1200`, `_1400`, `_1500`); backend: lập biên bản (kiểm điều kiện, đền bù nhập lúc lập), API kế toán "Đã chi" (chỉ `ke_toan`), nhật ký, thông báo; hộp Chi tiết đơn có khối Khiếu nại + in biên bản A4; unit test + thử trên bản sao DB |
 | 2 | Nhãn trong danh sách; danh sách biên bản cho quản lý (chỉ xem); thống kê |
-| 3 (sau) | Vai trò kế toán: đăng nhập, menu, trang "Khoản chờ chi"; dùng lại được cho hoàn tiền vé (UC-22) |
+| 3 ✅ | Vai trò kế toán (14/12/2026, nhánh `feature/vanh-ke-toan`): trang **Chi bồi thường khiếu nại** — bảng Chờ chi / Đã chi, tìm theo số biên bản / mã vận đơn / người khiếu nại / số tài khoản; hộp chi tiết (đơn, mô tả, hoàn cước + đền bù + tổng, tài khoản nhận có nút sao chép) và "Xác nhận đã chi" với mã giao dịch; thông báo lập biên bản bấm vào mở thẳng biên bản ở trang này (`?bien_ban=KN-…`); danh sách Đã chi xếp vừa chi lên trước. Bổ sung: bấm vào dòng mở hộp chi tiết (bỏ nút ở dòng) gồm thông tin đơn, bằng chứng, nhật ký khiếu nại, xem trước + in biên bản (`GET /gui-hang/khieu-nai/{id}/chi-tiet`, quản lý + kế toán) |
 
 ## 11. Câu hỏi còn mở
 

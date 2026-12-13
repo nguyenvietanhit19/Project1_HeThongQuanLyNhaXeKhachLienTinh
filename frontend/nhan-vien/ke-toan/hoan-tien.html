@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="icon" type="image/png" href="/shared/assets/favicon.png" />
+<title>Hoàn tiền vé — Kế toán</title>
+<link rel="stylesheet" href="/shared/design-tokens.css" />
+<link rel="stylesheet" href="/nhan-vien/quan-ly/style.css" />
+<link rel="stylesheet" href="/nhan-vien/quan-ly/thong-bao.css" />
+<style>
+  .ht-tien { font-weight: 700; white-space: nowrap; }
+  .ht-ma { font-family: monospace; }
+  .ht-nho { white-space: nowrap; }
+  .ht-luoi { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px; background: #F6F6F8; border-radius: 10px; padding: 14px 16px; }
+  .ht-luoi div > span { display: block; font-size: 12px; color: var(--color-text-muted); }
+  .ht-luoi div > b { font-weight: 600; word-break: break-word; }
+  .ht-khoi { margin-top: 18px; }
+  .ht-khoi h3 { font-size: 15px; margin: 0 0 10px; }
+  .ht-ket-qua-goi { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .ht-cuoc-goi { list-style: none; margin: 10px 0 0; padding: 0; max-height: 180px; overflow: auto; }
+  .ht-cuoc-goi li { padding: 8px 0; border-top: 1px solid #ECECF0; font-size: 13px; }
+  .ht-cuoc-goi li:first-child { border-top: 0; }
+  .ht-thanh-vnpay { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .ht-thong-bao { margin-top: 10px; padding: 10px 12px; border-radius: 8px; font-size: 13px; }
+  .ht-thong-bao--loi { background: #FDECEC; color: #B42318; }
+  .ht-thong-bao--ok { background: #E8F6EE; color: #157F3D; }
+  .ht-hen-toi { color: #B42318; font-weight: 600; }
+  .nv-table tbody tr[data-idx] { cursor: pointer; }
+  .nv-table tbody tr[data-idx]:hover td { background: #F3F1FA; }
+  .kq-goi { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600; white-space: nowrap; border: 1px solid transparent; }
+  .kq-goi::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .kq-goi--chua { background: #F1F0F5; color: #5B5A66; }
+  .kq-goi--khong_nghe_may { background: #FDECEC; color: #B42318; }
+  .kq-goi--hen_goi_lai { background: #FFF4DB; color: #8A5300; }
+  .kq-goi--toi_gio_hen { background: #B42318; color: #FFFFFF; }
+  .kq-goi--da_lay_tai_khoan { background: #E8F6EE; color: #157F3D; }
+  .ht-ket-qua-goi .dd-chip.is-active[data-kq="khong_nghe_may"] { background: #FDECEC; border-color: #B42318; color: #B42318; }
+  .ht-ket-qua-goi .dd-chip.is-active[data-kq="hen_goi_lai"] { background: #FFF4DB; border-color: #8A5300; color: #8A5300; }
+  .ht-ket-qua-goi .dd-chip.is-active[data-kq="da_lay_tai_khoan"] { background: #E8F6EE; border-color: #157F3D; color: #157F3D; }
+  textarea.input-field { min-height: 64px; resize: vertical; }
+  .ct-hai-cot { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+  @media (max-width: 980px) { .ct-hai-cot { grid-template-columns: 1fr; } }
+  .ct-cot > .ht-khoi:first-child { margin-top: 0; }
+  .ct-the { border: 1px solid #E4E3EA; border-radius: 12px; padding: 14px 16px; background: #FFFFFF; }
+  .ct-the + .ct-the { margin-top: 14px; }
+  .ct-the h3 { display: flex; align-items: center; gap: 8px; font-size: 15px; margin: 0 0 12px; }
+  .ct-buoc { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: #EEEAFB; color: #4B3AA8; font-size: 12px; font-weight: 700; }
+  .ct-the--xong .ct-buoc { background: #E8F6EE; color: #157F3D; }
+  .ct-the--dang { border-color: #2A78D6; box-shadow: 0 0 0 3px rgba(42, 120, 214, 0.12); }
+  .ct-the--khoa { background: #FAFAFC; }
+  .ct-tk { display: grid; grid-template-columns: auto 1fr auto; gap: 8px 12px; align-items: center; font-size: 14px; }
+  .ct-tk span { color: var(--color-text-muted); font-size: 12.5px; }
+  .ct-tk b { font-weight: 600; word-break: break-word; }
+  .ct-tk .ct-so { font-family: monospace; font-size: 16px; letter-spacing: 0.04em; }
+  .ct-sao { padding: 3px 10px; font-size: 12px; }
+  .ct-tien-lon { font-size: 22px; font-weight: 700; margin: 2px 0 10px; }
+  .ct-phu { margin-top: 8px; font-size: 12.5px; color: var(--color-text-muted); }
+  .ct-nut-hang { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+  .ct-nut-hang button { flex: 1 1 auto; }
+  .ct-dang-chuyen { padding: 10px 12px; border-radius: 8px; background: #E6F0FB; color: #1D5AA6; font-size: 13.5px; font-weight: 600; }
+  .ct-chan { display: flex; justify-content: flex-end; margin-top: 18px; padding-top: 14px; border-top: 1px solid #ECECF0; }
+  .ct-chan button { min-width: 140px; }
+  .tk-pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .tk-pill--chua { background: #F1F0F5; color: #5B5A66; }
+  .tk-pill--co { background: #E8F6EE; color: #157F3D; }
+  .tk-pill--dang { background: #E6F0FB; color: #1D5AA6; }
+</style>
+</head>
+<body class="nhan-vien-shell">
+  <div class="nv-layout">
+    <aside class="nv-sidebar" id="nv-sidebar"></aside>
+
+    <div class="nv-main">
+      <header class="nv-topbar">
+        <h1>Hoàn tiền vé</h1>
+      </header>
+
+      <main class="nv-content">
+        <div class="nv-page-intro">
+          <div class="nv-page-intro__icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 10h18M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><path d="M9 14l-2 2 2 2M7 16h6"/>
+            </svg>
+          </div>
+          <div class="nv-page-intro__body">
+            <p class="nv-page-intro__title">Hoàn tiền vé</p>
+            <p class="nv-page-intro__desc" id="mo-ta-tong">Đang tải...</p>
+          </div>
+          <div class="nv-page-intro__stat">
+            <span class="nv-page-intro__stat-num" id="stat-so-luong">—</span>
+            <span class="nv-page-intro__stat-label">khoản</span>
+          </div>
+        </div>
+
+        <div class="kv-thanh-cong">
+          <div class="kv-tim">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input type="search" id="ht-tim" placeholder="Tìm theo mã vé, mã đặt chỗ, tên hoặc số điện thoại khách..." autocomplete="off" />
+          </div>
+          <div class="dd-chips" id="ht-chips"></div>
+        </div>
+        <div id="loi-trang" class="text-error" hidden style="margin-bottom:12px;"></div>
+        <div id="bang-hoan-tien">Đang tải...</div>
+      </main>
+    </div>
+  </div>
+
+  <div class="nv-modal-overlay" id="modal-chi-tiet" hidden>
+    <div class="nv-modal nv-modal--rong" style="max-width:1180px;width:96vw;">
+      <div class="nv-modal__header">
+        <div class="nv-modal__header-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 10h18M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/>
+          </svg>
+        </div>
+        <h2 id="ct-tieu-de">Khoản hoàn</h2>
+      </div>
+      <div class="nv-modal__body" id="ct-noi-dung"></div>
+    </div>
+  </div>
+
+  <script src="/nhan-vien/ke-toan/api-client.js?v=2"></script>
+  <script src="/nhan-vien/ke-toan/auth-check.js"></script>
+  <script src="/nhan-vien/quan-ly/nav.js"></script>
+  <script src="/nhan-vien/quan-ly/tai-khoan.js"></script>
+  <script src="/nhan-vien/quan-ly/thong-bao.js?v=3"></script>
+  <script src="/nhan-vien/ke-toan/nav.js?v=4"></script>
+  <script src="/nhan-vien/quan-ly/data-table.js"></script>
+  <script>
+    const nguoiDung = yeuCauVaiTro("ke_toan");
+    if (nguoiDung) renderSidebar(document.getElementById("nv-sidebar"), "/nhan-vien/ke-toan/hoan-tien.html", MENU_KE_TOAN, "Kế toán");
+
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const tien = (n) => `${Number(n || 0).toLocaleString("vi-VN")}đ`;
+    const gio = (iso) => iso ? new Date(iso).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
+
+    const TRANG_THAI = [
+      ["cho_xu_ly", "Chờ xử lý"],
+      ["da_hoan_tu_dong", "Đã hoàn qua VNPay"],
+      ["da_hoan_chuyen_khoan_thu_cong", "Đã chuyển khoản"],
+    ];
+    const LY_DO = {
+      bat_kha_khang_khong_hoan_thanh: ["Hủy chuyến", "pill--do"],
+      loi_nha_xe_giua_duong: ["Lỗi nhà xe giữa đường", "pill--do"],
+      hoan_truoc_gio_chay: ["Chuyến hoãn", "pill--diem-dung"],
+      tu_dong_hoan_qua_3_tieng: ["Chờ quá 3 tiếng", "pill--xam"],
+      thanh_toan_khong_ghi_nhan: ["Thanh toán không ghi nhận được", "pill--khu-vuc"],
+    };
+    const KET_QUA_GOI = { khong_nghe_may: "Không nghe máy", hen_goi_lai: "Hẹn gọi lại", da_lay_tai_khoan: "Đã lấy được tài khoản" };
+    const PHUONG_THUC = { tien_mat: "Tiền mặt", chuyen_khoan: "Chuyển khoản" };
+
+    const bang = document.getElementById("bang-hoan-tien");
+    const loiTrang = document.getElementById("loi-trang");
+    const oTim = document.getElementById("ht-tim");
+    const modal = document.getElementById("modal-chi-tiet");
+    const ctNoiDung = document.getElementById("ct-noi-dung");
+    let trangThai = "cho_xu_ly";
+    let duLieu = [];
+    let dem = {};
+
+    function pillLyDo(ly) {
+      const [nhan, lop] = LY_DO[ly] || [ly, "pill--xam"];
+      return `<span class="pill ${lop}">${esc(nhan)}</span>`;
+    }
+
+    // Nhãn màu cho kết quả cuộc gọi: chưa gọi (xám) · không nghe máy (đỏ) · hẹn gọi lại (vàng; tới giờ hẹn: đỏ đậm) · đã lấy được tài khoản (xanh)
+    function nhanGoi(ketQua, toiGioHen = false) {
+      if (!ketQua) return '<span class="kq-goi kq-goi--chua">Chưa gọi</span>';
+      const lop = ketQua === "hen_goi_lai" && toiGioHen ? "toi_gio_hen" : ketQua;
+      const chu = ketQua === "hen_goi_lai" && toiGioHen ? "Tới giờ hẹn gọi lại" : (KET_QUA_GOI[ketQua] || ketQua);
+      return `<span class="kq-goi kq-goi--${esc(lop)}">${esc(chu)}</span>`;
+    }
+
+    function cuocGoiGanNhat(k) {
+      if (!k.cuoc_goi_ket_qua) return nhanGoi(null);
+      const hen = k.cuoc_goi_ket_qua === "hen_goi_lai" ? `<br><span class="${k.toi_gio_hen ? "ht-hen-toi" : "nv-text-phu"} ht-nho">Hẹn ${esc(gio(k.cuoc_goi_hen_luc))}</span>` : "";
+      return `${nhanGoi(k.cuoc_goi_ket_qua, k.toi_gio_hen)}${hen}<br><span class="nv-text-phu ht-nho">${esc(gio(k.cuoc_goi_luc))} · ${k.so_cuoc_goi} lần</span>`;
+    }
+
+    function nhanChuyenKhoan(k) {
+      if (k.dang_chuyen_khoan_boi) return `<span class="tk-pill tk-pill--dang">${k.toi_dang_chuyen ? "Bạn đang chuyển" : `${esc(k.ten_nguoi_dang_chuyen || "Kế toán")} đang chuyển`}</span>`;
+      if (k.co_tai_khoan_nhan) return '<span class="tk-pill tk-pill--co">Đã có tài khoản</span>';
+      return '<span class="tk-pill tk-pill--chua">Chưa có tài khoản</span>';
+    }
+
+    function renderChips() {
+      document.getElementById("ht-chips").innerHTML = TRANG_THAI
+        .map(([gt, nhan]) => `<button type="button" class="dd-chip${trangThai === gt ? " is-active" : ""}" data-tt="${gt}">${esc(nhan)}${dem[gt] !== undefined ? ` <span>${dem[gt]}</span>` : ""}</button>`)
+        .join("");
+    }
+
+    function locTheoTim(ds) {
+      const q = oTim.value.trim().toLowerCase();
+      if (!q) return ds;
+      return ds.filter((k) => [k.ma_ve, k.ma_dat_cho, k.ten_khach, k.sdt_khach].some((x) => String(x || "").toLowerCase().includes(q)));
+    }
+
+    function renderBang() {
+      const ds = locTheoTim(duLieu);
+      if (!ds.length) {
+        bang.innerHTML = `<div class="nv-table__empty">${duLieu.length ? "Không có khoản nào khớp tìm kiếm." : "Không có khoản hoàn nào."}</div>`;
+        return;
+      }
+      const cot = [
+        { key: "ten_khach", label: "Khách", render: (k) => `<strong>${esc(k.ten_khach || "—")}</strong><br><span class="ht-ma">${esc(k.sdt_khach || "—")}</span>${k.co_tai_khoan ? "" : ' <span class="pill pill--xam pill--nho">Vãng lai</span>'}` },
+        { key: "ma_ve", label: "Vé", render: (k) => `<span class="ht-ma">${esc(k.ma_ve)}</span><br><span class="nv-text-phu">${esc(k.ma_dat_cho)} · ghế ${esc(k.so_ghe)}</span>` },
+        { key: "ma_chuyen", label: "Chuyến", render: (k) => `${esc(k.ten_tuyen)}<br><span class="nv-text-phu ht-nho">${esc(gio(k.gio_khoi_hanh))}</span>` },
+        { key: "ly_do", label: "Lý do", render: (k) => pillLyDo(k.ly_do) },
+        { key: "so_tien", label: "Số tiền", render: (k) => `<span class="ht-tien">${tien(k.so_tien)}</span>` },
+      ];
+      if (trangThai === "cho_xu_ly") {
+        cot.push({ key: "cuoc_goi", label: "Cuộc gọi gần nhất", render: cuocGoiGanNhat });
+        cot.push({ key: "chuyen_khoan", label: "Chuyển khoản", render: nhanChuyenKhoan });
+        cot.push({ key: "thoi_gian_xac_dinh", label: "Chờ từ", render: (k) => `<span class="ht-nho">${esc(gio(k.thoi_gian_xac_dinh))}</span>` });
+      } else {
+        cot.push({ key: "thoi_gian_hoan_xong", label: "Hoàn xong", render: (k) => `<span class="ht-nho">${esc(gio(k.thoi_gian_hoan_xong))}</span><br><span class="nv-text-phu">${esc(k.ten_nguoi_xu_ly || "Tự động")}</span>` });
+      }
+      renderDataTable(bang, cot, ds);
+      bang.querySelectorAll("tbody tr[data-idx]").forEach((tr) => tr.addEventListener("click", () => moChiTiet(ds[Number(tr.dataset.idx)].id)));
+    }
+
+    async function taiDanhSach() {
+      loiTrang.hidden = true;
+      bang.innerHTML = '<div class="nv-table__empty">Đang tải...</div>';
+      try {
+        duLieu = await apiGet(`/ke-toan/hoan-tien?trang_thai=${trangThai}`);
+        dem[trangThai] = duLieu.length;
+        const tong = duLieu.reduce((s, k) => s + Number(k.so_tien || 0), 0);
+        document.getElementById("stat-so-luong").textContent = duLieu.length;
+        document.getElementById("mo-ta-tong").textContent = trangThai === "cho_xu_ly"
+          ? `Tổng cần hoàn ${tien(tong)}.`
+          : `Tổng đã hoàn ${tien(tong)}.`;
+        renderChips();
+        renderBang();
+      } catch (err) {
+        bang.innerHTML = "";
+        loiTrang.textContent = err.message;
+        loiTrang.hidden = false;
+      }
+    }
+
+    // ---------------------------------------------------------- hộp chi tiết
+    let chuaLuu = false;      // có ô đang nhập dở chưa lưu → hỏi lại trước khi đóng
+    let suaTaiKhoan = false;  // đang mở form sửa tài khoản đã lưu
+    let dangMo = null;
+
+    function oThongTin(nhan, gt) {
+      return `<div><span>${esc(nhan)}</span><b>${gt}</b></div>`;
+    }
+
+    function nutSao(gt) {
+      return `<button type="button" class="nv-btn-secondary ct-sao" data-sao="${esc(gt)}">Sao chép</button>`;
+    }
+
+    function khoiThongTin(k) {
+      return `
+        <div class="ht-khoi"><h3>Khách & vé</h3><div class="ht-luoi">
+          ${oThongTin("Khách", `${esc(k.ten_khach || "—")}${k.co_tai_khoan ? "" : " (vãng lai)"}`)}
+          ${oThongTin("Số điện thoại", `<span class="ht-ma">${esc(k.sdt_khach || "—")}</span>`)}
+          ${k.email_khach ? oThongTin("Email", esc(k.email_khach)) : ""}
+          ${oThongTin("Vé", `<span class="ht-ma">${esc(k.ma_ve)}</span> · ${esc(k.ma_dat_cho)} · ghế ${esc(k.so_ghe)}`)}
+          ${oThongTin("Kênh bán", esc(k.kenh_ban === "tai_quay" ? "Tại quầy" : k.kenh_ban === "hotline" ? "Hotline" : "Khách tự đặt online"))}
+          ${oThongTin("Giá vé", tien(k.gia_ve))}
+        </div></div>
+        <div class="ht-khoi"><h3>Chuyến</h3><div class="ht-luoi">
+          ${oThongTin("Chuyến", `${esc(k.ma_chuyen)}<br>${esc(k.ten_tuyen)} · ${esc(gio(k.gio_khoi_hanh))}`)}
+          ${oThongTin("Đón – trả", `${esc(k.ten_diem_don || "—")} → ${esc(k.ten_diem_tra || "—")}`)}
+          ${oThongTin("Lý do hoàn", pillLyDo(k.ly_do))}
+          ${oThongTin("Lý do của chuyến", esc(k.ly_do_chuyen || "—"))}
+        </div></div>
+        <div class="ht-khoi"><h3>Thanh toán</h3><div class="ht-luoi">
+          ${oThongTin("Khách đã trả bằng", esc(k.ma_tham_chieu_vnpay ? "VNPay" : (PHUONG_THUC[k.phuong_thuc_thanh_toan] || "—")))}
+          ${oThongTin("Thanh toán lúc", esc(gio(k.gio_thanh_toan)))}
+          ${k.ma_tham_chieu_vnpay ? oThongTin("Giao dịch VNPay", `<span class="ht-ma">${esc(k.ma_giao_dich_cong || "—")}</span><br><span class="nv-text-phu ht-ma">${esc(k.ma_tham_chieu_vnpay)}</span>`) : ""}
+          ${k.gio_huy ? oThongTin("Vé hủy lúc", esc(gio(k.gio_huy))) : ""}
+          ${oThongTin("Chờ hoàn từ", esc(gio(k.thoi_gian_xac_dinh)))}
+          ${oThongTin("Số tiền hoàn", `<span class="ht-tien">${tien(k.so_tien)}</span>`)}
+        </div></div>`;
+    }
+
+    function danhSachCuocGoi(k) {
+      if (!k.cuoc_goi?.length) return "";
+      return `<ul class="ht-cuoc-goi">${k.cuoc_goi.map((g) => `<li>${nhanGoi(g.ket_qua)}${g.ket_qua === "hen_goi_lai" ? ` ${esc(gio(g.hen_goi_lai_luc))}` : ""}
+          <span class="nv-text-phu"> · ${esc(gio(g.thoi_gian))} · ${esc(g.ten_nguoi)}</span>${g.noi_dung ? `<br>${esc(g.noi_dung)}` : ""}</li>`).join("")}</ul>`;
+    }
+
+    function theGoi(k) {
+      return `<div class="ct-the"><h3><span class="ct-buoc">1</span>Gọi khách</h3>
+          <form id="form-goi" novalidate>
+            <div class="ht-ket-qua-goi" id="chon-ket-qua">
+              ${Object.entries(KET_QUA_GOI).map(([gt, nhan]) => `<button type="button" class="dd-chip" data-kq="${gt}">${esc(nhan)}</button>`).join("")}
+            </div>
+            <div id="khoi-hen" hidden>
+              <label class="nv-label" for="hen-luc">Hẹn gọi lại lúc</label>
+              <input class="input-field" type="datetime-local" id="hen-luc" data-giu />
+            </div>
+            <label class="nv-label" for="ghi-chu-goi">Ghi chú</label>
+            <textarea class="input-field" id="ghi-chu-goi" maxlength="1000" data-giu></textarea>
+            <div id="loi-goi" class="text-error" hidden style="margin-top:8px;"></div>
+            <div class="nv-modal__actions"><button type="submit" class="nv-btn-secondary" id="btn-luu-goi">Lưu cuộc gọi</button></div>
+          </form>
+          ${danhSachCuocGoi(k)}
+        </div>`;
+    }
+
+    function theTaiKhoan(k) {
+      const coTk = k.co_tai_khoan_nhan;
+      const dangChuyen = !!k.dang_chuyen_khoan_boi;
+      if (coTk && !suaTaiKhoan) {
+        return `<div class="ct-the ct-the--xong${dangChuyen ? " ct-the--khoa" : ""}"><h3><span class="ct-buoc">✓</span>Tài khoản nhận</h3>
+            <div class="ct-tk">
+              <span>Số tài khoản</span><b class="ct-so">${esc(k.so_tai_khoan_nhan)}</b>${nutSao(k.so_tai_khoan_nhan)}
+              <span>Ngân hàng</span><b>${esc(k.ten_ngan_hang_nhan)}</b><i></i>
+              <span>Chủ tài khoản</span><b>${esc(k.ten_chu_tai_khoan_nhan)}</b>${nutSao(k.ten_chu_tai_khoan_nhan)}
+            </div>
+            <div class="ct-phu">Nhập bởi ${esc(k.ten_nguoi_nhap_tai_khoan || "—")} · ${esc(gio(k.tai_khoan_nhap_luc))}</div>
+            ${dangChuyen ? "" : '<div class="ct-nut-hang"><button type="button" class="nv-btn-secondary" id="btn-sua-tk">Sửa tài khoản</button></div>'}
+          </div>`;
+      }
+      return `<div class="ct-the"><h3><span class="ct-buoc">2</span>Tài khoản nhận</h3>
+          <form id="form-tk" novalidate>
+            <div class="nv-form-row">
+              <div><label class="nv-label" for="tk-stk">Số tài khoản</label><input class="input-field" id="tk-stk" maxlength="40" autocomplete="off" inputmode="numeric" data-giu value="${esc(k.so_tai_khoan_nhan || "")}" /></div>
+              <div><label class="nv-label" for="tk-nh">Ngân hàng</label><input class="input-field" id="tk-nh" maxlength="100" autocomplete="off" data-giu value="${esc(k.ten_ngan_hang_nhan || "")}" /></div>
+            </div>
+            <label class="nv-label" for="tk-chu">Chủ tài khoản</label>
+            <input class="input-field" id="tk-chu" maxlength="100" autocomplete="off" data-giu value="${esc(k.ten_chu_tai_khoan_nhan || "")}" />
+            <div id="loi-tk" class="text-error" hidden style="margin-top:8px;"></div>
+            <div class="ct-nut-hang">
+              ${coTk ? '<button type="button" class="nv-btn-secondary" id="btn-huy-sua-tk">Hủy sửa</button>' : ""}
+              <button type="submit" class="btn-primary" id="btn-luu-tk">Lưu tài khoản</button>
+            </div>
+          </form>
+        </div>`;
+    }
+
+    function theChuyenKhoan(k, thongBao) {
+      const vnpay = thongBao?.vnpay ? `<div class="ht-thong-bao ht-thong-bao--loi">${esc(thongBao.vnpay)}</div>` : "";
+      if (k.toi_dang_chuyen) {
+        return `<div class="ct-the ct-the--dang"><h3><span class="ct-buoc">3</span>Chuyển khoản</h3>
+            <div class="ct-dang-chuyen">Bạn đang chuyển khoản · từ ${esc(gio(k.dang_chuyen_khoan_luc))}</div>
+            <div class="ct-tien-lon" style="margin-top:12px;">${tien(k.so_tien)}</div>
+            <form id="form-ck" novalidate>
+              <label class="nv-label" for="ck-gd">Mã giao dịch chuyển khoản</label>
+              <input class="input-field" id="ck-gd" maxlength="100" autocomplete="off" data-giu />
+              <div id="loi-ck" class="text-error" hidden style="margin-top:8px;"></div>
+              <div class="ct-nut-hang">
+                <button type="button" class="nv-btn-secondary" id="btn-thoi-ck">Thôi, chưa chuyển</button>
+                <button type="submit" class="btn-primary" id="btn-ck">Xác nhận đã chuyển khoản</button>
+              </div>
+            </form>
+          </div>`;
+      }
+      if (k.dang_chuyen_khoan_boi) {
+        return `<div class="ct-the ct-the--dang"><h3><span class="ct-buoc">3</span>Chuyển khoản</h3>
+            <div class="ct-dang-chuyen">${esc(k.ten_nguoi_dang_chuyen || "Kế toán khác")} đang chuyển khoản · từ ${esc(gio(k.dang_chuyen_khoan_luc))}</div>
+            <div id="loi-ck" class="text-error" hidden style="margin-top:8px;"></div>
+            <div class="ct-nut-hang"><button type="button" class="nv-btn-secondary" id="btn-nhan-thay">Nhận chuyển thay</button></div>
+          </div>`;
+      }
+      return `<div class="ct-the${k.co_tai_khoan_nhan ? "" : " ct-the--khoa"}"><h3><span class="ct-buoc">3</span>Chuyển khoản</h3>
+          <div class="ct-tien-lon">${tien(k.so_tien)}</div>
+          <div id="loi-ck" class="text-error" hidden style="margin-top:8px;"></div>
+          <div class="ct-nut-hang">
+            ${k.co_the_hoan_vnpay ? '<button type="button" class="nv-btn-secondary" id="btn-vnpay">Thử hoàn lại qua VNPay</button>' : ""}
+            <button type="button" class="btn-primary" id="btn-bat-dau-ck"${k.co_tai_khoan_nhan ? "" : " disabled"}>Bắt đầu chuyển khoản</button>
+          </div>
+          ${vnpay}
+        </div>`;
+    }
+
+    function theKetQua(k) {
+      return `<div class="ct-the ct-the--xong"><h3><span class="ct-buoc">✓</span>${k.trang_thai === "da_hoan_tu_dong" ? "Đã hoàn qua VNPay" : "Đã chuyển khoản"}</h3>
+          <div class="ht-luoi">
+            ${oThongTin("Hoàn xong lúc", esc(gio(k.thoi_gian_hoan_xong)))}
+            ${oThongTin("Người xử lý", esc(k.ten_nguoi_xu_ly || "Tự động"))}
+            ${oThongTin("Mã giao dịch hoàn", `<span class="ht-ma">${esc(k.ma_giao_dich_hoan_tien || "—")}</span>`)}
+            ${k.so_tai_khoan_nhan ? oThongTin("Tài khoản nhận", `<span class="ht-ma">${esc(k.so_tai_khoan_nhan)}</span><br>${esc(k.ten_ngan_hang_nhan)} · ${esc(k.ten_chu_tai_khoan_nhan)}`) : ""}
+          </div>
+        </div>
+        ${k.cuoc_goi?.length ? `<div class="ct-the"><h3>Các cuộc gọi</h3>${danhSachCuocGoi(k)}</div>` : ""}`;
+    }
+
+    /** Giữ lại các ô đang nhập dở (trừ form vừa gửi) khi vẽ lại hộp sau 1 thao tác. */
+    function layNhapDo(boQuaForm) {
+      const giu = {};
+      ctNoiDung.querySelectorAll("[data-giu]").forEach((o) => {
+        if (o.value && (!boQuaForm || !boQuaForm.contains(o))) giu[o.id] = o.value;
+      });
+      return giu;
+    }
+
+    function renderChiTiet(k, thongBao, nhapDo = {}) {
+      dangMo = k.id;
+      document.getElementById("ct-tieu-de").textContent = `Khoản hoàn ${k.ma_ve} — ${tien(k.so_tien)}`;
+      const choXuLy = k.trang_thai === "cho_xu_ly";
+      if (!k.co_tai_khoan_nhan) suaTaiKhoan = false;
+      const cotPhai = choXuLy ? `${theGoi(k)}${theTaiKhoan(k)}${theChuyenKhoan(k, thongBao)}` : theKetQua(k);
+      let html = thongBao?.ok ? `<div class="ht-thong-bao ht-thong-bao--ok" style="margin:0 0 12px;">${esc(thongBao.ok)}</div>` : "";
+      html += `<div class="ct-hai-cot"><div class="ct-cot">${khoiThongTin(k)}</div><div class="ct-cot">${cotPhai}</div></div>
+        <div class="ct-chan"><button type="button" class="nv-btn-secondary" id="btn-dong">Đóng</button></div>`;
+      ctNoiDung.innerHTML = html;
+      chuaLuu = false;
+      Object.entries(nhapDo).forEach(([id, gt]) => {
+        const o = document.getElementById(id);
+        if (o) { o.value = gt; chuaLuu = true; }
+      });
+      if (document.getElementById("hen-luc")?.value) document.getElementById("khoi-hen").hidden = false;
+      ganSuKien(k);
+    }
+
+    async function lamMoi(k, thongBao, formVuaGui) {
+      const nhapDo = layNhapDo(formVuaGui);
+      try {
+        renderChiTiet(await apiGet(`/ke-toan/hoan-tien/${k.id}`), thongBao, nhapDo);
+      } catch {
+        renderChiTiet(k, thongBao, nhapDo);
+      }
+    }
+
+    function baoLoi(id, err) {
+      const loi = document.getElementById(id);
+      if (!loi) return alert(err.message || err);
+      loi.textContent = err.message || err;
+      loi.hidden = false;
+    }
+
+    async function thaoTac(nut, goi, sauKhiXong, loiId, formVuaGui) {
+      if (nut) nut.disabled = true;
+      try {
+        const moi = await goi();
+        sauKhiXong(moi, layNhapDo(formVuaGui));
+        taiDanhSach();
+      } catch (err) {
+        if (err.status === 409) {
+          await lamMoi({ id: dangMo }, null, formVuaGui);
+          baoLoi(loiId, err);
+        } else {
+          baoLoi(loiId, err);
+          if (nut) nut.disabled = false;
+        }
+      }
+    }
+
+    function ganSuKien(k) {
+      document.getElementById("btn-dong").addEventListener("click", dongChiTiet);
+      ctNoiDung.querySelectorAll("[data-giu]").forEach((o) => o.addEventListener("input", () => { chuaLuu = true; }));
+      ctNoiDung.querySelectorAll("[data-sao]").forEach((nut) => nut.addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText(nut.dataset.sao); nut.textContent = "Đã chép"; } catch { /* trình duyệt chặn: bỏ qua */ }
+      }));
+
+      const btnVnpay = document.getElementById("btn-vnpay");
+      if (btnVnpay) btnVnpay.addEventListener("click", async () => {
+        if (!confirm(`Gửi yêu cầu hoàn ${tien(k.so_tien)} qua VNPay cho vé ${k.ma_ve}?`)) return;
+        btnVnpay.disabled = true;
+        btnVnpay.textContent = "Đang gửi VNPay...";
+        const nhapDo = layNhapDo();
+        try {
+          const kq = await apiPost(`/ke-toan/hoan-tien/${k.id}/thu-hoan-vnpay`);
+          renderChiTiet(kq.khoan, kq.da_hoan ? { ok: "VNPay đã nhận yêu cầu hoàn tiền." } : { vnpay: `Chưa hoàn được: ${kq.ly_do}` }, nhapDo);
+          taiDanhSach();
+        } catch (err) {
+          await lamMoi(k, { vnpay: err.message });
+        }
+      });
+
+      // Bước 1: ghi cuộc gọi
+      const formGoi = document.getElementById("form-goi");
+      if (formGoi) {
+        let ketQua = null;
+        formGoi.querySelectorAll("[data-kq]").forEach((b) => b.addEventListener("click", () => {
+          ketQua = b.dataset.kq;
+          chuaLuu = true;
+          formGoi.querySelectorAll("[data-kq]").forEach((x) => x.classList.toggle("is-active", x === b));
+          document.getElementById("khoi-hen").hidden = ketQua !== "hen_goi_lai";
+        }));
+        formGoi.addEventListener("submit", (e) => {
+          e.preventDefault();
+          document.getElementById("loi-goi").hidden = true;
+          const henLuc = document.getElementById("hen-luc").value;
+          if (!ketQua) return baoLoi("loi-goi", "Chọn kết quả cuộc gọi");
+          if (ketQua === "hen_goi_lai" && !henLuc) return baoLoi("loi-goi", "Chọn giờ hẹn gọi lại");
+          const daLayTk = ketQua === "da_lay_tai_khoan";
+          thaoTac(document.getElementById("btn-luu-goi"), () => apiPost(`/ke-toan/hoan-tien/${k.id}/cuoc-goi`, {
+            ket_qua: ketQua,
+            hen_goi_lai_luc: ketQua === "hen_goi_lai" ? new Date(henLuc).toISOString() : null,
+            noi_dung: document.getElementById("ghi-chu-goi").value,
+          }), (moi, nhapDo) => {
+            renderChiTiet(moi, { ok: "Đã lưu cuộc gọi." }, nhapDo);
+            if (daLayTk && !moi.co_tai_khoan_nhan) document.getElementById("tk-stk")?.focus();
+          }, "loi-goi", formGoi);
+        });
+      }
+
+      // Bước 2: lưu / sửa tài khoản nhận
+      document.getElementById("btn-sua-tk")?.addEventListener("click", () => { suaTaiKhoan = true; renderChiTiet(k, null, layNhapDo()); document.getElementById("tk-stk").focus(); });
+      document.getElementById("btn-huy-sua-tk")?.addEventListener("click", () => {
+        suaTaiKhoan = false;
+        renderChiTiet(k, null, layNhapDo(document.getElementById("form-tk")));
+      });
+      const formTk = document.getElementById("form-tk");
+      if (formTk) formTk.addEventListener("submit", (e) => {
+        e.preventDefault();
+        document.getElementById("loi-tk").hidden = true;
+        const body = {
+          so_tai_khoan: document.getElementById("tk-stk").value.trim(),
+          ten_ngan_hang: document.getElementById("tk-nh").value.trim(),
+          ten_chu_tai_khoan: document.getElementById("tk-chu").value.trim(),
+        };
+        if (!body.so_tai_khoan || !body.ten_ngan_hang || !body.ten_chu_tai_khoan) return baoLoi("loi-tk", "Nhập đủ số tài khoản, ngân hàng và chủ tài khoản");
+        thaoTac(document.getElementById("btn-luu-tk"), () => apiPut(`/ke-toan/hoan-tien/${k.id}/tai-khoan`, body), (moi, nhapDo) => {
+          suaTaiKhoan = false;
+          renderChiTiet(moi, { ok: "Đã lưu tài khoản nhận." }, nhapDo);
+        }, "loi-tk", formTk);
+      });
+
+      // Bước 3: bắt đầu chuyển khoản → xác nhận / thôi
+      document.getElementById("btn-bat-dau-ck")?.addEventListener("click", (e) => {
+        if (!confirm(`Bắt đầu chuyển ${tien(k.so_tien)} vào tài khoản ${k.so_tai_khoan_nhan} (${k.ten_ngan_hang_nhan} — ${k.ten_chu_tai_khoan_nhan})?\nKế toán khác sẽ thấy bạn đang chuyển khoản này.`)) return;
+        thaoTac(e.currentTarget, () => apiPost(`/ke-toan/hoan-tien/${k.id}/bat-dau-chuyen-khoan`, {}), (moi, nhapDo) => {
+          renderChiTiet(moi, null, nhapDo);
+          document.getElementById("ck-gd")?.focus();
+        }, "loi-ck");
+      });
+      document.getElementById("btn-nhan-thay")?.addEventListener("click", (e) => {
+        if (!confirm(`${k.ten_nguoi_dang_chuyen || "Kế toán khác"} đang chuyển khoản này từ ${gio(k.dang_chuyen_khoan_luc)}.\nHãy hỏi lại người đó đã chuyển tiền chưa. Nhận chuyển thay?`)) return;
+        thaoTac(e.currentTarget, () => apiPost(`/ke-toan/hoan-tien/${k.id}/bat-dau-chuyen-khoan`, { nhan_thay: true }), (moi, nhapDo) => renderChiTiet(moi, null, nhapDo), "loi-ck");
+      });
+      document.getElementById("btn-thoi-ck")?.addEventListener("click", (e) => {
+        if (!confirm("Bạn CHƯA chuyển tiền cho khách và muốn bỏ đánh dấu đang chuyển khoản?")) return;
+        thaoTac(e.currentTarget, () => apiPost(`/ke-toan/hoan-tien/${k.id}/thoi-chuyen-khoan`), (moi, nhapDo) => renderChiTiet(moi, null, nhapDo), "loi-ck", document.getElementById("form-ck"));
+      });
+      const formCk = document.getElementById("form-ck");
+      if (formCk) formCk.addEventListener("submit", (e) => {
+        e.preventDefault();
+        document.getElementById("loi-ck").hidden = true;
+        const ma = document.getElementById("ck-gd").value.trim();
+        if (ma.length < 3) return baoLoi("loi-ck", "Nhập mã giao dịch chuyển khoản");
+        if (!confirm(`Xác nhận đã chuyển ${tien(k.so_tien)} vào tài khoản ${k.so_tai_khoan_nhan} (${k.ten_ngan_hang_nhan} — ${k.ten_chu_tai_khoan_nhan}), mã giao dịch ${ma}?`)) return;
+        thaoTac(document.getElementById("btn-ck"), () => apiPost(`/ke-toan/hoan-tien/${k.id}/da-chuyen-khoan`, { ma_giao_dich: ma }),
+          (moi, nhapDo) => renderChiTiet(moi, { ok: "Đã ghi nhận chuyển khoản." }, nhapDo), "loi-ck", formCk);
+      });
+    }
+
+    async function moChiTiet(id) {
+      suaTaiKhoan = false;
+      chuaLuu = false;
+      dangMo = id;
+      ctNoiDung.innerHTML = '<div class="nv-table__empty">Đang tải...</div>';
+      modal.hidden = false;
+      try {
+        renderChiTiet(await apiGet(`/ke-toan/hoan-tien/${id}`));
+      } catch (err) {
+        ctNoiDung.innerHTML = `<div class="text-error">${esc(err.message)}</div><div class="ct-chan"><button type="button" class="btn-primary" id="btn-dong">Đóng</button></div>`;
+        document.getElementById("btn-dong").addEventListener("click", dongChiTiet);
+      }
+    }
+
+    function dongChiTiet() {
+      if (chuaLuu && !confirm("Thông tin đang nhập chưa lưu sẽ mất. Vẫn đóng?")) return;
+      chuaLuu = false;
+      modal.hidden = true;
+    }
+
+    modal.addEventListener("click", (e) => { if (e.target === modal) dongChiTiet(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !modal.hidden) dongChiTiet(); });
+    document.getElementById("ht-chips").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-tt]");
+      if (!b || b.dataset.tt === trangThai) return;
+      trangThai = b.dataset.tt;
+      taiDanhSach();
+    });
+    oTim.addEventListener("input", renderBang);
+
+    // Mở thẳng 1 khoản khi đi từ trang Tổng quan (?khoan=<id>)
+    const khoanCanMo = new URLSearchParams(location.search).get("khoan");
+    if (nguoiDung) {
+      taiDanhSach();
+      if (khoanCanMo) moChiTiet(khoanCanMo);
+    }
+  </script>
+</body>
+</html>

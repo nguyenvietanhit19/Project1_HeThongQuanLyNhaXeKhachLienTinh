@@ -19,6 +19,7 @@ from app.routes.nhat_ky_dieu_do import router as nhat_ky_dieu_do_router
 from app.routes.phu_xe import router as phu_xe_router
 from app.routes.gui_hang import router as gui_hang_router
 from app.routes.khieu_nai import router as khieu_nai_router
+from app.routes.ke_toan import router as ke_toan_router
 from app.routes.nhan_su import router as nhan_su_router
 from app.routes.nhat_ky import router as nhat_ky_router
 from app.routes.quan_ly import router as quan_ly_router
@@ -148,6 +149,7 @@ app.include_router(tai_khoan_can_bo_router)
 app.include_router(phu_xe_router)
 app.include_router(gui_hang_router)
 app.include_router(khieu_nai_router)
+app.include_router(ke_toan_router)
 app.include_router(thong_bao_router)
 app.include_router(quay_ve_router)
 app.include_router(chuyen_router)

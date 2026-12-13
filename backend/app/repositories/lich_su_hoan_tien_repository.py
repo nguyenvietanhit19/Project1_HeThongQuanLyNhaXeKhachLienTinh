@@ -61,6 +61,36 @@ def tao_hoan_tien(
         release_connection(conn)
 
 
+def tao_hoan_thanh_toan_khong_ghi_nhan(ve_ids: list[str], ma_tham_chieu_vnpay: str, ma_giao_dich_cong: str) -> list[dict]:
+    """Lưới an toàn của IPN: VNPay đã trừ tiền nhưng vé không ghi nhận được (hết hạn giữ chỗ / đã bị hủy) → mỗi vé 1 khoản hoàn
+    `cho_xu_ly` cho kế toán, số tiền = giá vé, lưu giao dịch VNPay đã trừ. Chỉ nhận vé chưa từng được ghi nhận thanh toán (bỏ vé IPN khác vừa ghi nhận)
+    và vé đã có khoản hoàn (cổng gọi lại nhiều lần). Trả các khoản vừa tạo (rỗng = không có gì mới)."""
+    if not ve_ids:
+        return []
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO lich_su_hoan_tien (ve_id, ly_do, so_tien, trang_thai, ma_tham_chieu_vnpay_da_tru, ma_giao_dich_cong_da_tru)
+                SELECT v.id, 'thanh_toan_khong_ghi_nhan', v.gia, 'cho_xu_ly', %s, %s
+                FROM ve v
+                WHERE v.id = ANY(%s::uuid[]) AND v.trang_thai IN ('giu_cho', 'het_han', 'da_huy')  -- chưa từng được ghi nhận thanh toán
+                ON CONFLICT (ve_id) DO NOTHING
+                RETURNING *
+                """,
+                (ma_tham_chieu_vnpay, ma_giao_dich_cong, [str(i) for i in ve_ids]),
+            )
+            ds = _thanh_danh_sach_dict(cur, cur.fetchall())
+        conn.commit()
+        return ds
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        release_connection(conn)
+
+
 def tim_theo_ve_id(ve_id: str) -> dict | None:
     conn = get_connection()
     try:

@@ -16,7 +16,7 @@
  */
 
 (() => {
-  const VAI_TRO_CO_CHUONG = ["quan_ly", "dieu_do_vien", "nhan_vien_quay_ve"]; // Quản lý, Điều độ viên (trang Gán xe dùng chung khung với Quản lý), Nhân viên quầy vé
+  const VAI_TRO_CO_CHUONG = ["quan_ly", "dieu_do_vien", "nhan_vien_quay_ve", "ke_toan"]; // Quản lý, Điều độ viên (trang Gán xe dùng chung khung với Quản lý), Nhân viên quầy vé, Kế toán
 
   const CHU_KY_HOI_LAI_MS = 60000;
   const SO_TOAST_TOI_DA = 3;

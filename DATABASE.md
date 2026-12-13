@@ -390,14 +390,18 @@ Ghi lại **mỗi lần hoàn tiền thực sự xảy ra** — tách khỏi vò
 |---|---|---|
 | `id` | UUID PK | |
 | `ve_id` | UUID NOT NULL, FK → `ve(id)` | |
-| `ly_do` | TEXT NOT NULL, CHECK IN (`bat_kha_khang_khong_hoan_thanh`, `loi_nha_xe_giua_duong`, `hoan_truoc_gio_chay`, `tu_dong_hoan_qua_3_tieng`) | `bat_kha_khang_khong_hoan_thanh` = UC-19 (chuyến `gap_su_co` do `loai_su_co = 'loi_khach_quan'`, điều độ viên **hủy chuyến, cho xe quay về** — hoàn ngay cho mọi vé đã trả chưa tới nơi, kể cả khách còn trên xe chờ được chở về), `loi_nha_xe_giua_duong` = UC-41 (chuyến `gap_su_co` do `loai_su_co = 'loi_nha_xe'`, xe dừng **từ ≥ 2 tiếng**, khách chưa lên xe hoặc đang trên xe không chờ nữa — phụ xe hủy tại chỗ hoặc quầy hủy), `hoan_truoc_gio_chay` = UC-41 (khách tự hủy lúc chuyến đang `dang_hoan` trước giờ chạy), `tu_dong_hoan_qua_3_tieng` = **chỉ còn cho dữ liệu cũ** (hoàn khi chờ quá 3 tiếng mà vẫn chở tiếp — bỏ 07/12/2026, không tạo mới). Mọi trường hợp đang dùng đều kèm vé `da_huy`. Lưu thẳng thay vì suy ra qua join mỗi lần thống kê — dùng để `quan_ly` lọc/gộp nhanh theo lý do (mục 8.7 `NGHIEP_VU.md`) |
+| `ly_do` | TEXT NOT NULL, CHECK IN (`bat_kha_khang_khong_hoan_thanh`, `loi_nha_xe_giua_duong`, `hoan_truoc_gio_chay`, `tu_dong_hoan_qua_3_tieng`, `thanh_toan_khong_ghi_nhan`) | `thanh_toan_khong_ghi_nhan` (thêm 14/12/2026, migration `20261214_1000`) = **lưới an toàn của IPN**: VNPay đã trừ tiền (chữ ký đúng, số tiền khớp) nhưng vé không ghi nhận được — vé đã hết hạn giữ chỗ vì kết quả tới trễ quá 2 phút đệm, hoặc vé đã bị hủy vì điều độ viên hủy chuyến lúc khách đang trả; vé giữ nguyên trạng thái (`giu_cho` quá hạn / `da_huy`), khoản hoàn `cho_xu_ly` cho `ke_toan`.  `bat_kha_khang_khong_hoan_thanh` = UC-19 (chuyến `gap_su_co` do `loai_su_co = 'loi_khach_quan'`, điều độ viên **hủy chuyến, cho xe quay về** — hoàn ngay cho mọi vé đã trả chưa tới nơi, kể cả khách còn trên xe chờ được chở về), `loi_nha_xe_giua_duong` = UC-41 (chuyến `gap_su_co` do `loai_su_co = 'loi_nha_xe'`, xe dừng **từ ≥ 2 tiếng**, khách chưa lên xe hoặc đang trên xe không chờ nữa — phụ xe hủy tại chỗ hoặc quầy hủy), `hoan_truoc_gio_chay` = UC-41 (khách tự hủy lúc chuyến đang `dang_hoan` trước giờ chạy), `tu_dong_hoan_qua_3_tieng` = **chỉ còn cho dữ liệu cũ** (hoàn khi chờ quá 3 tiếng mà vẫn chở tiếp — bỏ 07/12/2026, không tạo mới). Mọi trường hợp đang dùng đều kèm vé `da_huy`. Lưu thẳng thay vì suy ra qua join mỗi lần thống kê — dùng để `quan_ly` lọc/gộp nhanh theo lý do (mục 8.7 `NGHIEP_VU.md`) |
 | `so_tien` | NUMERIC(12,0) NOT NULL | Luôn bằng `ve.gia` tại thời điểm hoàn — hoàn đúng 100%, không có mức khác (mục 7) |
 | `trang_thai` | TEXT NOT NULL DEFAULT `'cho_xu_ly'`, CHECK IN (`cho_xu_ly`, `da_hoan_tu_dong`, `da_hoan_chuyen_khoan_thu_cong`) | `cho_xu_ly` = đã xác định phải hoàn nhưng tiền chưa tới tay khách — hàng đợi cho `ke_toan` xử lý (UC-22). `da_hoan_tu_dong` = hoàn qua API VNPay; `da_hoan_chuyen_khoan_thu_cong` = `ke_toan` tự chuyển khoản thủ công (khách trả tiền mặt ban đầu, hoặc API VNPay thất bại) |
-| `ma_giao_dich_hoan_tien` | TEXT NULLABLE | Mã giao dịch hoàn phía VNPay — chỉ có giá trị khi `trang_thai = 'da_hoan_tu_dong'` |
+| `ma_giao_dich_hoan_tien` | TEXT NULLABLE | `da_hoan_tu_dong`: mã giao dịch hoàn phía VNPay. `da_hoan_chuyen_khoan_thu_cong` (từ 14/12/2026): mã giao dịch chuyển khoản ngân hàng kế toán nhập — **bắt buộc** khi đánh dấu đã chuyển khoản |
 | `nhan_vien_xu_ly_id` | UUID NULLABLE, FK → `nguoi_dung(id)` | `ke_toan` đã thực hiện chuyển khoản thủ công — chỉ có giá trị khi `trang_thai = 'da_hoan_chuyen_khoan_thu_cong'` (UC-22) |
-| `so_tai_khoan_nhan` | TEXT NULLABLE | Số tài khoản ngân hàng khách cung cấp qua điện thoại, `ke_toan` nhập vào trước khi chuyển khoản — chỉ có giá trị khi `trang_thai = 'da_hoan_chuyen_khoan_thu_cong'`. Lưu lại để đối soát nếu phát sinh tranh chấp (khách khiếu nại chưa nhận được tiền, hoặc kế toán cần đối chiếu với sao kê ngân hàng) |
+| `so_tai_khoan_nhan` | TEXT NULLABLE | Số tài khoản ngân hàng khách cung cấp qua điện thoại, `ke_toan` **lưu trước** khi chuyển khoản (từ 14/12/2026 có thể có cả khi còn `cho_xu_ly`; khoản hoàn qua VNPay thì để trống). Lưu lại để đối soát nếu phát sinh tranh chấp (khách khiếu nại chưa nhận được tiền, hoặc kế toán cần đối chiếu với sao kê ngân hàng) |
 | `ten_ngan_hang_nhan` | TEXT NULLABLE | Tên ngân hàng tương ứng `so_tai_khoan_nhan` |
 | `ten_chu_tai_khoan_nhan` | TEXT NULLABLE | Tên chủ tài khoản khách đọc qua điện thoại — không nhất thiết trùng tên khách trên vé (khách có thể nhờ chuyển vào tài khoản người khác), lưu lại để đối chiếu đúng người nhận |
+| `ma_tham_chieu_vnpay_da_tru` | TEXT NULLABLE | Chỉ với `ly_do = 'thanh_toan_khong_ghi_nhan'`: `vnp_TxnRef` của giao dịch đã trừ tiền (`DC…` cả lượt đặt / `VE…` 1 vé, cho biết luôn ngày giao dịch) — vé không được ghi nhận nên `ve.ma_giao_dich_cong_thanh_toan` vẫn trống, phải lưu ở đây để kế toán đối soát / hoàn qua VNPay |
+| `ma_giao_dich_cong_da_tru` | TEXT NULLABLE | Chỉ với `ly_do = 'thanh_toan_khong_ghi_nhan'`: `vnp_TransactionNo` VNPay của giao dịch đã trừ tiền |
+| `tai_khoan_nhap_boi`, `tai_khoan_nhap_luc` | UUID NULLABLE FK → `nguoi_dung`, TIMESTAMPTZ | (migration `20261214_1200`) Kế toán đã lưu / sửa tài khoản nhận gần nhất |
+| `dang_chuyen_khoan_boi`, `dang_chuyen_khoan_luc` | UUID NULLABLE FK → `nguoi_dung`, TIMESTAMPTZ | (migration `20261214_1200`) Kế toán đã bấm "Bắt đầu chuyển khoản", chưa xác nhận — chỉ người này xác nhận đã chuyển được; đang có thì không sửa tài khoản, không hoàn qua VNPay. Xóa khi xong hoặc "Thôi, chưa chuyển". CHECK: hai cột cùng có / cùng trống, chỉ khi `cho_xu_ly`, phải đủ 3 cột tài khoản nhận |
 | `thoi_gian_xac_dinh` | TIMESTAMPTZ NOT NULL DEFAULT now() | Lúc UC-19/41 xác định vé này phải hoàn |
 | `thoi_gian_hoan_xong` | TIMESTAMPTZ NULLABLE | Lúc tiền thực sự tới tay khách — `NULL` khi còn `cho_xu_ly` |
 
@@ -406,6 +410,22 @@ Ghi lại **mỗi lần hoàn tiền thực sự xảy ra** — tách khỏi vò
 UNIQUE: (`ve_id`) — 1 vé chỉ hoàn tiền đúng 1 lần (không có cơ chế hoàn nhiều đợt). Ràng buộc này cũng là lưới an toàn khi bấm 2 lần (phụ xe / quầy hủy nhận hoàn, điều độ viên hủy chuyến quay về sau khi vài khách đã tự hủy nhận hoàn — `ON CONFLICT DO NOTHING`, không hoàn trùng).
 
 **Index nên đánh thêm**: `(trang_thai) WHERE trang_thai = 'cho_xu_ly'` — dùng cho màn hình "danh sách hoàn tiền đang chờ xử lý" của `ke_toan`, phạm vi toàn hệ thống (mục 8.8 `NGHIEP_VU.md`).
+
+### 4.1a. `cuoc_goi_hoan_tien` (thêm 14/12/2026, migration `20261214_1100`)
+
+Kế toán ghi lại **từng cuộc gọi** cho khách khi xử lý 1 khoản hoàn (UC-22). **Chỉ được thêm** — trigger chặn sửa / xóa / truncate, để đối soát ai đã gọi, lúc nào, kết quả ra sao.
+
+| Cột | Kiểu | Ghi chú |
+|---|---|---|
+| `id` | UUID PK | |
+| `hoan_tien_id` | UUID NOT NULL, FK → `lich_su_hoan_tien(id)` | Chỉ ghi được khi khoản còn `cho_xu_ly` (kiểm ở câu INSERT) |
+| `nguoi_id` | UUID NOT NULL, FK → `nguoi_dung(id)` | Kế toán đã gọi |
+| `ket_qua` | TEXT NOT NULL, CHECK IN (`khong_nghe_may`, `hen_goi_lai`, `da_lay_tai_khoan`) | |
+| `hen_goi_lai_luc` | TIMESTAMPTZ NULLABLE | Bắt buộc khi và chỉ khi `ket_qua = 'hen_goi_lai'` (CHECK); phải sau thời điểm ghi (kiểm ở service) |
+| `noi_dung` | TEXT NULLABLE | Ghi chú tự do, tối đa 1000 ký tự |
+| `thoi_gian` | TIMESTAMPTZ NOT NULL DEFAULT now() | |
+
+Index `(hoan_tien_id, thoi_gian DESC)` — lấy cuộc gọi gần nhất của mỗi khoản. Danh sách chờ xử lý của kế toán xếp: khoản có cuộc gọi gần nhất là hẹn gọi lại **đã tới giờ** lên đầu → khoản cũ nhất → khoản hẹn gọi lại chưa tới giờ xuống cuối.
 
 ### 4.2. `lich_su_doi_diem_ve`
 
@@ -573,6 +593,7 @@ Biên bản khiếu nại hàng thiếu / hỏng **bên trong** kiện: nhân vi
 | `tien_hoan_cuoc` | NUMERIC(12,0) NOT NULL | Chụp lại `don_hang.gia_cuoc` lúc lập (hoàn 100%), không sửa được |
 | `tien_den_bu` | NUMERIC(12,0) NOT NULL DEFAULT 0 | Nhân viên nhập lúc lập (đã thống nhất với quản lý bên ngoài), `>= 0` |
 | `ke_toan_chi_id`, `thoi_gian_chi`, `ma_giao_dich_chi` | | Kế toán bấm "đã chi"; chỉ chi được một lần |
+| `dang_chuyen_khoan_boi`, `dang_chuyen_khoan_luc` | UUID NULLABLE FK → `nguoi_dung`, TIMESTAMPTZ | (migration `20261214_1200`) Kế toán đã bấm "Bắt đầu chuyển khoản" — chỉ người này bấm "đã chi" được; xóa khi chi xong hoặc "Thôi, chưa chuyển". CHECK: cùng có / cùng trống, chỉ khi `cho_chi` |
 
 `lich_su_khieu_nai_don` (`id`, `don_hang_id`, `khieu_nai_id` nullable, `hanh_dong` ∈ `khong_du_dieu_kien` / `lap` / `da_chi`, `ghi_chu`, `nguoi_thuc_hien_id`, `thoi_gian`): nhật ký mọi bước; dòng `khong_du_dieu_kien` (khách phản ánh nhưng thiếu video) không có biên bản nên `khieu_nai_id` để trống. **Không đụng két quầy / đối soát tiền mặt.**
 

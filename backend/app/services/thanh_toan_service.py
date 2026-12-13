@@ -10,8 +10,11 @@ Mã phản hồi trả về cổng (RspCode): 00 xử lý xong · 01 không th�
 """
 
 import datetime
+import logging
 
 from app.config import VNPAY_CHE_DO, VNPAY_TMN_CODE
+from app.repositories import lich_su_hoan_tien_repository as hoan_tien_repo
+from app.repositories import nguoi_dung_repository as nguoi_dung_repo
 from app.repositories import ve_thanh_toan_repository as repo
 from app.services import thong_bao_khach_service as thong_bao
 from app.services import vnpay_service
@@ -19,8 +22,40 @@ from app.services import vnpay_service
 TUOI_TOI_THIEU_DE_QUET_GIAY = 240  # job chỉ hỏi VNPay các giao dịch đã tạo từ 4 phút trước (hạn thanh toán 5 phút + 2 phút đệm)
 
 
+logger = logging.getLogger(__name__)
+DUONG_DAN_KE_TOAN = "/nhan-vien/ke-toan/hoan-tien.html"  # = ke_toan_hoan_tien_service.DUONG_DAN_HOAN_TIEN
+THONG_DIEP_CHO_HOAN = "Order expired - refund pending"  # tiền đã trừ nhưng vé không ghi nhận được → đã tạo khoản hoàn cho kế toán
+
+
 def _rsp(ma: str, thong_diep: str) -> dict:
     return {"RspCode": ma, "Message": thong_diep}
+
+
+def _tao_khoan_hoan_khong_ghi_nhan(ma: str, cac_ve: list[dict], ma_tham_chieu: str, ma_giao_dich_cong: str) -> bool:
+    """Lưới an toàn: VNPay đã trừ tiền (chữ ký đúng, số tiền khớp) nhưng vé không còn giữ được — hết hạn giữ chỗ vì kết quả
+    tới trễ, hoặc vé đã bị hủy (điều độ viên hủy chuyến lúc khách đang trả). Tạo khoản hoàn `cho_xu_ly` cho kế toán (UC-22)
+    rồi báo kế toán + khách. Cổng gọi lại nhiều lần thì chỉ tạo / báo 1 lần. Không bao giờ ném lỗi ra IPN."""
+    try:
+        moi = hoan_tien_repo.tao_hoan_thanh_toan_khong_ghi_nhan([str(v["id"]) for v in cac_ve], ma_tham_chieu, ma_giao_dich_cong)
+    except Exception:  # noqa: BLE001
+        logger.exception("Không tạo được khoản hoàn cho giao dịch %s (đã trừ tiền, vé không ghi nhận được)", ma_tham_chieu)
+        return False
+    if not moi:
+        return True
+    id_moi = {str(h["ve_id"]) for h in moi}
+    ve_moi = [v for v in cac_ve if str(v["id"]) in id_moi]
+    ghe = [v.get("so_ghe", "") for v in ve_moi]
+    so_tien = sum(int(h["so_tien"]) for h in moi)
+    da_huy = any(v.get("trang_thai") == "da_huy" for v in ve_moi)
+    try:
+        noi_dung = thong_bao.nd_ke_toan_thanh_toan_khong_ghi_nhan(ma, ghe, so_tien, da_huy, ma_giao_dich_cong)
+        for n in nguoi_dung_repo.danh_sach_id_theo_vai_tro("ke_toan", chi_dang_hoat_dong=True):
+            thong_bao.gui(n, noi_dung, duong_dan=DUONG_DAN_KE_TOAN)
+    except Exception:  # noqa: BLE001
+        logger.exception("Không báo được kế toán khoản hoàn của giao dịch %s", ma_tham_chieu)
+    khach_hang_id = next((v.get("khach_hang_id") for v in ve_moi if v.get("khach_hang_id")), None)
+    thong_bao.gui(khach_hang_id, thong_bao.nd_thanh_toan_khong_ghi_nhan(ma, ghe, so_tien, da_huy), ve_id=ve_moi[0]["id"] if ve_moi else None)
+    return True
 
 
 def _ap_dung_ket_qua(ma_dat_cho: str, so_tien_cong: str, thanh_cong: bool,
@@ -31,6 +66,12 @@ def _ap_dung_ket_qua(ma_dat_cho: str, so_tien_cong: str, thanh_cong: bool,
         v for v in cac_ve if v["loai_hinh_thanh_toan"] == "thanh_toan_ngay" and v["trang_thai"] in ("giu_cho", "da_thanh_toan")
     ]
     if not ve_online:
+        # Vé của giao dịch này đã bị hủy trong lúc khách đang trả mà VNPay vẫn trừ tiền → khoản hoàn cho kế toán
+        bi_tru = [v for v in cac_ve if v["loai_hinh_thanh_toan"] == "thanh_toan_ngay" and ma_tham_chieu
+                  and v.get("ma_tham_chieu_vnpay") == ma_tham_chieu and v["trang_thai"] != "da_thanh_toan"]
+        if thanh_cong and bi_tru and str(so_tien_cong).isdigit() and int(so_tien_cong) == sum(int(v["gia"]) for v in bi_tru) * 100:
+            if _tao_khoan_hoan_khong_ghi_nhan(f"mã đặt chỗ {ma_dat_cho}", bi_tru, ma_tham_chieu, ma_giao_dich_cong):
+                return _rsp("02", THONG_DIEP_CHO_HOAN)
         return _rsp("01", "Order not found")
     if all(v["trang_thai"] == "da_thanh_toan" for v in ve_online):
         return _rsp("02", "Order already confirmed")
@@ -54,7 +95,10 @@ def _ap_dung_ket_qua(ma_dat_cho: str, so_tien_cong: str, thanh_cong: bool,
             ma_tham_chieu if la_don_quay else None,
             len(ve_online) if la_don_quay else None,
         ):
-            # Tiền đã trừ nhưng vé đã quá hạn/không còn giữ chỗ (trả đúng sát giờ): dừng cổng gọi lại, cần hoàn tiền thủ công (UC-22)
+            # Tiền đã trừ nhưng vé đã quá hạn/không còn giữ chỗ (kết quả tới trễ): dừng cổng gọi lại, tạo khoản hoàn cho kế toán (UC-22)
+            if _tao_khoan_hoan_khong_ghi_nhan(f"mã đặt chỗ {ma_dat_cho}", [v for v in ve_online if v["trang_thai"] == "giu_cho"],
+                                              ma_tham_chieu or "", ma_giao_dich_cong):
+                return _rsp("02", THONG_DIEP_CHO_HOAN)
             return _rsp("02", "Order expired")
         if la_don_quay:
             thong_bao.don_nhac_quay_ve(ma_dat_cho)
@@ -90,7 +134,9 @@ def _ap_dung_ket_qua_ve(ma_ve: str, so_tien_cong: str, thanh_cong: bool, ma_giao
         return _rsp("04", "Invalid amount")
     if thanh_cong:
         if not repo.ghi_nhan_thanh_toan_ve_le(ma_ve, ma_tham_chieu, ma_giao_dich_cong):
-            # Tiền đã trừ nhưng vé đã bị hủy/hết hạn trong lúc thanh toán: dừng cổng gọi lại, cần hoàn tiền thủ công (UC-22)
+            # Tiền đã trừ nhưng vé đã bị hủy/hết hạn trong lúc thanh toán: dừng cổng gọi lại, tạo khoản hoàn cho kế toán (UC-22)
+            if _tao_khoan_hoan_khong_ghi_nhan(f"vé {ma_ve}", [ve], ma_tham_chieu, ma_giao_dich_cong):
+                return _rsp("02", THONG_DIEP_CHO_HOAN)
             return _rsp("02", "Order expired")
         if ve["loai_hinh_thanh_toan"] == "thanh_toan_tai_quay":
             thong_bao.don_nhac_quay_ve(ve["ma_dat_cho"])
@@ -155,9 +201,9 @@ def xac_nhan_qua_truy_van(ma_giao_dich: str) -> dict:
     else:
         cac_ve = repo.lay_ve_cua_dat_cho(ma_goc)
         ve_online = [v for v in cac_ve if v["loai_hinh_thanh_toan"] == "thanh_toan_ngay" and v["trang_thai"] in ("giu_cho", "da_thanh_toan")]
-        if not ve_online:
+        if not ve_online and not any(v.get("ma_tham_chieu_vnpay") == ma_giao_dich for v in cac_ve):
             return {"trang_thai": "khong_hop_le"}
-        if all(v["trang_thai"] == "da_thanh_toan" for v in ve_online):
+        if ve_online and all(v["trang_thai"] == "da_thanh_toan" for v in ve_online):
             return {"trang_thai": "da_xac_nhan"}
 
     ket_luan, kq = _hoi_vnpay(ma_giao_dich)
@@ -171,6 +217,8 @@ def xac_nhan_qua_truy_van(ma_giao_dich: str) -> dict:
     if ket_luan == "00":
         if rsp["RspCode"] == "00":
             return {"trang_thai": "thanh_cong"}
+        if rsp.get("Message") == THONG_DIEP_CHO_HOAN:
+            return {"trang_thai": "cho_hoan_tien"}
         return {"trang_thai": "da_xac_nhan" if rsp["RspCode"] == "02" else "khong_hop_le"}
     return {"trang_thai": "that_bai"}
 
@@ -244,6 +292,8 @@ def xac_nhan_return_khach_hang(tham_so: dict) -> dict:
         return {"xac_nhan": False, "ly_do": "khong_tim_thay_don_khach_hang"}
 
     ket_qua = xu_ly_ipn(tham_so)
+    if ket_qua.get("Message") == THONG_DIEP_CHO_HOAN:
+        return {"xac_nhan": False, "ly_do": "cho_hoan_tien", "ma_dat_cho": ma_dat_cho}
     cac_ve_sau_xu_ly = repo.lay_ve_cua_dat_cho(ma_dat_cho)
     da_thanh_toan = [
         v for v in cac_ve_sau_xu_ly

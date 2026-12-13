@@ -99,6 +99,9 @@
       try {
         const thamSo = Object.fromEntries(new URLSearchParams(location.search).entries());
         const xacNhan = await apiPost("/thanh-toan/vnpay/xac-nhan-return-khach-hang", { tham_so: thamSo });
+        if (xacNhan.ly_do === "cho_hoan_tien") {
+          return veThatBai("Vé không còn giữ được", "Khoản tiền đã bị trừ nhưng vé đã hết hạn giữ chỗ hoặc đã bị hủy trước khi thanh toán được ghi nhận. Nhà xe sẽ hoàn lại toàn bộ số tiền, kế toán sẽ liên hệ với bạn.");
+        }
         if (!xacNhan.xac_nhan) throw new Error("Cổng thanh toán chưa xác nhận được khoản tiền. Vui lòng tải lại sau ít phút hoặc liên hệ hỗ trợ.");
       } catch (err) {
         return veThatBai("Chưa ghi nhận được khoản thanh toán", err.message || "Vé chưa được xác nhận thanh toán. Vui lòng liên hệ hỗ trợ trước khi đặt lại.");

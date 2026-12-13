@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="icon" type="image/png" href="/shared/assets/favicon.png" />
+<title>Chi bồi thường khiếu nại — Kế toán</title>
+<link rel="stylesheet" href="/shared/design-tokens.css" />
+<link rel="stylesheet" href="/nhan-vien/quan-ly/style.css" />
+<link rel="stylesheet" href="/nhan-vien/quan-ly/thong-bao.css" />
+<link rel="stylesheet" href="/nhan-vien/ke-toan/bien-ban.css?v=1" />
+<style>
+  .kn-tien { font-weight: 700; white-space: nowrap; }
+  .kn-ma { font-family: monospace; }
+  .kn-nho { white-space: nowrap; }
+  .kn-luoi { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px; background: #F6F6F8; border-radius: 10px; padding: 14px 16px; }
+  .kn-luoi div > span { display: block; font-size: 12px; color: var(--color-text-muted); }
+  .kn-luoi div > b { font-weight: 600; word-break: break-word; }
+  .kn-luoi .kn-ca-dong { grid-column: 1 / -1; }
+  .kn-khoi { margin-top: 18px; }
+  .kn-khoi h3 { font-size: 15px; margin: 0 0 10px; }
+  .kn-tai-khoan { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .kn-sao-chep { padding: 4px 10px; font-size: 12px; }
+  .kn-thong-bao { margin: 0 0 12px; padding: 10px 12px; border-radius: 8px; font-size: 13px; background: #E8F6EE; color: #157F3D; }
+  .nv-table tbody tr[data-idx] { cursor: pointer; }
+  .nv-table tbody tr[data-idx]:hover td { background: #F3F1FA; }
+  .kn-khoi__dau { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+  .kn-khoi__dau h3 { margin: 0; }
+  .kn-nut-nho { display: flex; gap: 8px; }
+  .kn-nut-nho button { padding: 6px 12px; font-size: 13px; }
+  .kn-video { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600; }
+  .kn-video--co { background: #E8F6EE; color: #157F3D; }
+  .kn-video--khong { background: #F1F0F5; color: #5B5A66; }
+  .kn-nhat-ky { list-style: none; margin: 0; padding: 0; }
+  .kn-nhat-ky li { position: relative; padding: 0 0 12px 22px; }
+  .kn-nhat-ky li::before { content: ""; position: absolute; left: 4px; top: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--kn-mau, #8A8999); }
+  .kn-nhat-ky li::after { content: ""; position: absolute; left: 8px; top: 18px; bottom: 0; width: 1px; background: #E2E1E8; }
+  .kn-nhat-ky li:last-child::after { display: none; }
+  .kn-nhat-ky .kn-nk--khong_du_dieu_kien { --kn-mau: #B42318; }
+  .kn-nhat-ky .kn-nk--lap { --kn-mau: #8A5300; }
+  .kn-nhat-ky .kn-nk--da_chi { --kn-mau: #157F3D; }
+  .kn-trang-thai { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600; }
+  .kn-trang-thai--cho_chi { background: #FFF4DB; color: #8A5300; }
+  .kn-trang-thai--hoan_tat { background: #E8F6EE; color: #157F3D; }
+  .ct-hai-cot { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+  @media (max-width: 980px) { .ct-hai-cot { grid-template-columns: 1fr; } }
+  .ct-cot > .kn-khoi:first-child { margin-top: 0; }
+  .ct-the { border: 1px solid #E4E3EA; border-radius: 12px; padding: 14px 16px; background: #FFFFFF; }
+  .ct-the + .ct-the { margin-top: 14px; }
+  .ct-the h3 { display: flex; align-items: center; gap: 8px; font-size: 15px; margin: 0 0 12px; }
+  .ct-buoc { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: #EEEAFB; color: #4B3AA8; font-size: 12px; font-weight: 700; }
+  .ct-the--xong .ct-buoc { background: #E8F6EE; color: #157F3D; }
+  .ct-the--dang { border-color: #2A78D6; box-shadow: 0 0 0 3px rgba(42, 120, 214, 0.12); }
+  .ct-tk { display: grid; grid-template-columns: auto 1fr auto; gap: 8px 12px; align-items: center; font-size: 14px; }
+  .ct-tk span { color: var(--color-text-muted); font-size: 12.5px; }
+  .ct-tk b { font-weight: 600; word-break: break-word; }
+  .ct-tk .ct-so { font-family: monospace; font-size: 16px; letter-spacing: 0.04em; }
+  .ct-sao { padding: 3px 10px; font-size: 12px; }
+  .ct-tien-lon { font-size: 22px; font-weight: 700; margin: 2px 0 4px; }
+  .ct-phu { margin-top: 2px; font-size: 12.5px; color: var(--color-text-muted); }
+  .ct-nut-hang { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+  .ct-nut-hang button { flex: 1 1 auto; }
+  .ct-dang-chuyen { padding: 10px 12px; border-radius: 8px; background: #E6F0FB; color: #1D5AA6; font-size: 13.5px; font-weight: 600; }
+  .ct-chan { display: flex; justify-content: flex-end; margin-top: 18px; padding-top: 14px; border-top: 1px solid #ECECF0; }
+  .ct-chan button { min-width: 140px; }
+  .ct-bien-ban { margin-top: 18px; }
+  .tk-pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .tk-pill--cho { background: #F1F0F5; color: #5B5A66; }
+  .tk-pill--dang { background: #E6F0FB; color: #1D5AA6; }
+</style>
+</head>
+<body class="nhan-vien-shell">
+  <div class="nv-layout">
+    <aside class="nv-sidebar" id="nv-sidebar"></aside>
+
+    <div class="nv-main">
+      <header class="nv-topbar">
+        <h1>Chi bồi thường khiếu nại</h1>
+      </header>
+
+      <main class="nv-content">
+        <div class="nv-page-intro">
+          <div class="nv-page-intro__icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>
+            </svg>
+          </div>
+          <div class="nv-page-intro__body">
+            <p class="nv-page-intro__title">Chi bồi thường khiếu nại</p>
+            <p class="nv-page-intro__desc" id="mo-ta-tong">Đang tải...</p>
+          </div>
+          <div class="nv-page-intro__stat">
+            <span class="nv-page-intro__stat-num" id="stat-so-luong">—</span>
+            <span class="nv-page-intro__stat-label">biên bản</span>
+          </div>
+        </div>
+
+        <div class="kv-thanh-cong">
+          <div class="kv-tim">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input type="search" id="kn-tim" placeholder="Tìm theo số biên bản, mã vận đơn, người khiếu nại, số tài khoản..." autocomplete="off" />
+          </div>
+          <div class="dd-chips" id="kn-chips"></div>
+        </div>
+        <div id="loi-trang" class="text-error" hidden style="margin-bottom:12px;"></div>
+        <div id="bang-khieu-nai">Đang tải...</div>
+      </main>
+    </div>
+  </div>
+
+  <div class="nv-modal-overlay" id="modal-chi-tiet" hidden>
+    <div class="nv-modal nv-modal--rong" style="max-width:1180px;width:96vw;">
+      <div class="nv-modal__header">
+        <div class="nv-modal__header-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>
+          </svg>
+        </div>
+        <h2 id="ct-tieu-de">Biên bản khiếu nại</h2>
+      </div>
+      <div class="nv-modal__body" id="ct-noi-dung"></div>
+    </div>
+  </div>
+
+  <script src="/nhan-vien/ke-toan/api-client.js?v=2"></script>
+  <script src="/nhan-vien/ke-toan/auth-check.js"></script>
+  <script src="/nhan-vien/quan-ly/nav.js"></script>
+  <script src="/nhan-vien/quan-ly/tai-khoan.js"></script>
+  <script src="/nhan-vien/quan-ly/thong-bao.js?v=3"></script>
+  <script src="/nhan-vien/ke-toan/nav.js?v=4"></script>
+  <script src="/nhan-vien/quan-ly/data-table.js"></script>
+  <script src="/nhan-vien/ke-toan/bien-ban.js?v=1"></script>
+  <script src="/nhan-vien/gui-hang/bien-ban-khieu-nai.js"></script>
+  <script>
+    const nguoiDung = yeuCauVaiTro("ke_toan");
+    if (nguoiDung) renderSidebar(document.getElementById("nv-sidebar"), "/nhan-vien/ke-toan/chi-khieu-nai.html", MENU_KE_TOAN, "Kế toán");
+
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const tien = (n) => `${Number(n || 0).toLocaleString("vi-VN")}đ`;
+    const gio = (iso) => iso ? new Date(iso).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
+
+    const TRANG_THAI = [["cho_chi", "Chờ chi"], ["hoan_tat", "Đã chi"]];
+    const LOAI = { thieu_ben_trong: "Thiếu hàng bên trong", hu_hong_ben_trong: "Hư hỏng bên trong" };
+    const HANH_DONG = { khong_du_dieu_kien: "Không đủ điều kiện lập biên bản", lap: "Lập biên bản", da_chi: "Kế toán đã chuyển khoản" };
+
+    const bang = document.getElementById("bang-khieu-nai");
+    const loiTrang = document.getElementById("loi-trang");
+    const oTim = document.getElementById("kn-tim");
+    const modal = document.getElementById("modal-chi-tiet");
+    const ctNoiDung = document.getElementById("ct-noi-dung");
+    let trangThai = "cho_chi";
+    let duLieu = [];
+    const dem = {};
+    const thamSo = new URLSearchParams(location.search);
+    let bienBanCanMo = thamSo.get("bien_ban");
+    let idCanMo = thamSo.get("id");
+
+    function renderChips() {
+      document.getElementById("kn-chips").innerHTML = TRANG_THAI
+        .map(([gt, nhan]) => `<button type="button" class="dd-chip${trangThai === gt ? " is-active" : ""}" data-tt="${gt}">${esc(nhan)}${dem[gt] !== undefined ? ` <span>${dem[gt]}</span>` : ""}</button>`)
+        .join("");
+    }
+
+    function locTheoTim(ds) {
+      const q = oTim.value.trim().toLowerCase();
+      if (!q) return ds;
+      return ds.filter((b) => [b.so_bien_ban, b.ma_van_don, b.ten_nguoi_khieu_nai, b.sdt_nguoi_khieu_nai, b.so_tai_khoan, b.ten_chu_tai_khoan]
+        .some((x) => String(x || "").toLowerCase().includes(q)));
+    }
+
+    function renderBang() {
+      const ds = locTheoTim(duLieu);
+      if (!ds.length) {
+        bang.innerHTML = `<div class="nv-table__empty">${duLieu.length ? "Không có biên bản nào khớp tìm kiếm." : "Không có biên bản nào."}</div>`;
+        return;
+      }
+      const cot = [
+        { key: "so_bien_ban", label: "Biên bản", render: (b) => `<span class="kn-ma">${esc(b.so_bien_ban)}</span><br><span class="nv-text-phu kn-nho">${esc(gio(b.thoi_gian_lap))}</span>` },
+        { key: "ma_van_don", label: "Đơn hàng", render: (b) => `<span class="kn-ma">${esc(b.ma_van_don)}</span><br><span class="nv-text-phu">${esc(b.ten_diem_nhan || "—")}</span>` },
+        { key: "ten_nguoi_khieu_nai", label: "Người khiếu nại", render: (b) => `<strong>${esc(b.ten_nguoi_khieu_nai)}</strong><br><span class="kn-ma">${esc(b.sdt_nguoi_khieu_nai)}</span>` },
+        { key: "so_tai_khoan", label: "Tài khoản nhận", render: (b) => `<span class="kn-ma">${esc(b.so_tai_khoan)}</span><br><span class="nv-text-phu">${esc(b.ngan_hang)} · ${esc(b.ten_chu_tai_khoan)}</span>` },
+        { key: "tong_tien_chi", label: "Số tiền", render: (b) => `<span class="kn-tien">${tien(b.tong_tien_chi)}</span>` },
+      ];
+      if (trangThai === "cho_chi") {
+        cot.push({ key: "dang_chuyen", label: "Chuyển khoản", render: (b) => b.dang_chuyen_khoan_boi
+          ? `<span class="tk-pill tk-pill--dang">${esc(b.ten_nguoi_dang_chuyen || "Kế toán")} đang chuyển</span>`
+          : '<span class="tk-pill tk-pill--cho">Chưa chuyển</span>' });
+      }
+      if (trangThai === "hoan_tat") {
+        cot.push({ key: "thoi_gian_chi", label: "Đã chi", render: (b) => `<span class="kn-nho">${esc(gio(b.thoi_gian_chi))}</span><br><span class="nv-text-phu">${esc(b.ten_ke_toan_chi || "—")}</span>` });
+      }
+      renderDataTable(bang, cot, ds);
+      bang.querySelectorAll("tbody tr[data-idx]").forEach((tr) => tr.addEventListener("click", () => moChiTiet(ds[Number(tr.dataset.idx)].id)));
+    }
+
+    async function taiDanhSach() {
+      loiTrang.hidden = true;
+      bang.innerHTML = '<div class="nv-table__empty">Đang tải...</div>';
+      try {
+        duLieu = await apiGet(`/gui-hang/khieu-nai?trang_thai=${trangThai}`);
+        dem[trangThai] = duLieu.length;
+        const tong = duLieu.reduce((s, b) => s + Number(b.tong_tien_chi || 0), 0);
+        document.getElementById("stat-so-luong").textContent = duLieu.length;
+        document.getElementById("mo-ta-tong").textContent = trangThai === "cho_chi" ? `Tổng cần chi ${tien(tong)}.` : `Tổng đã chi ${tien(tong)}.`;
+        renderChips();
+        renderBang();
+        if (idCanMo) { moChiTiet(idCanMo); idCanMo = null; }
+        if (bienBanCanMo) {
+          const ma = bienBanCanMo;
+          bienBanCanMo = null;
+          let b = duLieu.find((x) => x.so_bien_ban === ma);
+          if (!b && trangThai === "cho_chi") b = (await apiGet("/gui-hang/khieu-nai?trang_thai=hoan_tat")).find((x) => x.so_bien_ban === ma);
+          if (b) moChiTiet(b.id);
+        }
+      } catch (err) {
+        bang.innerHTML = "";
+        loiTrang.textContent = err.message;
+        loiTrang.hidden = false;
+      }
+    }
+
+    function o(nhan, gt, lop = "") {
+      return `<div class="${lop}"><span>${esc(nhan)}</span><b>${gt}</b></div>`;
+    }
+
+    let dangMo = null;
+
+    let chuaLuu = false;  // đang gõ mã giao dịch dở → hỏi lại trước khi đóng
+
+    function dongChiTiet() {
+      if (chuaLuu && !confirm("Mã giao dịch đang nhập chưa lưu sẽ mất. Vẫn đóng?")) return;
+      chuaLuu = false;
+      modal.hidden = true;
+    }
+
+    async function moChiTiet(id, thongBao, maDangNhap) {
+      dangMo = id;
+      document.getElementById("ct-tieu-de").textContent = "Biên bản khiếu nại";
+      if (!thongBao) ctNoiDung.innerHTML = '<div class="nv-table__empty">Đang tải...</div>';
+      modal.hidden = false;
+      let dl;
+      try {
+        dl = await apiGet(`/gui-hang/khieu-nai/${id}/chi-tiet`);
+      } catch (err) {
+        if (dangMo !== id) return;
+        ctNoiDung.innerHTML = `<div class="text-error">${esc(err.message)}</div><div class="ct-chan"><button type="button" class="btn-primary" id="btn-dong">Đóng</button></div>`;
+        document.getElementById("btn-dong").addEventListener("click", dongChiTiet);
+        return;
+      }
+      if (dangMo !== id) return;
+      renderChiTiet(dl, thongBao, maDangNhap);
+    }
+
+    function video(co, nhan) {
+      return `<span class="kn-video kn-video--${co ? "co" : "khong"}">${co ? "✓" : "—"} ${esc(nhan)}</span>`;
+    }
+
+    function theChuyenKhoan(b) {
+      const tk = `<div class="ct-tk" style="margin-top:12px;">
+          <span>Số tài khoản</span><b class="ct-so">${esc(b.so_tai_khoan)}</b><button type="button" class="nv-btn-secondary ct-sao" data-sao="${esc(b.so_tai_khoan)}">Sao chép</button>
+          <span>Ngân hàng</span><b>${esc(b.ngan_hang)}</b><i></i>
+          <span>Chủ tài khoản</span><b>${esc(b.ten_chu_tai_khoan)}</b><button type="button" class="nv-btn-secondary ct-sao" data-sao="${esc(b.ten_chu_tai_khoan)}">Sao chép</button>
+        </div>`;
+      const tienChi = `<div class="ct-tien-lon">${tien(b.tong_tien_chi)}</div>
+        <div class="ct-phu">Hoàn 100% cước ${tien(b.tien_hoan_cuoc)} + đền bù thêm ${tien(b.tien_den_bu)}</div>`;
+      if (b.trang_thai !== "cho_chi") {
+        return `<div class="ct-the ct-the--xong"><h3><span class="ct-buoc">✓</span>Đã chi</h3>${tienChi}${tk}
+            <div class="kn-luoi" style="margin-top:12px;">
+              ${o("Chi lúc", esc(gio(b.thoi_gian_chi)))}
+              ${o("Kế toán", esc(b.ten_ke_toan_chi || "—"))}
+              ${o("Mã giao dịch", `<span class="kn-ma">${esc(b.ma_giao_dich_chi || "—")}</span>`, "kn-ca-dong")}
+            </div></div>`;
+      }
+      if (b.toi_dang_chuyen) {
+        return `<div class="ct-the ct-the--dang"><h3><span class="ct-buoc">2</span>Chuyển khoản</h3>
+            <div class="ct-dang-chuyen">Bạn đang chuyển khoản · từ ${esc(gio(b.dang_chuyen_khoan_luc))}</div>
+            <div style="margin-top:12px;">${tienChi}</div>${tk}
+            <form id="form-chi" novalidate style="margin-top:12px;">
+              <label class="nv-label" for="ma-gd">Mã giao dịch chuyển khoản</label>
+              <input class="input-field" id="ma-gd" maxlength="100" autocomplete="off" />
+              <div id="loi-chi" class="text-error" hidden style="margin-top:8px;"></div>
+              <div class="ct-nut-hang">
+                <button type="button" class="nv-btn-secondary" id="btn-thoi-ck">Thôi, chưa chuyển</button>
+                <button type="submit" class="btn-primary" id="btn-chi">Xác nhận đã chi</button>
+              </div>
+            </form></div>`;
+      }
+      if (b.dang_chuyen_khoan_boi) {
+        return `<div class="ct-the ct-the--dang"><h3><span class="ct-buoc">2</span>Chuyển khoản</h3>
+            <div class="ct-dang-chuyen">${esc(b.ten_nguoi_dang_chuyen || "Kế toán khác")} đang chuyển khoản · từ ${esc(gio(b.dang_chuyen_khoan_luc))}</div>
+            <div style="margin-top:12px;">${tienChi}</div>${tk}
+            <div id="loi-chi" class="text-error" hidden style="margin-top:8px;"></div>
+            <div class="ct-nut-hang"><button type="button" class="nv-btn-secondary" id="btn-nhan-thay">Nhận chuyển thay</button></div></div>`;
+      }
+      return `<div class="ct-the"><h3><span class="ct-buoc">1</span>Kiểm tra và chuyển khoản</h3>${tienChi}${tk}
+          <div id="loi-chi" class="text-error" hidden style="margin-top:8px;"></div>
+          <div class="ct-nut-hang"><button type="button" class="btn-primary" id="btn-bat-dau-ck">Bắt đầu chuyển khoản</button></div></div>`;
+    }
+
+    function renderChiTiet(dl, thongBao, maDangNhap) {
+      const b = dl.bien_ban, d = dl.don;
+      const choChi = b.trang_thai === "cho_chi";
+      document.getElementById("ct-tieu-de").textContent = `Biên bản ${b.so_bien_ban} — ${tien(b.tong_tien_chi)}`;
+      const cotTrai = `<div class="kn-khoi"><h3>Biên bản</h3><div class="kn-luoi">
+          ${o("Trạng thái", `<span class="kn-trang-thai kn-trang-thai--${esc(b.trang_thai)}">${choChi ? "Chờ chi" : "Đã chi"}</span>`)}
+          ${o("Lập lúc", `${esc(gio(b.thoi_gian_lap))} · ${esc(b.ten_nhan_vien_lap || "—")}`)}
+          ${o("Loại", esc(LOAI[b.loai] || b.loai))}
+          ${o("Người khiếu nại", `${esc(b.ten_nguoi_khieu_nai)} · <span class="kn-ma">${esc(b.sdt_nguoi_khieu_nai)}</span>${b.so_giay_to_nguoi_khieu_nai ? `<br>CCCD/CMND <span class="kn-ma">${esc(b.so_giay_to_nguoi_khieu_nai)}</span>` : ""}`)}
+          ${o("Mô tả", esc(b.mo_ta), "kn-ca-dong")}
+          ${o("Bằng chứng đã xem", `${video(b.da_xem_video_dong_hang, "Video đóng hàng")} ${video(b.da_xem_video_mo_hang, "Video mở hàng")}${b.ghi_chu_bang_chung ? `<br><span class="nv-text-phu">Gửi qua: ${esc(b.ghi_chu_bang_chung)}</span>` : ""}`, "kn-ca-dong")}
+        </div></div>
+        <div class="kn-khoi"><h3>Đơn hàng</h3><div class="kn-luoi">
+          ${o("Mã vận đơn", `<span class="kn-ma">${esc(d.ma_van_don || b.ma_van_don)}</span>`)}
+          ${o("Tuyến", esc(d.ten_tuyen || "—"))}
+          ${o("Chuyến xe", esc([d.ma_chuyen, d.bien_so_xe].filter(Boolean).join(" · ") || "—"))}
+          ${o("Gửi từ → nhận tại", `${esc(d.ten_diem_gui || "—")} → ${esc(d.ten_diem_nhan || "—")}`)}
+          ${o("Người gửi", `${esc(d.ten_nguoi_gui || "—")} · <span class="kn-ma">${esc(d.sdt_nguoi_gui || "")}</span>`)}
+          ${o("Người nhận", `${esc(d.ten_nguoi_nhan || "—")} · <span class="kn-ma">${esc(d.sdt_nguoi_nhan || "")}</span>`)}
+          ${o("Hàng hóa", esc(moTaHang(d)), "kn-ca-dong")}
+          ${o("Cước vận chuyển", `${tien(d.gia_cuoc)} · ${laCod(d) ? "Người nhận trả" : "Người gửi trả trước"}`)}
+          ${o("Gửi lúc / giao lúc", `${esc(gio(d.ngay_tao))} / ${esc(gio(d.ngay_giao))}`)}
+        </div></div>
+        ${dl.lich_su.length ? `<div class="kn-khoi"><h3>Nhật ký khiếu nại của đơn</h3><ul class="kn-nhat-ky">${dl.lich_su.map((m) => `
+          <li class="kn-nk--${esc(m.hanh_dong)}"><b>${esc(HANH_DONG[m.hanh_dong] || m.hanh_dong)}</b>${m.ten_nguoi_thuc_hien ? ` — ${esc(m.ten_nguoi_thuc_hien)}` : ""}
+            <br><span class="nv-text-phu">${esc(gio(m.thoi_gian))}${m.ghi_chu ? ` · ${esc(m.ghi_chu)}` : ""}</span></li>`).join("")}</ul></div>` : ""}`;
+      const cotPhai = `${theChuyenKhoan(b)}
+        <div class="ct-the"><h3>Biên bản giấy</h3>
+          <div class="ct-nut-hang" style="margin-top:0;">
+            <button type="button" class="nv-btn-secondary" id="btn-xem-bb">Xem biên bản</button>
+            <button type="button" class="nv-btn-secondary" id="btn-in-bb">In biên bản</button>
+          </div>
+        </div>`;
+      let html = thongBao ? `<div class="kn-thong-bao">${esc(thongBao)}</div>` : "";
+      html += `<div class="ct-hai-cot"><div class="ct-cot">${cotTrai}</div><div class="ct-cot">${cotPhai}</div></div>
+        <div class="ct-bien-ban bb-xem-truoc" id="bb-xem-truoc" hidden><div class="bb-in">${dungBienBanKhieuNai(d, b)}</div></div>
+        <div class="ct-chan"><button type="button" class="nv-btn-secondary" id="btn-dong">Đóng</button></div>`;
+      ctNoiDung.innerHTML = html;
+      chuaLuu = false;
+      const oMa = document.getElementById("ma-gd");
+      if (oMa) {
+        if (maDangNhap) { oMa.value = maDangNhap; chuaLuu = true; }
+        oMa.addEventListener("input", () => { chuaLuu = !!oMa.value.trim(); });
+      }
+
+      document.getElementById("btn-dong").addEventListener("click", dongChiTiet);
+      const xem = document.getElementById("bb-xem-truoc");
+      document.getElementById("btn-xem-bb").addEventListener("click", (e) => {
+        xem.hidden = !xem.hidden;
+        e.currentTarget.textContent = xem.hidden ? "Xem biên bản" : "Ẩn biên bản";
+        if (!xem.hidden) xem.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+      document.getElementById("btn-in-bb").addEventListener("click", () => inBienBanKeToan(d, b));
+      ctNoiDung.querySelectorAll("[data-sao]").forEach((nut) => nut.addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText(nut.dataset.sao); nut.textContent = "Đã chép"; } catch { /* trình duyệt chặn: bỏ qua */ }
+      }));
+
+      // Thao tác lỗi (người khác vừa bắt đầu / đã chi): tải lại hộp rồi báo lý do, giữ mã đang gõ
+      async function thaoTac(nut, goi, thongBaoXong) {
+        nut.disabled = true;
+        const ma = document.getElementById("ma-gd")?.value || "";
+        try {
+          await goi();
+          await moChiTiet(b.id, thongBaoXong);
+          taiDanhSach();
+        } catch (err) {
+          await moChiTiet(b.id, null, ma);
+          const loi = document.getElementById("loi-chi");
+          if (loi) { loi.textContent = err.message; loi.hidden = false; } else alert(err.message);
+          taiDanhSach();
+        }
+      }
+      document.getElementById("btn-bat-dau-ck")?.addEventListener("click", (e) => {
+        if (!confirm(`Bắt đầu chuyển ${tien(b.tong_tien_chi)} cho ${b.ten_chu_tai_khoan} (${b.ngan_hang} ${b.so_tai_khoan})?\nKế toán khác sẽ thấy bạn đang chuyển khoản biên bản này.`)) return;
+        thaoTac(e.currentTarget, () => apiPost(`/gui-hang/khieu-nai/${b.id}/bat-dau-chuyen-khoan`, {}));
+      });
+      document.getElementById("btn-nhan-thay")?.addEventListener("click", (e) => {
+        if (!confirm(`${b.ten_nguoi_dang_chuyen || "Kế toán khác"} đang chuyển khoản biên bản này từ ${gio(b.dang_chuyen_khoan_luc)}.\nHãy hỏi lại người đó đã chuyển tiền chưa. Nhận chuyển thay?`)) return;
+        thaoTac(e.currentTarget, () => apiPost(`/gui-hang/khieu-nai/${b.id}/bat-dau-chuyen-khoan`, { nhan_thay: true }));
+      });
+      document.getElementById("btn-thoi-ck")?.addEventListener("click", (e) => {
+        if (!confirm("Bạn CHƯA chuyển tiền và muốn bỏ đánh dấu đang chuyển khoản?")) return;
+        chuaLuu = false;
+        thaoTac(e.currentTarget, () => apiPost(`/gui-hang/khieu-nai/${b.id}/thoi-chuyen-khoan`));
+      });
+      const form = document.getElementById("form-chi");
+      if (form) form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const loi = document.getElementById("loi-chi");
+        loi.hidden = true;
+        const ma = document.getElementById("ma-gd").value.trim();
+        if (ma.length < 3) { loi.textContent = "Nhập mã giao dịch chuyển khoản"; loi.hidden = false; return; }
+        if (!confirm(`Xác nhận đã chuyển ${tien(b.tong_tien_chi)} cho ${b.ten_chu_tai_khoan} (${b.ngan_hang} ${b.so_tai_khoan}), mã giao dịch ${ma}?`)) return;
+        thaoTac(document.getElementById("btn-chi"), () => apiPost(`/gui-hang/khieu-nai/${b.id}/da-chi`, { ma_giao_dich: ma }), "Đã ghi nhận chi tiền.");
+      });
+    }
+
+    modal.addEventListener("click", (e) => { if (e.target === modal) dongChiTiet(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !modal.hidden) dongChiTiet(); });
+    document.getElementById("kn-chips").addEventListener("click", (e) => {
+      const nut = e.target.closest("[data-tt]");
+      if (!nut || nut.dataset.tt === trangThai) return;
+      trangThai = nut.dataset.tt;
+      taiDanhSach();
+    });
+    oTim.addEventListener("input", renderBang);
+
+    if (nguoiDung) taiDanhSach();
+  </script>
+</body>
+</html>

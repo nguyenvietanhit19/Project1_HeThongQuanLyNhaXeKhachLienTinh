@@ -27,10 +27,14 @@ def _bay_gio() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def _bao(nguoi_nhan_ids: list[str], noi_dung: str, don_hang_id: str, ma_van_don: str, co_duong_dan: bool = True) -> None:
+DUONG_DAN_KE_TOAN = "/nhan-vien/ke-toan/chi-khieu-nai.html"  # trang Chi bồi thường khiếu nại của kế toán (14/12/2026)
+
+
+def _bao(nguoi_nhan_ids: list[str], noi_dung: str, don_hang_id: str, ma_van_don: str, co_duong_dan: bool = True,
+         duong_dan_rieng: str | None = None) -> None:
     """Thông báo là phần phụ của thao tác chính (đã commit): lỗi gửi chỉ ghi log. Có đường dẫn thì bấm thông báo ở trang nào của
-    nhân viên cũng mở thẳng đơn (gui-hang/index.html?don=...); kế toán chưa có trang riêng nên không kèm đường dẫn."""
-    duong_dan = f"/nhan-vien/gui-hang/index.html?don={ma_van_don}" if co_duong_dan else None
+    nhân viên cũng mở thẳng đơn (gui-hang/index.html?don=...); `duong_dan_rieng` (VD trang của kế toán) thay cho đường dẫn đó."""
+    duong_dan = duong_dan_rieng or (f"/nhan-vien/gui-hang/index.html?don={ma_van_don}" if co_duong_dan else None)
     for nguoi_nhan_id in nguoi_nhan_ids:
         try:
             thong_bao_repo.tao(nguoi_nhan_id, noi_dung, don_hang_id=str(don_hang_id), duong_dan=duong_dan)
@@ -52,7 +56,7 @@ def _chuan_hoa(bien_ban: dict | None) -> dict | None:
     if not bien_ban:
         return None
     kq = dict(bien_ban)
-    for cot in ("id", "don_hang_id", "nhan_vien_lap_id", "ke_toan_chi_id"):
+    for cot in ("id", "don_hang_id", "nhan_vien_lap_id", "ke_toan_chi_id", "dang_chuyen_khoan_boi"):
         if kq.get(cot) is not None:
             kq[cot] = str(kq[cot])
     for cot in ("tien_hoan_cuoc", "tien_den_bu", "cuoc_don"):
@@ -123,7 +127,7 @@ def lap_bien_ban(don_hang_id: str, nhan_vien_id: str, van_phong_id: str | None, 
         nguoi_dung_repo.danh_sach_id_theo_vai_tro("ke_toan", chi_dang_hoat_dong=True),
         f"Biên bản khiếu nại {bien_ban['so_bien_ban']} (đơn {don['ma_van_don']}): chờ chuyển khoản {_dinh_dang_tien(bien_ban['tong_tien_chi'])} "
         f"cho {bien_ban['ten_chu_tai_khoan']} ({bien_ban['ngan_hang']} {bien_ban['so_tai_khoan']}).",
-        don_hang_id, don["ma_van_don"], co_duong_dan=False,
+        don_hang_id, don["ma_van_don"], co_duong_dan=False, duong_dan_rieng=f"{DUONG_DAN_KE_TOAN}?bien_ban={bien_ban['so_bien_ban']}",
     )
     return bien_ban
 
@@ -152,11 +156,66 @@ def _loi_da_xu_ly(bien_ban: dict) -> GiaTriLoi:
     return GiaTriLoi("Biên bản không còn ở bước chờ chi")
 
 
+def _gio_vn(t) -> str:
+    return t.astimezone(timezone(timedelta(hours=7))).strftime("%H:%M %d/%m") if t else ""
+
+
+def _nguoi_khac_dang_chuyen(bien_ban: dict, ke_toan_id: str) -> str | None:
+    boi = bien_ban.get("dang_chuyen_khoan_boi")
+    if boi is None or str(boi) == str(ke_toan_id):
+        return None
+    return f"{bien_ban.get('ten_nguoi_dang_chuyen') or 'Kế toán khác'} đang chuyển khoản biên bản này (từ {_gio_vn(bien_ban.get('dang_chuyen_khoan_luc'))})"
+
+
+def _lay_bien_ban_cho_chi(khieu_nai_id: str) -> dict:
+    bien_ban = _lay_bien_ban(khieu_nai_id)
+    if bien_ban["trang_thai"] != "cho_chi":
+        raise _loi_da_xu_ly(bien_ban)
+    return bien_ban
+
+
+def _loi_sau_khi_khong_khop(khieu_nai_id: str, ke_toan_id: str, mac_dinh: str) -> GiaTriLoi:
+    """UPDATE có điều kiện không khớp (có người vừa thao tác) → đọc lại để báo đúng lý do."""
+    bien_ban = _lay_bien_ban(khieu_nai_id)
+    if bien_ban["trang_thai"] != "cho_chi":
+        return _loi_da_xu_ly(bien_ban)
+    return GiaTriLoi(_nguoi_khac_dang_chuyen(bien_ban, ke_toan_id) or mac_dinh)
+
+
+def bat_dau_chuyen_khoan(khieu_nai_id: str, ke_toan_id: str, nhan_thay: bool = False) -> dict:
+    """Kế toán bấm "Bắt đầu chuyển khoản" trước khi chuyển tiền: 2 kế toán không cùng chuyển 1 biên bản."""
+    bien_ban = _lay_bien_ban_cho_chi(khieu_nai_id)
+    khac = _nguoi_khac_dang_chuyen(bien_ban, ke_toan_id)
+    if khac and not nhan_thay:
+        raise GiaTriLoi(khac)
+    if not khieu_nai_repo.bat_dau_chuyen_khoan(khieu_nai_id, ke_toan_id, nhan_thay):
+        raise _loi_sau_khi_khong_khop(khieu_nai_id, ke_toan_id, "Không bắt đầu chuyển khoản được, tải lại rồi thử lại")
+    return _chuan_hoa(_lay_bien_ban(khieu_nai_id))
+
+
+def thoi_chuyen_khoan(khieu_nai_id: str, ke_toan_id: str) -> dict:
+    bien_ban = _lay_bien_ban_cho_chi(khieu_nai_id)
+    if bien_ban.get("dang_chuyen_khoan_boi") is None:
+        return _chuan_hoa(bien_ban)
+    khac = _nguoi_khac_dang_chuyen(bien_ban, ke_toan_id)
+    if khac:
+        raise GiaTriLoi(khac)
+    if not khieu_nai_repo.thoi_chuyen_khoan(khieu_nai_id, ke_toan_id):
+        raise _loi_sau_khi_khong_khop(khieu_nai_id, ke_toan_id, "Bạn không còn là người đang chuyển khoản biên bản này")
+    return _chuan_hoa(_lay_bien_ban(khieu_nai_id))
+
+
 def da_chi(khieu_nai_id: str, ke_toan_id: str, ma_giao_dich: str) -> dict:
     bien_ban = _lay_bien_ban(khieu_nai_id)
+    if bien_ban["trang_thai"] == "cho_chi":
+        khac = _nguoi_khac_dang_chuyen(bien_ban, ke_toan_id)
+        if khac:
+            raise GiaTriLoi(khac)
+        if bien_ban.get("dang_chuyen_khoan_boi") is None:
+            raise GiaTriLoi('Bấm "Bắt đầu chuyển khoản" trước khi chuyển tiền')
     ket_qua = khieu_nai_repo.da_chi(khieu_nai_id, ke_toan_id, ma_giao_dich)
     if not ket_qua:
-        raise _loi_da_xu_ly(bien_ban)
+        raise _loi_sau_khi_khong_khop(khieu_nai_id, ke_toan_id, "Bạn không còn là người đang chuyển khoản biên bản này")
     ket_qua = _chuan_hoa(ket_qua)
     _bao(
         [ket_qua["nhan_vien_lap_id"]],
@@ -164,6 +223,27 @@ def da_chi(khieu_nai_id: str, ke_toan_id: str, ma_giao_dich: str) -> dict:
         ket_qua["don_hang_id"], ket_qua["ma_van_don"],
     )
     return ket_qua
+
+
+# Thông tin đơn cần để kế toán / quản lý xem lại và in biên bản (bien-ban-khieu-nai.js) — chỉ lấy đúng các trường này
+_COT_DON_BIEN_BAN = (
+    "id", "ma_van_don", "ten_tuyen", "ma_chuyen", "bien_so_xe", "ten_diem_gui", "ten_diem_nhan", "dia_chi_diem_nhan", "sdt_diem_nhan",
+    "ngay_tao", "ngay_giao", "ten_nguoi_gui", "sdt_nguoi_gui", "ten_nguoi_nhan", "sdt_nguoi_nhan", "ten_loai_hang", "mo_ta_hang",
+    "can_nang_kg", "dai_cm", "rong_cm", "cao_cm", "so_kien", "gia_cuoc", "phuong_thuc_thanh_toan",
+)
+
+
+def chi_tiet_bien_ban(khieu_nai_id: str, nguoi_id: str | None = None) -> dict:
+    """Kế toán / quản lý xem 1 biên bản: biên bản + thông tin đơn (để xem / in biên bản) + nhật ký khiếu nại của đơn.
+    `toi_dang_chuyen`: người đang xem là người đã bấm "Bắt đầu chuyển khoản"."""
+    bien_ban = _chuan_hoa(_lay_bien_ban(khieu_nai_id))
+    bien_ban["toi_dang_chuyen"] = nguoi_id is not None and bien_ban.get("dang_chuyen_khoan_boi") == str(nguoi_id)
+    don = don_hang_repo.tim_theo_id(str(bien_ban["don_hang_id"])) or {}
+    return {
+        "bien_ban": bien_ban,
+        "don": {k: (str(don[k]) if k == "id" and don.get(k) else don.get(k)) for k in _COT_DON_BIEN_BAN},
+        "lich_su": [{**m, "id": str(m["id"])} for m in khieu_nai_repo.lich_su_theo_don(str(bien_ban["don_hang_id"]))],
+    }
 
 
 def danh_sach(trang_thai: str | None) -> list[dict]:

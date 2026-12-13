@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="icon" type="image/png" href="/shared/assets/favicon.png" />
+<title>Lịch sử chi tiền — Kế toán</title>
+<link rel="stylesheet" href="/shared/design-tokens.css" />
+<link rel="stylesheet" href="/nhan-vien/quan-ly/style.css" />
+<link rel="stylesheet" href="/nhan-vien/quan-ly/thong-bao.css" />
+<style>
+  .nv-table tbody tr[data-idx] { cursor: pointer; }
+  .nv-table tbody tr[data-idx]:hover td { background: #F3F1FA; }
+  .ls-loc { margin-bottom: 18px; }
+  .ls-tim { flex: 1 1 260px; }
+  .ls-tien { font-weight: 700; white-space: nowrap; }
+  .ls-ma { font-family: monospace; }
+  .ls-nho { white-space: nowrap; }
+  .ls-phan-trang { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+  .ls-phan-trang__nut { display: flex; align-items: center; gap: 10px; }
+  .ls-phan-trang button[disabled] { opacity: .45; cursor: not-allowed; }
+</style>
+</head>
+<body class="nhan-vien-shell">
+  <div class="nv-layout">
+    <aside class="nv-sidebar" id="nv-sidebar"></aside>
+
+    <div class="nv-main">
+      <header class="nv-topbar">
+        <h1>Lịch sử chi tiền</h1>
+      </header>
+
+      <main class="nv-content">
+        <div class="nv-page-intro">
+          <div class="nv-page-intro__icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>
+            </svg>
+          </div>
+          <div class="nv-page-intro__body">
+            <p class="nv-page-intro__title">Lịch sử chi tiền</p>
+            <p class="nv-page-intro__desc" id="mo-ta-tong">Đang tải...</p>
+          </div>
+          <div class="nv-page-intro__stat">
+            <span class="nv-page-intro__stat-num" id="stat-so-luong">—</span>
+            <span class="nv-page-intro__stat-label">khoản</span>
+          </div>
+        </div>
+
+        <div class="cy-loc ls-loc">
+          <div class="cy-loc__truong">
+            <label class="nv-label" for="loc-tu-ngay">Từ ngày</label>
+            <input class="input-field" type="date" id="loc-tu-ngay" />
+          </div>
+          <div class="cy-loc__truong">
+            <label class="nv-label" for="loc-den-ngay">Đến ngày</label>
+            <input class="input-field" type="date" id="loc-den-ngay" />
+          </div>
+          <div class="cy-loc__truong">
+            <label class="nv-label" for="loc-loai">Loại</label>
+            <select class="input-field" id="loc-loai"><option value="">Tất cả</option></select>
+          </div>
+          <div class="cy-loc__truong">
+            <label class="nv-label" for="loc-cach">Cách chi</label>
+            <select class="input-field" id="loc-cach"><option value="">Tất cả</option></select>
+          </div>
+          <div class="cy-loc__truong">
+            <label class="nv-label" for="loc-nguoi">Người xử lý</label>
+            <select class="input-field" id="loc-nguoi"><option value="">Tất cả</option></select>
+          </div>
+          <div class="cy-loc__truong ls-tim">
+            <label class="nv-label" for="loc-tim">Tìm</label>
+            <input class="input-field" type="search" id="loc-tim" placeholder="Mã vé, biên bản, mã đặt chỗ / vận đơn, khách, SĐT, số tài khoản, mã giao dịch" autocomplete="off" />
+          </div>
+          <button class="nv-btn-secondary cy-loc__xoa" id="btn-xoa-loc" type="button">Xóa lọc</button>
+          <button class="btn-primary cy-loc__xoa" id="btn-xuat" type="button">Xuất CSV</button>
+        </div>
+
+        <div id="loi-trang" class="text-error" hidden style="margin-bottom:12px;"></div>
+        <div id="bang-lich-su">Đang tải...</div>
+        <div class="ls-phan-trang" id="phan-trang" hidden>
+          <span class="nv-text-phu" id="phan-trang-thong-tin"></span>
+          <div class="ls-phan-trang__nut">
+            <button class="nv-btn-secondary" id="btn-truoc" type="button">❮ Trước</button>
+            <span class="nv-text-phu" id="phan-trang-so"></span>
+            <button class="nv-btn-secondary" id="btn-sau" type="button">Tiếp ❯</button>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="/nhan-vien/ke-toan/api-client.js?v=2"></script>
+  <script src="/nhan-vien/ke-toan/auth-check.js"></script>
+  <script src="/nhan-vien/quan-ly/nav.js"></script>
+  <script src="/nhan-vien/quan-ly/tai-khoan.js"></script>
+  <script src="/nhan-vien/quan-ly/thong-bao.js?v=3"></script>
+  <script src="/nhan-vien/ke-toan/nav.js?v=4"></script>
+  <script src="/nhan-vien/quan-ly/data-table.js"></script>
+  <script>
+    const nguoiDung = yeuCauVaiTro("ke_toan");
+    if (nguoiDung) renderSidebar(document.getElementById("nv-sidebar"), "/nhan-vien/ke-toan/lich-su.html", MENU_KE_TOAN, "Kế toán");
+
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const tien = (n) => `${Number(n || 0).toLocaleString("vi-VN")}đ`;
+    const gio = (iso) => iso ? new Date(iso).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
+    const SO_DONG = 50;
+
+    const oTuNgay = document.getElementById("loc-tu-ngay");
+    const oDenNgay = document.getElementById("loc-den-ngay");
+    const oLoai = document.getElementById("loc-loai");
+    const oCach = document.getElementById("loc-cach");
+    const oNguoi = document.getElementById("loc-nguoi");
+    const oTim = document.getElementById("loc-tim");
+    const bang = document.getElementById("bang-lich-su");
+    const loiTrang = document.getElementById("loi-trang");
+    let trangHienTai = 1;
+    let soTrang = 1;
+
+    // Mặc định: từ đầu tháng tới hôm nay (giờ Việt Nam)
+    const homNay = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
+    oTuNgay.value = `${homNay.slice(0, 8)}01`;
+    oDenNgay.value = homNay;
+
+    function hienLoi(m) {
+      loiTrang.textContent = m;
+      loiTrang.hidden = false;
+    }
+
+    function doTuyChon(o, ds) {
+      o.innerHTML = '<option value="">Tất cả</option>' + ds.map((x) => `<option value="${esc(x.gia_tri)}">${esc(x.nhan)}</option>`).join("");
+    }
+
+    async function taiTuyChon() {
+      try {
+        const tc = await apiGet("/ke-toan/lich-su/tuy-chon-loc");
+        doTuyChon(oLoai, tc.loai);
+        doTuyChon(oCach, tc.cach);
+        doTuyChon(oNguoi, tc.nguoi_xu_ly);
+      } catch (err) {
+        hienLoi(err.message);
+      }
+    }
+
+    function thamSo(coTrang = true) {
+      const p = new URLSearchParams();
+      if (coTrang) { p.set("trang", trangHienTai); p.set("so_dong", SO_DONG); }
+      if (oTuNgay.value) p.set("tu_ngay", oTuNgay.value);
+      if (oDenNgay.value) p.set("den_ngay", oDenNgay.value);
+      if (oLoai.value) p.set("loai", oLoai.value);
+      if (oCach.value) p.set("cach", oCach.value);
+      if (oNguoi.value) p.set("nguoi_id", oNguoi.value);
+      if (oTim.value.trim()) p.set("tim", oTim.value.trim());
+      return p;
+    }
+
+    function hopLe() {
+      if (oTuNgay.value && oDenNgay.value && oTuNgay.value > oDenNgay.value) {
+        bang.innerHTML = "";
+        document.getElementById("phan-trang").hidden = true;
+        hienLoi("Từ ngày không được sau đến ngày.");
+        return false;
+      }
+      return true;
+    }
+
+    async function taiLichSu() {
+      loiTrang.hidden = true;
+      if (!hopLe()) return;
+      bang.innerHTML = '<div class="nv-table__empty">Đang tải...</div>';
+      try {
+        const kq = await apiGet(`/ke-toan/lich-su?${thamSo()}`);
+        soTrang = kq.so_trang;
+        document.getElementById("stat-so-luong").textContent = kq.tong;
+        document.getElementById("mo-ta-tong").textContent = `Tổng đã chi ${tien(kq.tong_tien)}.`;
+        renderBang(kq.items);
+        renderPhanTrang(kq);
+      } catch (err) {
+        bang.innerHTML = "";
+        document.getElementById("phan-trang").hidden = true;
+        hienLoi(err.message);
+      }
+    }
+
+    function renderBang(ds) {
+      if (!ds.length) {
+        bang.innerHTML = '<div class="nv-table__empty">Không có khoản nào khớp bộ lọc.</div>';
+        return;
+      }
+      renderDataTable(bang, [
+        { key: "thoi_gian", label: "Thời gian", render: (d) => `<span class="ls-nho">${esc(gio(d.thoi_gian))}</span>` },
+        { key: "loai", label: "Loại", render: (d) => `<span class="pill ${d.loai === "khieu_nai" ? "pill--diem-dung" : "pill--khu-vuc"}">${esc(d.nhan_loai)}</span><br><span class="nv-text-phu">${esc(d.nhan_ly_do)}</span>` },
+        { key: "ma", label: "Mã", render: (d) => `<span class="ls-ma">${esc(d.ma)}</span><br><span class="nv-text-phu ls-ma">${esc(d.ma_phu)}</span>` },
+        { key: "ten_khach", label: "Khách", render: (d) => `${esc(d.ten_khach || "—")}<br><span class="ls-ma nv-text-phu">${esc(d.sdt_khach || "")}</span>` },
+        { key: "so_tien", label: "Số tiền", render: (d) => `<span class="ls-tien">${tien(d.so_tien)}</span>` },
+        {
+          key: "cach", label: "Cách chi",
+          render: (d) => `${esc(d.nhan_cach)}<br><span class="ls-ma nv-text-phu">${esc(d.ma_giao_dich || "—")}</span>${d.so_tai_khoan ? `<br><span class="nv-text-phu">${esc(d.so_tai_khoan)} · ${esc(d.ngan_hang)} · ${esc(d.chu_tai_khoan)}</span>` : ""}`,
+        },
+        { key: "ten_nguoi_xu_ly", label: "Người xử lý", render: (d) => esc(d.ten_nguoi_xu_ly || "Tự động") },
+      ], ds);
+      bang.querySelectorAll("tbody tr[data-idx]").forEach((tr) => tr.addEventListener("click", () => {
+        const d = ds[Number(tr.dataset.idx)];
+        location.href = d.loai === "khieu_nai"
+          ? `/nhan-vien/ke-toan/chi-khieu-nai.html?id=${encodeURIComponent(d.id)}`
+          : `/nhan-vien/ke-toan/hoan-tien.html?khoan=${encodeURIComponent(d.id)}`;
+      }));
+    }
+
+    function renderPhanTrang(kq) {
+      const khung = document.getElementById("phan-trang");
+      khung.hidden = kq.tong === 0;
+      const dau = (kq.trang - 1) * kq.so_dong + 1;
+      const cuoi = Math.min(kq.trang * kq.so_dong, kq.tong);
+      document.getElementById("phan-trang-thong-tin").textContent = kq.tong ? `Hiển thị ${dau}–${cuoi} / ${kq.tong} khoản` : "";
+      document.getElementById("phan-trang-so").textContent = `Trang ${kq.trang}/${Math.max(kq.so_trang, 1)}`;
+      document.getElementById("btn-truoc").disabled = kq.trang <= 1;
+      document.getElementById("btn-sau").disabled = kq.trang >= kq.so_trang;
+    }
+
+    async function xuatCsv() {
+      loiTrang.hidden = true;
+      if (!hopLe()) return;
+      const nut = document.getElementById("btn-xuat");
+      nut.disabled = true;
+      try {
+        const res = await fetch(`${API_BASE_URL}/ke-toan/lich-su/xuat-csv?${thamSo(false)}`, {
+          headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.loi || "Không xuất được file, thử lại sau");
+        }
+        const url = URL.createObjectURL(await res.blob());
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `so-chi-tien_${oTuNgay.value || "dau"}_${oDenNgay.value || "nay"}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      } catch (err) {
+        hienLoi(err.message);
+      } finally {
+        nut.disabled = false;
+      }
+    }
+
+    function locLai() {
+      trangHienTai = 1;
+      taiLichSu();
+    }
+
+    let hen = null;
+    [oTuNgay, oDenNgay, oLoai, oCach, oNguoi].forEach((o) => o.addEventListener("change", locLai));
+    oTim.addEventListener("input", () => { clearTimeout(hen); hen = setTimeout(locLai, 350); });
+    document.getElementById("btn-xoa-loc").addEventListener("click", () => {
+      [oTuNgay, oDenNgay, oLoai, oCach, oNguoi, oTim].forEach((o) => { o.value = ""; });
+      locLai();
+    });
+    document.getElementById("btn-xuat").addEventListener("click", xuatCsv);
+    document.getElementById("btn-truoc").addEventListener("click", () => { if (trangHienTai > 1) { trangHienTai--; taiLichSu(); } });
+    document.getElementById("btn-sau").addEventListener("click", () => { if (trangHienTai < soTrang) { trangHienTai++; taiLichSu(); } });
+
+    if (nguoiDung) {
+      taiTuyChon();
+      taiLichSu();
+    }
+  </script>
+</body>
+</html>

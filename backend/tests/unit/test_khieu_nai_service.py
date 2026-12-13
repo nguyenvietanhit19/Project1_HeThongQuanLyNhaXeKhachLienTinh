@@ -53,7 +53,7 @@ def co_dinh_gio_va_thong_bao():
     """Giờ cố định; thông báo không ghi DB — `thong_bao.append((danh sách người nhận, nội dung))`."""
     da_gui: list[tuple] = []
     with patch.object(svc, "_bay_gio", return_value=BAY_GIO), \
-         patch.object(svc, "_bao", lambda ids, nd, don_id, ma, co_duong_dan=True: da_gui.append((list(ids), nd))), \
+         patch.object(svc, "_bao", lambda ids, nd, don_id, ma, co_duong_dan=True, duong_dan_rieng=None: da_gui.append((list(ids), nd))), \
          patch("app.repositories.nguoi_dung_repository.danh_sach_id_theo_vai_tro", lambda vt, chi_dang_hoat_dong=False: [f"{vt}-1", f"{vt}-2"]), \
          patch("app.repositories.nguoi_dung_repository.tim_theo_id", lambda nid: {"ho_ten": "Nguyễn Gửi Hàng"}):
         yield da_gui
@@ -203,7 +203,7 @@ def test_khong_con_api_quan_ly_xac_nhan():
 
 
 def test_da_chi_hoan_tat_va_bao_nhan_vien(co_dinh_gio_va_thong_bao):
-    cho = _bien_ban("cho_chi", tien_hoan_cuoc=50000, tien_den_bu=100000)
+    cho = _bien_ban("cho_chi", tien_hoan_cuoc=50000, tien_den_bu=100000, dang_chuyen_khoan_boi="kt-1")
     xong = _bien_ban("hoan_tat", id=cho["id"], tien_hoan_cuoc=50000, tien_den_bu=100000)
     with patch.object(repo, "tim_theo_id", return_value=cho), patch.object(repo, "da_chi", return_value=xong) as chi:
         kq = svc.da_chi(cho["id"], "kt-1", "FT2612091234")
@@ -216,6 +216,59 @@ def test_da_chi_lan_hai_bi_chan():
     with patch.object(repo, "tim_theo_id", return_value=_bien_ban("hoan_tat")), patch.object(repo, "da_chi", return_value=None):
         with pytest.raises(GiaTriLoi, match="chuyển khoản xong"):
             svc.da_chi(str(uuid4()), "kt-1", "FT1")
+
+
+def test_chi_tiet_bien_ban_kem_don_va_nhat_ky_chi_lo_cot_can_thiet():
+    bb = _bien_ban()
+    don = _don(id=uuid4(), ten_nguoi_gui="Ngô Minh C", ma_xac_nhan_nhan_hang="BI-MAT", sdt_nguoi_nhan="0911222333")
+    nhat_ky = [{"id": uuid4(), "hanh_dong": "lap", "ghi_chu": None, "thoi_gian": BAY_GIO, "ten_nguoi_thuc_hien": "NV"}]
+    with patch.object(repo, "tim_theo_id", return_value=bb), \
+         patch("app.repositories.don_hang_repository.tim_theo_id", return_value=don) as tim_don, \
+         patch.object(repo, "lich_su_theo_don", return_value=nhat_ky) as tim_nk:
+        kq = svc.chi_tiet_bien_ban(bb["id"])
+    tim_don.assert_called_once_with(bb["don_hang_id"])
+    tim_nk.assert_called_once_with(bb["don_hang_id"])
+    assert kq["bien_ban"]["tong_tien_chi"] == 350000
+    assert kq["don"]["ten_nguoi_gui"] == "Ngô Minh C" and kq["don"]["sdt_nguoi_nhan"] == "0911222333"
+    assert isinstance(kq["don"]["id"], str) and "ma_xac_nhan_nhan_hang" not in kq["don"]
+    assert kq["lich_su"][0]["hanh_dong"] == "lap" and isinstance(kq["lich_su"][0]["id"], str)
+
+
+def test_chi_tiet_bien_ban_khong_ton_tai():
+    with patch.object(repo, "tim_theo_id", return_value=None), pytest.raises(KhongTimThay):
+        svc.chi_tiet_bien_ban(str(uuid4()))
+
+
+def test_da_chi_phai_bat_dau_chuyen_khoan_truoc_va_chan_nguoi_khac():
+    with patch.object(repo, "tim_theo_id", return_value=_bien_ban()), patch.object(repo, "da_chi") as chi:
+        with pytest.raises(GiaTriLoi, match="Bắt đầu chuyển khoản"):
+            svc.da_chi(str(uuid4()), "kt-1", "FT1")
+    chi.assert_not_called()
+    khac = _bien_ban(dang_chuyen_khoan_boi="kt-2", ten_nguoi_dang_chuyen="Lê Kế Toán", dang_chuyen_khoan_luc=BAY_GIO)
+    with patch.object(repo, "tim_theo_id", return_value=khac), patch.object(repo, "da_chi") as chi:
+        with pytest.raises(GiaTriLoi, match="Lê Kế Toán đang chuyển khoản .*17:00 09/12"):
+            svc.da_chi(str(uuid4()), "kt-1", "FT1")
+    chi.assert_not_called()
+
+
+def test_bat_dau_chuyen_khoan_chan_nguoi_khac_tru_khi_nhan_thay():
+    khac = _bien_ban(dang_chuyen_khoan_boi="kt-2", ten_nguoi_dang_chuyen="Lê Kế Toán", dang_chuyen_khoan_luc=BAY_GIO)
+    with patch.object(repo, "tim_theo_id", return_value=khac), patch.object(repo, "bat_dau_chuyen_khoan", return_value=True) as bd:
+        with pytest.raises(GiaTriLoi, match="Lê Kế Toán"):
+            svc.bat_dau_chuyen_khoan(khac["id"], "kt-1")
+        svc.bat_dau_chuyen_khoan(khac["id"], "kt-1", nhan_thay=True)
+    bd.assert_called_once_with(khac["id"], "kt-1", True)
+    with patch.object(repo, "tim_theo_id", return_value=_bien_ban("hoan_tat")), pytest.raises(GiaTriLoi, match="chuyển khoản xong"):
+        svc.bat_dau_chuyen_khoan(str(uuid4()), "kt-1")
+
+
+def test_thoi_chuyen_khoan_chi_nguoi_dang_chuyen():
+    khac = _bien_ban(dang_chuyen_khoan_boi="kt-2", dang_chuyen_khoan_luc=BAY_GIO)
+    with patch.object(repo, "tim_theo_id", return_value=khac), patch.object(repo, "thoi_chuyen_khoan", return_value=True) as thoi:
+        with pytest.raises(GiaTriLoi):
+            svc.thoi_chuyen_khoan(khac["id"], "kt-1")
+        svc.thoi_chuyen_khoan(khac["id"], "kt-2")
+    thoi.assert_called_once_with(khac["id"], "kt-2")
 
 
 def test_tong_tien_luon_co_ngay_tu_luc_lap():
@@ -246,13 +299,15 @@ def test_khong_du_dieu_kien_chi_van_phong_nhan():
 
 
 # ---------------------------------------------------------------- thông báo: bấm vào mở đúng đơn
-def test_thong_bao_kem_duong_dan_mo_don_va_ke_toan_khong_co():
-    """Thông báo cho nhân viên / quản lý kèm đường dẫn mở thẳng đơn; kế toán chưa có trang riêng nên không kèm."""
+def test_thong_bao_kem_duong_dan_mo_don_va_ke_toan_mo_trang_rieng():
+    """Thông báo cho nhân viên / quản lý kèm đường dẫn mở thẳng đơn; kế toán mở trang Chi bồi thường khiếu nại."""
     da_tao = []
     with patch("app.repositories.thong_bao_repository.tao", lambda nid, nd, don_hang_id=None, duong_dan=None: da_tao.append((nid, duong_dan))),          patch.object(svc, "broadcast_sync", lambda *a: None):
         _BAO_THAT(["ql-1"], "x", "don-1", "DH-20261209-ABC123")
         _BAO_THAT(["kt-1"], "y", "don-1", "DH-20261209-ABC123", co_duong_dan=False)
-    assert da_tao == [("ql-1", "/nhan-vien/gui-hang/index.html?don=DH-20261209-ABC123"), ("kt-1", None)]
+        _BAO_THAT(["kt-2"], "z", "don-1", "DH-20261209-ABC123", co_duong_dan=False, duong_dan_rieng=svc.DUONG_DAN_KE_TOAN)
+    assert da_tao == [("ql-1", "/nhan-vien/gui-hang/index.html?don=DH-20261209-ABC123"), ("kt-1", None),
+                      ("kt-2", "/nhan-vien/ke-toan/chi-khieu-nai.html")]
 
 
 def test_thong_bao_loi_khong_lam_hong_thao_tac_chinh():
