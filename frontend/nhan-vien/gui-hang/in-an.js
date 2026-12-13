@@ -12,7 +12,7 @@ function hienThiBienNhan(don) {
   datText("bnDiemGui", don.ten_diem_gui || "--");
   datText("bnDiemGuiLienHe", [don.dia_chi_diem_gui, don.sdt_diem_gui ? `ĐT: ${don.sdt_diem_gui}` : ""].filter(Boolean).join(" · "));
   datText("bnNhanVien", don.ten_nhan_vien_gui ? `${don.ten_nhan_vien_gui}${don.ma_nhan_vien_gui ? ` (${don.ma_nhan_vien_gui})` : ""}` : "--");
-  datText("bnHotline", SO_HOTLINE_NHA_XE);
+  datText("bnHotline", soHotline());
   datText("bnDiemNhan", don.ten_diem_nhan || "--");
   datText("bnDiemNhanLienHe", [don.dia_chi_diem_nhan, don.sdt_diem_nhan ? `ĐT: ${don.sdt_diem_nhan}` : ""].filter(Boolean).join(" · "));
   datText("bnTuyen", don.ten_tuyen || "--");

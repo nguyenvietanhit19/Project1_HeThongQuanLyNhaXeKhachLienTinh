@@ -103,8 +103,9 @@ function tcdVe(d) {
   const chang = tcdChang(d);
   const hang = [d.ten_loai_hang, d.so_kien > 1 ? `${d.so_kien} kiện` : ""].filter(Boolean).join(" · ");
   const coTheNhan = d.trang_thai === "cho_lay" || d.trang_thai === "qua_han_luu_kho";
-  const so = d.sdt_diem_nhan || SO_HOTLINE;
-  const hotline = `<a class="tcd-so" href="tel:${esc(so)}">${esc(so)}</a>`;
+  // Ưu tiên hotline văn phòng nhận; văn phòng không có số thì hotline chung (data-hotline: tự đổi khi tải xong số mới)
+  const so = d.sdt_diem_nhan || soHotline();
+  const hotline = `<a class="tcd-so"${d.sdt_diem_nhan ? "" : " data-hotline"} href="tel:${esc(so)}">${esc(so)}</a>`;
   const moc = [...(d.moc || [])].reverse();
 
   return `
@@ -183,7 +184,7 @@ async function tcdTraCuu(ma, { im = false } = {}) {
     if (im) return;
     ketQua.innerHTML = `<div class="tcd-the tcd-the--loi">
         <strong>Không tìm thấy đơn ${esc(ma)}</strong>
-        <div>Kiểm tra lại mã trên biên nhận, hoặc gọi hotline <a class="tcd-so" href="tel:${SO_HOTLINE}">${SO_HOTLINE}</a>.</div>
+        <div>Kiểm tra lại mã trên biên nhận, hoặc gọi hotline <a class="tcd-so" data-hotline href="tel:${esc(soHotline())}">${esc(soHotline())}</a>.</div>
       </div>`;
   }
 }
