@@ -159,7 +159,7 @@ function dungBienBanKhieuNai(don, bb) {
       <div><strong>NHÂN VIÊN LẬP BIÊN BẢN</strong><span>(Ký, ghi rõ họ tên)</span><div class="bb-ky__ten">${escapeHtml(bb.ten_nhan_vien_lap || "")}</div></div>
       <div><strong>QUẢN LÝ</strong><span>(Ký, ghi rõ họ tên)</span><div class="bb-ky__ten"></div></div>
     </div>
-    <div class="bb-nho bb-chan">${escapeHtml(tenVp)}, ${escapeHtml(ngayThangNamVanBan(bb.thoi_gian_lap))} · Hotline nhà xe: ${escapeHtml(SO_HOTLINE_NHA_XE)}</div>`;
+    <div class="bb-nho bb-chan">${escapeHtml(tenVp)}, ${escapeHtml(ngayThangNamVanBan(bb.thoi_gian_lap))} · Hotline nhà xe: ${escapeHtml(soHotline())}</div>`;
 }
 
 function inBienBanKhieuNai() {

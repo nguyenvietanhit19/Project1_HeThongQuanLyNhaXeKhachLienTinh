@@ -20,7 +20,6 @@ function kichThuocHang(d) { return d.dai_cm && d.rong_cm && d.cao_cm ? ` (${d.da
 function soKien(d) { return Number(d.so_kien) > 1 ? Number(d.so_kien) : 1; }
 function tenHang(d) { const loai = d.ten_loai_hang || "Hàng hóa"; return d.mo_ta_hang ? `${loai}: ${d.mo_ta_hang}` : loai; }
 function moTaHang(d) { return `${tenHang(d)} — ${dinhDangKg(d.can_nang_kg)}${kichThuocHang(d)}${soKien(d) > 1 ? ` · ${soKien(d)} kiện` : ""}`; }
-const SO_HOTLINE_NHA_XE = "0123459999";
 
 /** In biên bản trong một iframe ẩn (chỉ có biên bản + CSS biên bản), rồi gỡ iframe. */
 function inBienBanKeToan(don, bb) {

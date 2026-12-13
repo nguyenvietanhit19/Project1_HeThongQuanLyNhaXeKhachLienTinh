@@ -38,6 +38,8 @@ cloudinary.config(cloudinary_url=CLOUDINARY_URL)
 MOI_TRUONG = re.sub(r"[^a-z0-9_-]", "-", APP_ENV.lower()) or "development"
 THU_MUC_ANH_HO_SO = f"nha_xe/{MOI_TRUONG}/nhan_su/ho_so"
 THU_MUC_ANH_GIAY_TO = f"nha_xe/{MOI_TRUONG}/nhan_su/giay_to"
+# Ảnh CÔNG KHAI của giao diện khách hàng (thẻ tuyến phổ biến trên trang chủ) — ai cũng xem được, không cần chữ ký
+THU_MUC_ANH_TUYEN_PHO_BIEN = f"nha_xe/{MOI_TRUONG}/giao_dien/tuyen_pho_bien"
 
 
 def tai_anh_len(du_lieu_anh: bytes, thu_muc: str) -> str | None:
@@ -85,6 +87,46 @@ def lay_url_xem(public_id: str) -> str:
         sign_url=True,
     )
     return url
+
+
+def tai_anh_cong_khai_len(du_lieu_anh: bytes, thu_muc: str) -> str | None:
+    """Như tai_anh_len nhưng ảnh CÔNG KHAI (delivery `upload`) — dùng cho ảnh hiện trên trang khách hàng, không phải dữ liệu
+    nhạy cảm. Trả `public_id` (None nếu lỗi)."""
+    try:
+        ket_qua = cloudinary.uploader.upload(
+            du_lieu_anh,
+            folder=thu_muc,
+            public_id=str(uuid.uuid4()),
+            type="upload",
+            resource_type="image",
+        )
+        return ket_qua["public_id"]
+    except Exception as loi:
+        print(f"Lỗi upload ảnh công khai lên Cloudinary: {loi}")
+        return None
+
+
+def url_anh_cong_khai(public_id: str, rong: int = 640, cao: int = 420) -> str:
+    """URL ảnh công khai đã cắt vừa khung rong x cao, tự chọn định dạng / chất lượng nhẹ nhất cho trình duyệt
+    (không gọi mạng — chỉ dựng chuỗi URL)."""
+    url, _ = cloudinary.utils.cloudinary_url(
+        public_id,
+        type="upload",
+        resource_type="image",
+        secure=True,
+        transformation=[{"width": rong, "height": cao, "crop": "fill", "gravity": "auto", "quality": "auto", "fetch_format": "auto"}],
+    )
+    return url
+
+
+def xoa_anh_cong_khai(public_id: str) -> bool:
+    """Xóa 1 ảnh công khai (tai_anh_cong_khai_len). False nếu lỗi — chỉ là ảnh rác, không làm hỏng thao tác."""
+    try:
+        ket_qua = cloudinary.uploader.destroy(public_id, type="upload", resource_type="image", invalidate=True)
+        return ket_qua.get("result") == "ok"
+    except Exception as loi:
+        print(f"Lỗi xóa ảnh công khai trên Cloudinary: {loi}")
+        return False
 
 
 def xoa_anh(public_id: str) -> bool:

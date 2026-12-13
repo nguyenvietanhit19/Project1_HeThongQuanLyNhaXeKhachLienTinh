@@ -159,8 +159,7 @@ function soKien(d) {
   return Number(d.so_kien) > 1 ? Number(d.so_kien) : 1;
 }
 
-// Cùng số với trang khách hàng (khach-hang/khung-trang.js SO_HOTLINE) — đổi thì đổi cả hai
-const SO_HOTLINE_NHA_XE = "0123459999";
+// Hotline chung in trên biên nhận / biên bản: soHotline() ở /shared/hotline.js (quản lý sửa ở trang "Giao diện khách hàng")
 
 /** "Hàng thông thường: 2 thùng quần áo" — đơn cũ chưa có chi tiết hàng thì chỉ tên loại. */
 function tenHang(d) {

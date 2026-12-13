@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="icon" type="image/png" href="/shared/assets/favicon.png" />
+<title>Giao diện khách hàng — Quản lý</title>
+<link rel="stylesheet" href="/shared/design-tokens.css" />
+<link rel="stylesheet" href="/nhan-vien/quan-ly/style.css" />
+<link rel="stylesheet" href="/nhan-vien/quan-ly/thong-bao.css" />
+<link rel="stylesheet" href="/nhan-vien/quan-ly/giao-dien-khach-hang.css?v=3" />
+</head>
+<body class="nhan-vien-shell">
+  <div class="nv-layout">
+    <aside class="nv-sidebar" id="nv-sidebar"></aside>
+
+    <div class="nv-main">
+      <header class="nv-topbar">
+        <h1>Giao diện khách hàng</h1>
+      </header>
+
+      <main class="nv-content">
+        <section class="gd-muc gd-lien-he">
+          <header class="gd-muc__dau">
+            <div>
+              <h2>Thông tin liên hệ</h2>
+              <p class="gd-muc__tom-tat">Hotline chung hiện ở thanh trên trang khách hàng, trang tra cứu đơn, biên nhận gửi hàng và biên bản khiếu nại. Hotline riêng của từng văn phòng sửa ở trang Điểm đón/trả.</p>
+            </div>
+          </header>
+          <form class="gd-hotline" id="form-hotline" novalidate>
+            <label class="nv-label" for="o-hotline">Hotline chung</label>
+            <div class="gd-hotline__hang">
+              <div class="gd-hotline__o">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>
+                <input class="input-field" type="text" inputmode="tel" id="o-hotline" maxlength="20" autocomplete="off" placeholder="VD 0912345678 hoặc 19001234" />
+              </div>
+              <button type="submit" class="btn-primary" id="btn-luu-hotline" disabled>Lưu</button>
+            </div>
+            <div class="gd-hotline__phu" id="hotline-phu"></div>
+            <div class="text-error" id="hotline-loi" hidden></div>
+          </form>
+        </section>
+
+        <section class="gd-muc">
+          <header class="gd-muc__dau">
+            <div>
+              <h2>Tuyến phổ biến</h2>
+              <p class="gd-muc__tom-tat" id="tpb-tom-tat"></p>
+            </div>
+            <div class="gd-muc__nut">
+              <a class="nv-btn-secondary gd-xem-trang" href="/" target="_blank" rel="noopener">Xem trang chủ</a>
+              <button class="btn-primary nv-btn-them" id="btn-them" type="button">+ Thêm tuyến phổ biến</button>
+            </div>
+          </header>
+          <div id="tpb-luoi">Đang tải...</div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div class="nv-modal-overlay" id="modal-tpb" hidden>
+    <div class="nv-modal gd-modal">
+      <form id="form-tpb" novalidate>
+        <div class="nv-modal__header">
+          <div class="nv-modal__header-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>
+            </svg>
+          </div>
+          <h2 id="tpb-tieu-de">Thêm tuyến phổ biến</h2>
+        </div>
+        <div class="nv-modal__body">
+          <div class="gd-modal__hai-cot">
+            <div class="gd-modal__form">
+              <div id="tpb-chon-chang">
+                <label class="nv-label" for="tpb-tuyen">Tuyến</label>
+                <select class="input-field" id="tpb-tuyen"></select>
+
+                <div class="gd-chang">
+                  <div>
+                    <label class="nv-label" for="tpb-di">Điểm đi</label>
+                    <select class="input-field" id="tpb-di"></select>
+                  </div>
+                  <button type="button" class="gd-doi-chieu" id="tpb-doi-chieu" aria-label="Đổi chiều đi và đến" title="Đổi chiều">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h13l-4-4M17 17H4l4 4"/></svg>
+                  </button>
+                  <div>
+                    <label class="nv-label" for="tpb-den">Điểm đến</label>
+                    <select class="input-field" id="tpb-den"></select>
+                  </div>
+                </div>
+              </div>
+              <div id="tpb-chang-co-dinh" class="gd-chang-co-dinh" hidden></div>
+
+              <div class="nv-form-row gd-gia">
+                <div>
+                  <label class="nv-label" for="tpb-gia-tu">Giá từ (đ)</label>
+                  <input class="input-field" type="text" inputmode="numeric" id="tpb-gia-tu" placeholder="VD 300.000" autocomplete="off" />
+                </div>
+                <div>
+                  <label class="nv-label" for="tpb-gia-gach">Giá gạch ngang (đ)</label>
+                  <input class="input-field" type="text" inputmode="numeric" id="tpb-gia-gach" placeholder="Không bắt buộc" autocomplete="off" />
+                </div>
+              </div>
+              <div class="gd-goi-y" id="tpb-goi-y"></div>
+
+              <label class="nv-label" for="tpb-anh">Ảnh</label>
+              <label class="gd-chon-anh" for="tpb-anh">
+                <input type="file" id="tpb-anh" accept="image/jpeg,image/png,image/webp" />
+                <span id="tpb-ten-anh">Chọn ảnh JPEG / PNG / WebP, tối đa 5MB</span>
+              </label>
+
+              <div id="tpb-loi" class="text-error" hidden></div>
+            </div>
+
+            <div class="gd-modal__xem">
+              <span class="nv-label">Khách sẽ thấy</span>
+              <div id="tpb-xem-truoc"></div>
+            </div>
+          </div>
+
+          <div class="nv-modal__actions">
+            <button type="button" class="nv-btn-secondary" id="btn-huy">Hủy</button>
+            <button type="submit" class="btn-primary" id="btn-luu">Lưu</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/nhan-vien/quan-ly/api-client.js"></script>
+  <script src="/nhan-vien/quan-ly/auth-check.js"></script>
+  <script src="/nhan-vien/quan-ly/nav.js"></script>
+  <script src="/nhan-vien/quan-ly/tai-khoan.js"></script>
+  <script src="/nhan-vien/quan-ly/thong-bao.js"></script>
+  <script src="/nhan-vien/quan-ly/giao-dien-khach-hang.js?v=2"></script>
+</body>
+</html>

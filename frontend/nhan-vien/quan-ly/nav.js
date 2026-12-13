@@ -13,6 +13,7 @@
 // Mục có `con` là NHÓM (tab cha) — bấm để mở/đóng; nhóm chứa trang đang mở luôn tự mở. Mục không có `con` là liên kết thẳng.
 const MENU_QUAN_LY = [
   { label: "Thống kê", href: "/nhan-vien/quan-ly/thong-ke.html", icon: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>' },
+  { label: "Giao diện khách hàng", href: "/nhan-vien/quan-ly/giao-dien-khach-hang.html", icon: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18"/><rect x="6.5" y="12" width="5" height="5" rx="1"/><path d="M14 13h4M14 16h3"/>' },
   {
     label: "Mạng lưới tuyến",
     icon: '<circle cx="5" cy="6" r="2.2"/><circle cx="19" cy="6" r="2.2"/><circle cx="12" cy="18" r="2.2"/><path d="M7 6h10M6.2 7.9l4.6 8.3M17.8 7.9l-4.6 8.3"/>',

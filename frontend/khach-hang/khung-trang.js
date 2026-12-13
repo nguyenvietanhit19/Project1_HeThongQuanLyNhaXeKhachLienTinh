@@ -10,7 +10,7 @@ const boDau = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").re
 const pad2 = (n) => String(n).padStart(2, "0");
 
 // ---------- Thanh điều hướng: hotline + đăng nhập / tên khách ----------
-const SO_HOTLINE = "0123459999";
+// Hotline chung: soHotline() / data-hotline (/shared/hotline.js — quản lý sửa ở trang "Giao diện khách hàng")
 
 const dongMoiPopup = () => document.querySelectorAll(".tc-popup").forEach((p) => (p.hidden = true));
 
@@ -198,7 +198,7 @@ function veNav() {
         <span class="tc-nut-nav__chu">Hotline 24/7</span>
       </button>
       <div class="tc-popup tc-popup--hotline" id="popup-hotline" hidden>
-        <a class="tc-popup__so" href="tel:${SO_HOTLINE}">${SO_HOTLINE}</a>
+        <a class="tc-popup__so" data-hotline href="tel:${esc(soHotline())}">${esc(soHotline())}</a>
         <span class="tc-popup__mo-ta">Để đặt vé qua điện thoại 24/7</span>
       </div>
     </div>`;
