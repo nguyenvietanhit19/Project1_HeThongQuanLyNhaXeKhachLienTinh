@@ -24,6 +24,7 @@ from app.schemas.dieu_do_schema import (
     LoaiXeChiTietResponse,
     LoTrinhChuTrinhResponse,
     SuCoDangXayRa,
+    KiemTraTraXeGocResponse,
     ThayXeRequest,
     TongQuanResponse,
     TuyenPhuTrachResponse,
@@ -93,6 +94,12 @@ def danh_sach_su_co(nguoi_dung: NguoiGan):
 @router.put("/chu-trinh/{chu_trinh_id}/xe-thay-the", response_model=ChuTrinhResponse)
 def thay_xe(chu_trinh_id: UUID, du_lieu: ThayXeRequest, nguoi_dung: NguoiGan):
     return dieu_do_service.thay_xe(nguoi_dung, str(chu_trinh_id), str(du_lieu.xe_id), du_lieu.ly_do)
+
+
+@router.get("/chu-trinh/{chu_trinh_id}/xe-thay-the/kiem-tra", response_model=KiemTraTraXeGocResponse)
+def kiem_tra_tra_xe_goc(chu_trinh_id: UUID, nguoi_dung: NguoiGan):
+    """Xem trước khi trả về xe gốc: điều kiện chặn, các chuyến sẽ đổi, tổ lái, xe chạy thay sau đó ở đâu."""
+    return dieu_do_service.kiem_tra_tra_xe_goc(nguoi_dung, str(chu_trinh_id))
 
 
 @router.delete("/chu-trinh/{chu_trinh_id}/xe-thay-the", response_model=ChuTrinhResponse)

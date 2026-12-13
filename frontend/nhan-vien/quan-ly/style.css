@@ -5630,3 +5630,25 @@ body.nv-nen-trang .nv-btn-secondary:hover {
   font-weight: 600;
 }
 .nv-form-row[hidden] { display: none; }
+
+/* Chi tiết chuyến (chuyen-chi-tiet.js): 3 tab Ghế & vé · Hàng hóa · Diễn biến */
+[data-ct-khung][hidden] { display: none !important; }
+.ctn-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 16px; padding-bottom: 10px; border-bottom: 1px solid #ECE9F3; }
+.ctn-tab { border: 1.5px solid #E6E2EF; background: #fff; border-radius: 999px; padding: 6px 14px; font-size: 13.5px; font-weight: 600; cursor: pointer; color: var(--color-text-primary); }
+.ctn-tab b { margin-left: 4px; padding: 0 7px; border-radius: 999px; background: #F1EEF8; font-size: 12px; }
+.ctn-tab.is-active { border-color: var(--color-secondary); background: #F6F3FB; color: var(--color-secondary); }
+.ctn-hang td { vertical-align: top; }
+.ctn-dien-bien { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.ctn-dien-bien__dong { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 2px 12px; padding: 2px 0 2px 12px; border-left: 3px solid #E2DDEE; font-size: 13.5px; }
+.ctn-dien-bien__dong--phu_xe { border-left-color: #E0A100; }
+.ctn-dien-bien__dong--dieu_do_vien { border-left-color: var(--color-secondary); }
+.ctn-dien-bien__dong--quan_ly { border-left-color: #15663A; }
+.ctn-dien-bien__gio { grid-row: span 2; font-weight: 700; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.ctn-dien-bien__nd { overflow-wrap: anywhere; }
+.ctn-dien-bien__ai { font-size: 12.5px; color: var(--color-text-muted); }
+
+/* Hàng hóa: dòng hành trình chi tiết (shared/hanh-trinh-don.js) */
+.ctn-ht-nut { padding: 4px 10px; border: 1px solid #E5E1F0; border-radius: 999px; background: #FFFFFF; font: inherit; font-size: 12px; font-weight: 700; color: #5B3E96; white-space: nowrap; cursor: pointer; }
+.ctn-ht-nut:hover { border-color: #5B3E96; }
+.ctn-ht > td { background: #FAF9FD; }
+.ctn-ht__khung { max-width: 860px; padding: 6px 4px; }

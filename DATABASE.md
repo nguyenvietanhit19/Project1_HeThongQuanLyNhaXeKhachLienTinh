@@ -249,6 +249,7 @@ Danh mục loại xe — **`quan_ly` tự thêm/sửa tùy ý** (VD "Ghế ngồ
 | `trang_thai` | TEXT NOT NULL DEFAULT `'hoat_dong'`, CHECK IN (`hoat_dong`, `bao_tri`, `ngung_su_dung`) | Xe `bao_tri`/`ngung_su_dung` không được gán chuyến mới (Service kiểm tra) |
 | `diem_goc_id` | UUID NOT NULL, FK → `diem_don_tra(id)` | Phải `loai = 'van_phong'` — vị trí khởi điểm khi chưa chạy chuyến nào (mục 3.3 `NGHIEP_VU.md`) |
 | `tuyen_id` | UUID NULLABLE, FK → `tuyen(id)` | `NULL` = xe dự phòng, dùng linh hoạt cho mọi tuyến. Có giá trị = xe cố định đúng tuyến này (**cả 2 chiều**, mục 3.1/3.2 `NGHIEP_VU.md`) |
+| `co_mat_o_goc_tu` | TIMESTAMPTZ NULLABLE (migration `20261213_1100`) | Từ lúc này xe có mặt ở văn phòng gốc — ghi khi quản lý chuyển xe từ Bảo trì / Ngừng sang Hoạt động (sửa xong = coi như đã về văn phòng gốc), hoặc khi xe chạy thay được trả về mà không còn chuyến nào được gán (= giờ ước lượng chạy rỗng về tới văn phòng gốc). Chỉ có hiệu lực khi **mới hơn** chuyến gần nhất của xe; chuyến khởi hành trước mốc ⇒ xe đang chạy về, chưa có mặt. Xóa về `NULL` khi xe gốc bị thay (hỏng trước giờ chạy / giữa đường) |
 
 **Vị trí hiện tại của xe không lưu thành cột** — suy ra động từ `diem_goc_id` + chuyến gần nhất đã hoàn thành của xe đó (mục 3.3 `NGHIEP_VU.md`, xem mục 7 file này).
 
@@ -632,6 +633,23 @@ Bảng này **chỉ ghi hành động do chính `quan_ly_nhan_su` thực hiện*
 - Bảng **chỉ `INSERT`**, không có `UPDATE`/`DELETE` ở bất kỳ tầng nào (Repository không viết hàm sửa/xóa) — đảm bảo nhật ký không bị chỉnh sửa sau khi ghi.
 - Ghi trong **cùng transaction** với thao tác nghiệp vụ — thao tác thành công thì có log, thất bại thì không có log "ma".
 - Index nên đánh: `nhat_ky_quan_ly_nhan_su(quan_ly_nhan_su_id, thoi_gian DESC)` (xem nhật ký của chính mình — UC-52) và `nhat_ky_quan_ly_nhan_su(doi_tuong_loai, doi_tuong_id, thoi_gian DESC)` (tra lịch sử 1 tài khoản/hồ sơ cụ thể, kể cả lý do khóa gần nhất cho UC-37).
+
+### 6.3a. `nhat_ky_dieu_do` *(migration `20261213_1000`, chốt 13/12/2026)*
+
+Nhật ký thao tác của điều độ viên để đối soát trách nhiệm (điều độ viên hủy được chuyến). Mỗi thao tác điều độ (gán / đổi / gỡ xe, xe chạy thay, trả xe gốc, báo / bỏ hoãn, xác nhận xe chạy được, cho chạy tiếp, đổi nguyên nhân, cập nhật tình hình, điều xe thay giữa đường, hủy chuyến quay về, hủy chuyến bất khả kháng) ghi 1 dòng mỗi chuyến, cùng lúc với diễn biến `su_kien_chuyen`.
+
+| Cột | Kiểu | Ghi chú |
+|---|---|---|
+| `id` | UUID PK | |
+| `nguoi_id` | UUID FK → `nguoi_dung` | Chỉ ghi khi `vai_tro = dieu_do_vien` (lọc trong câu INSERT) — phụ xe bấm "cho chạy tiếp" không vào bảng này |
+| `hanh_dong` | TEXT | Cùng mã với `su_kien_chuyen.loai` |
+| `chuyen_id` | UUID NULL | **Cố ý không khóa ngoại**: chuyến bị xóa / sửa thì nhật ký vẫn còn |
+| `ma_chuyen`, `ma_tuyen`, `ten_tuyen`, `gio_khoi_hanh`, `bien_so_xe` | | Chụp lại lúc ghi (xe = xe đang chạy chuyến, xe chạy thay nếu có) |
+| `noi_dung` | TEXT | Câu mô tả (giống diễn biến) |
+| `chi_tiet` | JSONB NULL | Chỉ với 2 thao tác hủy: lý do, vé hoàn (mã, ghế, khách, SĐT, số tiền, hoàn VNPay tự động / chờ kế toán), tổng tiền hoàn, vé bị hủy không hoàn, đơn hàng đang trên xe |
+| `thoi_gian` | TIMESTAMPTZ | |
+
+Chỉ được **thêm**: trigger `nhat_ky_dieu_do_chi_them` chặn `UPDATE` / `DELETE` / `TRUNCATE`. Xem: quản lý toàn bộ (`GET /quan-ly/nhat-ky-dieu-do`), điều độ viên dòng của mình (`GET /dieu-do/nhat-ky`). Ghi nhật ký lỗi không làm hỏng thao tác đã xong, chỉ ghi log mức ERROR.
 
 ### 6.4. Tín hiệu thay đổi cho real-time *(không phải bảng — hàm + trigger, migration `20261212_1100`)*
 

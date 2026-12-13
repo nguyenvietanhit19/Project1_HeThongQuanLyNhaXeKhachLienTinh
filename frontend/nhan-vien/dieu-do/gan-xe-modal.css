@@ -1,7 +1,15 @@
 /* Modal Gán xe: 2 cột — trái: lộ trình + vị trí xe; phải: danh sách xe + chi tiết xe (gan-xe-modal.js) */
 .gxm {
-  max-width: 1120px;
-  height: min(88vh, 860px);
+  max-width: 1360px;
+  width: 96vw;
+  height: min(92vh, 940px);
+}
+
+.gxm-ngoai__ten small {
+  display: block;
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--color-text-muted);
 }
 
 .nv-modal__header .gxm__dong {

@@ -306,6 +306,56 @@ const ChuyenChiTiet = (() => {
     );
   }
 
+  // ---------- Hàng hóa + diễn biến (quản lý giám sát, chỉ xem) ----------
+  const NHAN_HANG = {
+    cho_van_chuyen: ["Chờ chất lên xe", "pill--xam"],
+    da_len_xe: ["Đang trên xe", "pill--diem-dung"],
+    cho_lay: ["Đã dỡ tại VP nhận", "pill--khu-vuc"],
+    da_giao: ["Đã giao", "pill--gia-vinh-vien"],
+    qua_han_luu_kho: ["Hàng tồn", "pill--do"],
+  };
+  const NHAN_VAI_TRO = { phu_xe: "Phụ xe", dieu_do_vien: "Điều độ viên", quan_ly: "Quản lý", nhan_vien_gui_hang: "Nhân viên gửi hàng", nhan_vien_quay_ve: "Nhân viên quầy vé", ke_toan: "Kế toán" };
+  const ngayGio = (iso) => new Date(iso).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+
+  function renderHangHoa(c) {
+    const ds = c.hang_hoa || [];
+    if (!ds.length) return '<div class="ct-khong-gia">Chuyến này không có đơn hàng nào được xếp lên xe.</div>';
+    return `
+      <div class="nv-table-wrap"><table class="nv-table ctn-hang">
+        <thead><tr><th>Mã vận đơn</th><th>Hàng</th><th>Gửi</th><th>Nhận</th><th>Trạng thái</th><th></th></tr></thead>
+        <tbody>${ds.map((d) => {
+          const [nhan, lop] = NHAN_HANG[d.trang_thai] || [d.trang_thai, "pill--xam"];
+          return `<tr>
+            <td>${htmlMa(esc(d.ma_van_don))}</td>
+            <td><b>${esc(d.mo_ta_hang || d.ten_loai_hang || "")}</b><br><span class="nv-text-phu">${d.so_kien || 1} kiện · ${Number(d.can_nang_kg)} kg${d.ten_loai_hang && d.mo_ta_hang ? ` · ${esc(d.ten_loai_hang)}` : ""}</span></td>
+            <td>${esc(d.ten_diem_gui)}<br><span class="nv-text-phu">${esc(d.ten_nguoi_gui)} · ${esc(d.sdt_nguoi_gui)}</span></td>
+            <td>${esc(d.ten_diem_nhan)}<br><span class="nv-text-phu">${esc(d.ten_nguoi_nhan)} · ${esc(d.sdt_nguoi_nhan)}</span></td>
+            <td><span class="pill pill--nho ${lop}">${esc(nhan)}</span>${d.mo_ta_trang_thai ? `<br><span class="nv-text-phu">${esc(d.mo_ta_trang_thai)}</span>` : ""}</td>
+            <td><button type="button" class="ctn-ht-nut" data-ht-don="${esc(d.id)}">Hành trình ▾</button></td>
+          </tr>
+          <tr class="ctn-ht" data-ht-dong="${esc(d.id)}" hidden><td colspan="6"><div class="ctn-ht__khung"></div></td></tr>`;
+        }).join("")}</tbody>
+      </table></div>`;
+  }
+
+  function renderDienBien(c) {
+    const ds = (c.dien_bien || []).slice().reverse();  // mới nhất trên cùng
+    if (!ds.length) return '<div class="ct-khong-gia">Chuyến này chưa có diễn biến nào được ghi lại.</div>';
+    return `<ol class="ctn-dien-bien">${ds.map((d) => `
+      <li class="ctn-dien-bien__dong ctn-dien-bien__dong--${esc(d.vai_tro || "he_thong")}">
+        <span class="ctn-dien-bien__gio">${esc(ngayGio(d.thoi_gian))}</span>
+        <span class="ctn-dien-bien__nd">${esc(d.noi_dung)}</span>
+        <span class="ctn-dien-bien__ai">${d.nguoi ? `${esc(NHAN_VAI_TRO[d.vai_tro] || "")} ${esc(d.nguoi)}` : "Hệ thống"}</span>
+      </li>`).join("")}</ol>`;
+  }
+
+  let tabCt = "ghe"; // ghe | hang | dien_bien
+  function datTab(ten) {
+    tabCt = ten;
+    noiDung.querySelectorAll("[data-ct-tab]").forEach((b) => b.classList.toggle("is-active", b.dataset.ctTab === ten));
+    noiDung.querySelectorAll("[data-ct-khung]").forEach((k) => { k.hidden = k.dataset.ctKhung !== ten; });
+  }
+
   // ---------- Modal ----------
   let modal = null;
   let noiDung = null;
@@ -347,6 +397,7 @@ const ChuyenChiTiet = (() => {
       await napDiemTuyen(chuyenDangXem.tuyen_id);
       changDangChon = chonChangMacDinh(chuyenDangXem.bang_gia);
       gheDangChon = null;
+      tabCt = "ghe";
       renderChiTiet();
     } catch (err) {
       noiDung.innerHTML = `<div class="text-error">${esc(err.message)}</div><div class="nv-modal__actions"><button type="button" class="nv-btn-secondary" id="ct-btn-dong">Đóng</button></div>`;
@@ -384,7 +435,15 @@ const ChuyenChiTiet = (() => {
         <div><span>Hệ số giá chuyến</span><b>×${heSoChuyen}</b></div>
       </div>
 
-      <div class="ctn-luoi">
+      <div class="ctn-tabs" role="tablist">
+        <button type="button" class="ctn-tab" data-ct-tab="ghe" role="tab">Ghế &amp; vé <b>${c.so_ve}</b></button>
+        <button type="button" class="ctn-tab" data-ct-tab="hang" role="tab">Hàng hóa <b>${(c.hang_hoa || []).length}</b></button>
+        <button type="button" class="ctn-tab" data-ct-tab="dien_bien" role="tab">Diễn biến <b>${(c.dien_bien || []).length}</b></button>
+      </div>
+      <div data-ct-khung="hang" hidden>${renderHangHoa(c)}</div>
+      <div data-ct-khung="dien_bien" hidden>${renderDienBien(c)}</div>
+
+      <div class="ctn-luoi" data-ct-khung="ghe">
         <section class="ctn-cot ctn-cot--so-do">
           <div class="cy-ct__tieu-de">Sơ đồ ghế &amp; giá</div>
           <div id="ctn-khu-so-do"></div>
@@ -410,6 +469,23 @@ const ChuyenChiTiet = (() => {
 
     renderKhuSoDo();
     renderBangChang();
+    noiDung.querySelectorAll("[data-ct-tab]").forEach((b) => b.addEventListener("click", () => datTab(b.dataset.ctTab)));
+    datTab(tabCt);
+    // Hàng hóa: bấm "Hành trình" → mở dòng chi tiết ngay dưới đơn (tải 1 lần, bấm lại để đóng)
+    noiDung.querySelectorAll("[data-ht-don]").forEach((nut) => nut.addEventListener("click", async () => {
+      const dong = noiDung.querySelector(`[data-ht-dong="${nut.dataset.htDon}"]`);
+      dong.hidden = !dong.hidden;
+      nut.textContent = dong.hidden ? "Hành trình ▾" : "Thu gọn ▴";
+      const khung = dong.querySelector(".ctn-ht__khung");
+      if (dong.hidden || khung.dataset.daTai) return;
+      khung.innerHTML = '<p class="nv-text-phu">Đang tải...</p>';
+      try {
+        HanhTrinhDon.gan(khung, await apiGet(`/gui-hang/don-hang/${encodeURIComponent(nut.dataset.htDon)}/hanh-trinh`));
+        khung.dataset.daTai = "1";
+      } catch (err) {
+        khung.innerHTML = `<p class="nv-text-phu">Không tải được hành trình: ${esc(err.message || "")}</p>`;
+      }
+    }));
 
     noiDung.querySelector("#ct-btn-dong").addEventListener("click", () => {
       modal.hidden = true;

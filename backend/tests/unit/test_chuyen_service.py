@@ -85,6 +85,7 @@ def test_chi_tiet_chuyen_co_so_do_ghe_he_so_ve_va_gia_tung_ghe(monkeypatch):
     monkeypatch.setattr(cs.repo, "tim_chuyen_theo_id_ql", lambda _id: chuyen)
     monkeypatch.setattr(cs.xe_repo, "tim_loai_xe_theo_id", lambda _id: {"so_do_ghe": so_do})
     monkeypatch.setattr(cs.repo, "danh_sach_ve_dang_chiem_ghe", lambda _id: [ve])
+    monkeypatch.setattr(cs.don_hang_repo, "tim_hang_hoa_cua_chuyen", lambda _id: [{"ma_van_don": "VD1"}])
     da_goi = {}
     monkeypatch.setattr(cs.gia_ve_service, "bang_gia_cua_chuyen", lambda *a: da_goi.update(args=a) or {"cac_chang": []})
     kq = cs.chi_tiet_chuyen("c-1")
@@ -92,3 +93,4 @@ def test_chi_tiet_chuyen_co_so_do_ghe_he_so_ve_va_gia_tung_ghe(monkeypatch):
     assert [(g["ma_ghe"], g["he_so"]) for g in kq["so_do_ghe"]] == [("A1", 1.2), ("B1", 1)]
     assert kq["cac_ve_tren_ghe"][0]["gia"] == 360000 and isinstance(kq["cac_ve_tren_ghe"][0]["gia"], int)
     assert da_goi["args"][4] == ["A1", "B1"] and da_goi["args"][5] == {"A1": 1.2}  # đúng danh sách ghế + hệ số đã chốt vào chuyến
+    assert kq["hang_hoa"] == [{"ma_van_don": "VD1"}] and kq["dien_bien"] == []  # quản lý xem được hàng hóa + diễn biến

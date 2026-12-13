@@ -253,26 +253,49 @@ const DdChuyen = (() => {
       than.innerHTML = `<div class="text-error">${esc(err.message)}</div>`;
       return;
     }
+    const NHAN = { khong_hoat_dong: "Đang bảo trì", dang_o_chuyen_khac: "Đang ở chuyến khác", trung_lich: "Trùng lịch", xa_tuyen: "Xa tuyến",
+      tuyen_co_dinh: "Xe tuyến khác", khac_loai: "Khác loại xe", thieu_nhan_su: "Thiếu nhân sự" };
+    const THU_TU_LOC = ["xa_tuyen", "dang_o_chuyen_khac", "trung_lich", "khong_hoat_dong", "thieu_nhan_su", "khac_loai", "tuyen_co_dinh"];
+    const coMa = (x, m) => x.trang_thai.some((t) => t.ma === m);
+    const KHOP = {
+      tat_ca: () => true,
+      dieu_duoc: (x) => x.hop_le,
+      khong_dieu_duoc: (x) => !x.hop_le,
+      du_phong: (x) => x.xe_du_phong,
+    };
+    THU_TU_LOC.forEach((m) => { KHOP[m] = (x) => coMa(x, m); });
+    const NHAN_LOC = { tat_ca: "Tất cả", dieu_duoc: "Điều được", khong_dieu_duoc: "Không điều được", du_phong: "Xe dự phòng", ...NHAN };
+    let loc = "tat_ca", chonId = null;
     const dongXe = (x) => `
       <label class="dd-xt${x.hop_le ? "" : " dd-xt--khoa"}">
-        <input type="radio" name="dd-xt" value="${esc(x.xe_id)}"${x.hop_le ? "" : " disabled"} />
+        <input type="radio" name="dd-xt" value="${esc(x.xe_id)}"${x.hop_le ? "" : " disabled"}${String(x.xe_id) === String(chonId) ? " checked" : ""} />
         <span class="dd-xt__than">
-          <span class="dd-xt__dau"><b class="dd-bien">${esc(x.bien_so)}</b><span class="dd-phu">${esc(x.ten_loai_xe)} · ${x.so_ghe} chỗ${x.ten_diem_goc ? ` · gốc ${esc(x.ten_diem_goc)}` : ""}</span></span>
-          ${x.ly_do.map((l) => `<span class="dd-xt__chan">${esc(l)}</span>`).join("")}
-          ${x.canh_bao.map((l) => `<span class="dd-xt__canh">${esc(l)}</span>`).join("")}
+          <span class="dd-xt__dau"><b class="dd-bien">${esc(x.bien_so)}</b><span class="dd-phu">${esc(x.ten_loai_xe)} · ${x.so_ghe} chỗ${x.xe_du_phong ? " · xe dự phòng" : ""}</span>${x.hop_le ? '<span class="dd-xt__ok">Điều được</span>' : ""}</span>
+          ${x.vi_tri ? `<span class="dd-xt__vt">Đang ở: <b>${esc(x.vi_tri.ten_diem)}</b> · ${esc(x.vi_tri.ten_khu_vuc)}${x.vi_tri.dia_chi ? ` · ${esc(x.vi_tri.dia_chi)}` : ""}</span>` : (x.ten_diem_goc ? `<span class="dd-xt__vt">Gốc: ${esc(x.ten_diem_goc)}</span>` : "")}
+          ${x.trang_thai.length ? `<span class="dd-xt__nhan">${x.trang_thai.map((t) => `<span class="dd-xt__the ${t.chan ? "dd-xt__the--chan" : "dd-xt__the--canh"}" title="${esc(t.noi_dung)}">${esc(NHAN[t.ma] || t.ma)}</span>`).join("")}</span>
+          ${x.trang_thai.map((t) => `<span class="${t.chan ? "dd-xt__chan" : "dd-xt__canh"}">${esc(t.noi_dung)}</span>`).join("")}` : ""}
         </span>
       </label>`;
-    const coThe = kq.cac_xe.filter((x) => x.hop_le), khong = kq.cac_xe.filter((x) => !x.hop_le);
+    const veDs = () => {
+      const ds = kq.cac_xe.filter(KHOP[loc]);
+      than.querySelector("#dd-xt-ds").innerHTML = ds.length ? ds.map(dongXe).join("") : '<div class="dd-trong">Không có xe nào trong nhóm này.</div>';
+      than.querySelector("#dd-xt-loc").innerHTML = Object.keys(NHAN_LOC).map((k) => ({ k, n: kq.cac_xe.filter(KHOP[k]).length }))
+        .filter(({ k, n }) => n > 0 || k === "tat_ca" || k === "dieu_duoc")
+        .map(({ k, n }) => `<button type="button" class="dd-xt-loc${k === loc ? " is-active" : ""}" data-loc="${k}">${NHAN_LOC[k]} <b>${n}</b></button>`).join("");
+      nut.disabled = !than.querySelector('input[name="dd-xt"]:checked');
+    };
     than.innerHTML = `
       <p>Xe <b>${esc(kq.xe_hong.bien_so)}</b> sẽ chuyển <b>bảo trì</b>. Khách, hàng gửi và phụ xe chuyển sang xe mới.
         ${kq.chuyen_se_nhan.length ? `Xe mới nhận luôn ${kq.chuyen_se_nhan.length} chuyến sau của xe hỏng: ${kq.chuyen_se_nhan.map((t) => `${esc(t.ma)} (${gioNgay(t.gio_khoi_hanh)})`).join(", ")}.` : ""}</p>
-      <div class="dd-xt-ds">${coThe.length ? coThe.map(dongXe).join("") : '<div class="dd-trong">Không có xe nào rảnh để điều tới.</div>'}</div>
-      ${khong.length ? `<details class="dd-xt-khong"><summary>${khong.length} xe không điều được</summary><div class="dd-xt-ds">${khong.map(dongXe).join("")}</div></details>` : ""}
+      <div class="dd-xt-loc-hang" id="dd-xt-loc"></div>
+      <div class="dd-xt-ds" id="dd-xt-ds"></div>
       <label class="dd-xt-ly-do">Lý do / ghi chú (không bắt buộc)<input class="input-field" id="dd-xt-ly-do" maxlength="200" /></label>
       <div class="text-error" id="dd-xt-loi" hidden></div>
       <div class="dd-ct__nut"><button type="button" class="btn-primary dd-nut" id="dd-xt-chon" disabled>Điều xe này tới thay</button></div>`;
     const nut = than.querySelector("#dd-xt-chon");
-    than.addEventListener("change", () => { nut.disabled = !than.querySelector('input[name="dd-xt"]:checked'); });
+    than.onchange = (e) => { if (e.target.name === "dd-xt") chonId = e.target.value; nut.disabled = !than.querySelector('input[name="dd-xt"]:checked'); };
+    than.onclick = (e) => { const b = e.target.closest("[data-loc]"); if (b) { loc = b.dataset.loc; veDs(); } };
+    veDs();
     nut.addEventListener("click", async () => {
       const id = than.querySelector('input[name="dd-xt"]:checked')?.value;
       const x = kq.cac_xe.find((v) => String(v.xe_id) === id);
@@ -305,9 +328,7 @@ const DdChuyen = (() => {
       if (hd === "gan") return await moHopChonXe(c, "gan");
       if (hd === "thay") return await moHopChonXe(c, "thay");
       if (hd === "tra") {
-        if (!(await HopThoai.xacNhan({ tieuDe: "Trả về xe gốc", moTa: [`Trả chu trình của chuyến ${c.ma} về xe gốc ${c.bien_so_xe || ""}?`,
-          `Xe ${c.bien_so_xe_thuc_te || "đang chạy thay"} sẽ thôi chạy thay các chuyến chưa khởi hành.`], nhanXacNhan: "Trả về xe gốc" }))) return;
-        await apiDelete(`/dieu-do/chu-trinh/${encodeURIComponent(c.chu_trinh_id)}/xe-thay-the`);
+        if (!(await TraXeGoc.mo(c.chu_trinh_id))) return;
         return khiThayDoi(`Đã trả về xe gốc ${c.bien_so_xe || ""}.`);
       }
       if (hd === "go") {

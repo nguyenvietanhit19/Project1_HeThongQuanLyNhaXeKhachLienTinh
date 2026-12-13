@@ -125,6 +125,45 @@ def lich_cac_xe(xe_ids: list[str], tu_luc) -> list[dict]:
         release_connection(conn)
 
 
+def vi_tri_cac_xe(xe_ids: list[str], tu_luc, tuyen_id: str) -> dict[str, dict]:
+    """Vị trí HIỆN TẠI (suy ra từ lịch, không phải GPS) của các xe: điểm đến của chuyến gần nhất đã kết thúc trước `tu_luc`, chưa có thì
+    điểm gốc của xe; có mốc `co_mat_o_goc_tu` mới hơn chuyến đó (sửa xong / thôi chạy thay, kể cả đang chạy về) thì văn phòng gốc. Kèm khu vực, địa chỉ và `tren_tuyen` = điểm đó có nằm trên tuyến `tuyen_id` không (xe ở xa tuyến thì không tới kịp)."""
+    if not xe_ids:
+        return {}
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT x.id AS xe_id, p.diem_id, d.ten AS ten_diem, kv.ten AS ten_khu_vuc, d.dia_chi,
+                       EXISTS (SELECT 1 FROM tuyen_diem_don_tra t WHERE t.tuyen_id = %s AND t.diem_don_tra_id = p.diem_id) AS tren_tuyen
+                FROM xe x
+                LEFT JOIN LATERAL (
+                    SELECT (SELECT t.diem_don_tra_id FROM tuyen_diem_don_tra t WHERE t.tuyen_id = c.tuyen_id
+                            ORDER BY CASE WHEN c.chieu = 'xuoi' THEN -t.thu_tu ELSE t.thu_tu END LIMIT 1) AS diem_id,
+                           c.gio_khoi_hanh + COALESCE((SELECT MAX(thoi_gian_du_kien_phut) FROM tuyen_diem_don_tra WHERE tuyen_id = c.tuyen_id), 0)
+                               * interval '1 minute' AS ket_thuc
+                    FROM chuyen_xe c
+                    WHERE COALESCE(c.xe_thuc_te_id, c.xe_id) = x.id AND c.trang_thai <> 'da_huy'
+                      AND c.gio_khoi_hanh + COALESCE((SELECT MAX(thoi_gian_du_kien_phut) FROM tuyen_diem_don_tra WHERE tuyen_id = c.tuyen_id), 0)
+                          * interval '1 minute' <= %s
+                    ORDER BY c.gio_khoi_hanh DESC LIMIT 1
+                ) cuoi ON true
+                CROSS JOIN LATERAL (
+                    SELECT CASE WHEN x.co_mat_o_goc_tu IS NOT NULL AND (cuoi.ket_thuc IS NULL OR cuoi.ket_thuc <= x.co_mat_o_goc_tu)
+                                THEN x.diem_goc_id ELSE COALESCE(cuoi.diem_id, x.diem_goc_id) END AS diem_id
+                ) p
+                JOIN diem_don_tra d ON d.id = p.diem_id
+                JOIN khu_vuc kv ON kv.id = d.khu_vuc_id
+                WHERE x.id = ANY(%s::uuid[])
+                """,
+                (tuyen_id, tu_luc, [str(i) for i in xe_ids]),
+            )
+            return {str(r["xe_id"]): r for r in _thanh_list(cur, cur.fetchall())}
+    finally:
+        release_connection(conn)
+
+
 def thay_xe_giua_duong(chuyen_id: str, xe_moi_id: str, xe_hong_id: str, chuyen_tuong_lai_ids: list[str], kiem_tra) -> None:
     """1 giao dịch: khóa xe mới + xe hỏng + các chuyến, gọi `kiem_tra()` (đọc lại trạng thái đã khóa), rồi
     - chuyến đang gặp sự cố và các chuyến chưa chạy của xe hỏng: xe chạy thực tế = xe mới (nếu xe mới chính là xe gốc của chuyến thì bỏ
@@ -157,7 +196,8 @@ def thay_xe_giua_duong(chuyen_id: str, xe_moi_id: str, xe_hong_id: str, chuyen_t
                     """,
                     (xe_moi_id, xe_moi_id, chuyen_tuong_lai_ids),
                 )
-            cur.execute("UPDATE xe SET trang_thai = 'bao_tri' WHERE id = %s AND trang_thai = 'hoat_dong'", (xe_hong_id,))
+            # Xe hỏng: bảo trì + bỏ mốc "có mặt ở văn phòng gốc" (sửa xong quản lý bật Hoạt động sẽ ghi mốc mới)
+            cur.execute("UPDATE xe SET trang_thai = 'bao_tri', co_mat_o_goc_tu = NULL WHERE id = %s AND trang_thai = 'hoat_dong'", (xe_hong_id,))
         conn.commit()
     except Exception:
         conn.rollback()
