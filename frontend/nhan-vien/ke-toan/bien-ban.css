@@ -1,0 +1,47 @@
+/* bien-ban.css — kiểu biên bản khiếu nại cho trang kế toán (chép từ gui-hang/style.css mục "Biên bản khiếu nại để in"; sửa bên đó thì sửa cả đây). */
+.bb-in {
+  font-family: "Times New Roman", Times, serif;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #000000;
+}
+
+.bb-in p { margin: 4px 0; }
+.bb-in h1.bb-tieu-de { margin: 14px 0 2px; text-align: center; font-size: 19px; letter-spacing: 0.03em; color: #000000; }
+.bb-in h2 { margin: 12px 0 4px; font-size: 14px; color: #000000; }
+.bb-so { text-align: center; margin-bottom: 10px; }
+.bb-nho { font-size: 12px; color: #374151; }
+.bb-cham { margin: 2px 0; overflow: hidden; white-space: nowrap; color: #6B7280; }
+
+.bb-dau { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.bb-dau__trai { flex: 1 1 45%; text-align: center; }
+.bb-dau__phai { flex: 1 1 55%; text-align: center; }
+.bb-logo { height: 40px; margin-bottom: 4px; }
+.bb-gach { line-height: 1; color: #000000; }
+
+.bb-bang { width: 100%; border-collapse: collapse; margin: 2px 0 6px; }
+.bb-bang td { padding: 2px 6px; vertical-align: top; border: none; }
+.bb-bang .bb-nhan { width: 34%; white-space: nowrap; }
+
+.bb-tien { width: 70%; margin: 6px 0 6px 24px; border-collapse: collapse; }
+.bb-tien td { padding: 3px 8px; border: 1px solid #000000; }
+.bb-tien td:last-child { text-align: right; white-space: nowrap; }
+.bb-tien__tong td { font-weight: 700; }
+
+.bb-ds { margin: 2px 0 2px 18px; padding: 0; list-style: none; }
+.bb-cam-ket { margin-top: 12px; text-indent: 24px; }
+
+.bb-ky { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; text-align: center; break-inside: avoid; }
+.bb-ky strong, .bb-ky span { display: block; }
+.bb-ky span { font-size: 12px; font-style: italic; }
+.bb-ky__ten { margin-top: 72px; font-weight: 700; }
+.bb-chan { margin-top: 18px; text-align: center; }
+
+/* Khung xem trước trong hộp chi tiết: tờ giấy trắng cuộn được */
+.bb-xem-truoc { max-height: 520px; overflow: auto; background: #E9E9EE; border-radius: 10px; padding: 16px; }
+.bb-xem-truoc .bb-in { background: #FFFFFF; max-width: 680px; margin: 0 auto; padding: 28px 32px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12); }
+
+@media print {
+  @page { size: A4; margin: 15mm 18mm; }
+  body { margin: 0; }
+}
