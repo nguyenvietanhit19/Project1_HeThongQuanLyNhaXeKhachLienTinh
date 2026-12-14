@@ -1007,7 +1007,7 @@ async function xuatExcel() {
     ];
     // Thẻ số chính đang hiện trên tab
     oNoiDung.querySelectorAll(".tkq-the").forEach((el) => {
-      dau.push([el.querySelector(".tkq-the__nhan")?.textContent.trim(), el.querySelector(".tkq-the__so")?.textContent.trim(),
+      dau.push([el.querySelector(".tkq-the__nhan")?.firstChild?.textContent.trim(), el.querySelector(".tkq-the__so")?.textContent.trim(),
         el.querySelector(".tkq-the__delta")?.textContent.trim() || "", el.querySelector(".tkq-the__duoi small")?.textContent.trim() || ""]);
     });
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(dau), "Tóm tắt");
