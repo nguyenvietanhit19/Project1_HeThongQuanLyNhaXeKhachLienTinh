@@ -96,8 +96,8 @@ def cong(monkeypatch):
     monkeypatch.setattr(vp, "VNPAY_HASH_SECRET", KHOA)
     ghi = {"ve": [], "da_tra": 2, "huy": 2}
     monkeypatch.setattr(tt.repo, "lay_ve_cua_dat_cho", lambda ma: ghi["ve"])
-    monkeypatch.setattr(tt.repo, "ghi_nhan_thanh_toan_ngay", lambda ma, gd: ghi["da_tra"])
-    monkeypatch.setattr(tt.repo, "huy_thanh_toan_ngay", lambda ma: ghi["huy"])
+    monkeypatch.setattr(tt.repo, "ghi_nhan_thanh_toan_ngay", lambda ma, gd, *_: ghi["da_tra"])
+    monkeypatch.setattr(tt.repo, "huy_thanh_toan_ngay", lambda ma, *_: ghi["huy"])
     return ghi
 
 
@@ -150,9 +150,10 @@ def test_ipn_khong_co_khach_hang_id_thi_khong_loi(cong, da_gui_thong_bao):
 def test_ipn_ve_le_thanh_cong_bao_khach(monkeypatch, da_gui_thong_bao):
     monkeypatch.setattr(vp, "VNPAY_HASH_SECRET", KHOA)
     ve = {"id": "ve-9", "ma_ve": "VE000009", "so_ghe": "C3", "ma_dat_cho": "DC1", "gia": 300000, "trang_thai": "giu_cho",
-          "loai_hinh_thanh_toan": "thanh_toan_tai_quay", "han_giu_cho_den": None, "khach_hang_id": "kh1"}
+          "loai_hinh_thanh_toan": "thanh_toan_tai_quay", "han_giu_cho_den": None, "khach_hang_id": "kh1",
+          "ma_tham_chieu_vnpay": "VE000009-20261010150000"}
     monkeypatch.setattr(tt.repo, "lay_ve_theo_ma_ve", lambda ma: ve)
-    monkeypatch.setattr(tt.repo, "ghi_nhan_thanh_toan_ve_le", lambda ma, gd: 1)
+    monkeypatch.setattr(tt.repo, "ghi_nhan_thanh_toan_ve_le", lambda ma, tham_chieu, gd: 1)
     assert tt.xu_ly_ipn(_ipn(300000, ma_gd="VE000009-20261010150000"))["RspCode"] == "00"
     assert da_gui_thong_bao == [("kh1", tbk.nd_thanh_toan_ve_thanh_cong("VE000009", "C3", 300000), "ve-9")]
 

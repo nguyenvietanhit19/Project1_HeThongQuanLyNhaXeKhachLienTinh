@@ -24,6 +24,9 @@ def _ve(so_ghe="1", gia=100000, trang_thai="giu_cho", han=None, loai="thanh_toan
         "gio_don_du_kien": gio_don or BAY_GIO + datetime.timedelta(hours=24),
         "gio_den_du_kien": BAY_GIO + datetime.timedelta(hours=30),
         "ma_ve": f"VE0000{so_ghe}", "ten_tuyen": "Hà Nội - Vinh", "bien_so": "29B-123.45", "gio_thanh_toan": None,
+        # Vé khách tự đặt trực tuyến: không qua quầy nên kênh bán và nhân viên bán đều trống; chưa tạo giao dịch VNPay
+        "kenh_ban": None, "ma_tham_chieu_vnpay": None,
+        "nhan_vien_ban": None, "ma_nhan_vien_ban": None, "van_phong_nhan_vien_ban": None,
     }
     v.update(kw)
     return v
