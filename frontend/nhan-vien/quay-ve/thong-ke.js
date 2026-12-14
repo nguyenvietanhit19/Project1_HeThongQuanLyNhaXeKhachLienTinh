@@ -124,7 +124,9 @@
   }
 
   // ---------------------------------------------------------------- khối giao diện
-  function theSo({ nhan, gt, cu, hienThi, tot = "tang", phu = "", laTyLe = false, nhanCu, lop = "" }) {
+  /** Dấu "?" (cùng kiểu trang thống kê quản lý): rê chuột / Tab tới để đọc cách tính. CSS .tkq-hoi ở quan-ly/thong-ke.css. */
+  const nutGiaiThich = (chu) => (chu ? `<span class="tkq-hoi" tabindex="0" role="note" aria-label="${esc(chu)}" data-tip="${esc(chu)}">?</span>` : "");
+  function theSo({ nhan, gt, cu, hienThi, tot = "tang", phu = "", laTyLe = false, nhanCu, lop = "", hoi = "" }) {
     let delta = "";
     if (cu !== undefined && cu !== null && gt !== null && gt !== undefined) {
       const ky = duLieu?.ky;
@@ -146,13 +148,13 @@
       delta = `<span class="tkq-the__delta tkq-the__delta--${danhGia}" title="${esc(tip)}">${huong > 0 ? "▲" : huong < 0 ? "▼" : "■"} ${esc(chu)}</span>`;
     }
     return `<div class="tkq-the ${lop}">
-        <span class="tkq-the__nhan">${esc(nhan)}</span>
+        <span class="tkq-the__nhan">${esc(nhan)}${nutGiaiThich(hoi)}</span>
         <strong class="tkq-the__so">${gt === null || gt === undefined ? "—" : esc(hienThi(gt))}</strong>
         <span class="tkq-the__duoi">${delta}${phu ? `<small>${esc(phu)}</small>` : ""}</span>
       </div>`;
   }
-  const khoi = (tieuDe, noiDung, { rong = false, id = "", phai = "" } = {}) => `<section class="tkq-khoi${rong ? " tkq-khoi--rong" : ""}"${id ? ` id="${id}"` : ""}>
-      <header class="tkq-khoi__dau"><h2>${esc(tieuDe)}</h2>${phai}</header>${noiDung}</section>`;
+  const khoi = (tieuDe, noiDung, { rong = false, id = "", phai = "", hoi = "" } = {}) => `<section class="tkq-khoi${rong ? " tkq-khoi--rong" : ""}"${id ? ` id="${id}"` : ""}>
+      <header class="tkq-khoi__dau"><h2>${esc(tieuDe)}${nutGiaiThich(hoi)}</h2>${phai}</header>${noiDung}</section>`;
   const chip = (nhan, muc) => `<span class="tkq-trang-thai tkq-trang-thai--${muc}"><i>${{ nguy: "!", canh: "!", tot: "✓" }[muc] || "•"}</i>${esc(nhan)}</span>`;
 
   /** Bảng + đăng ký xuất Excel. cot: [{ten, k | fn(r), kieu: chu|so|tien|pt|gio, html?(r)}] */
@@ -222,10 +224,52 @@
   ], chuoi)}</details>`;
   const laCuaToi = () => duLieu?.pham_vi === "cua_toi";
 
+  /** Mô tả cho dấu "?" — viết theo quy ước tính ở backend/app/repositories/thong_ke_quay_repository.py; đổi theo phạm vi. */
+  function giaiThich() {
+    const toi = laCuaToi();
+    const veBan = toi
+      ? "Tính vé do chính bạn tiếp nhận (tại quầy, hotline), kể cả vé đặt hộ văn phòng khác."
+      : "Tính vé đón khách tại văn phòng này, mọi kênh (tại quầy, hotline, khách tự đặt online).";
+    const daBan = "Vé đã bán = vé đã thanh toán, đã lên xe, đã xuống xe, hoặc khách không đến nhưng đã trả tiền.";
+    const thu = toi
+      ? "Tiền mặt và chuyển khoản do chính bạn bấm thu trong kỳ, tính theo ngày thu."
+      : "Tiền mặt và chuyển khoản nhân viên văn phòng này đã thu trong kỳ, tính theo ngày thu và văn phòng thu (kể cả vé đón ở văn phòng khác).";
+    return {
+      tienDaThu: `${thu} Vẫn tính khi vé sau đó bị hủy (tiền đã vào két, hoàn tiền do kế toán chuyển riêng). Không gồm tiền khách trả online qua VNPay.`,
+      veDaBan: `Vé đặt trong kỳ (theo ngày đặt) nay đã bán. ${daBan} ${veBan}`,
+      dangCho: `Tất cả vé giữ chỗ chưa thu tiền còn hiệu lực tính tới bây giờ, không phụ thuộc kỳ đang xem: còn hạn giữ chỗ và chuyến chưa hoàn thành, chưa hủy. ${veBan}`,
+      huyHetHan: `Vé đặt trong kỳ đã bị hủy, hoặc hết hạn giữ chỗ (quá hạn mà chưa thu tiền). ${veBan}`,
+      khongDen: `Vé đặt trong kỳ bị đánh dấu khách không đến; dòng dưới là số vé trong đó khách chưa trả tiền. ${veBan}`,
+      tienMat: `Phần tiền mặt trong tiền ${toi ? "bạn" : "quầy"} đã thu, theo ngày thu.`,
+      chuyenKhoan: `Phần khách chuyển khoản vào tài khoản nhà xe khi ${toi ? "bạn" : "quầy"} thu tiền, theo ngày thu.`,
+      luotThu: "Một lượt = một lần bấm thu tiền cho một mã đặt chỗ (có thể gồm nhiều vé). Dòng dưới là tổng số vé đã thu.",
+      online: "Vé đón tại văn phòng này mà khách tự trả online qua VNPay trong kỳ (theo ngày trả). Tiền không qua két, chỉ để tham khảo, không cộng vào tiền quầy.",
+      veDat: `Mọi vé đặt trong kỳ (theo ngày đặt), mọi trạng thái; không tính vé khách đang thao tác dở trên web. Dòng dưới là số lượt đặt (số mã đặt chỗ). ${veBan}`,
+      conChoThu: `Trong số vé đặt ở kỳ này, số vé vẫn đang giữ chỗ chưa thu tiền và còn hiệu lực. ${veBan}`,
+      tyLeHuy: "(Vé hủy + vé hết hạn) / vé đặt trong kỳ. Mũi tên so sánh tính bằng điểm phần trăm so với kỳ trước.",
+      hotline: `Vé hotline đã bán / vé hotline đặt trong kỳ đã có kết quả (đã bán, hủy, hết hạn hoặc không đến; không tính vé còn đang chờ).${toi ? " Chỉ tính vé hotline bạn tiếp nhận." : ""}`,
+      khoiThuThoiGian: `Tiền mặt và chuyển khoản ${toi ? "bạn" : "quầy"} thu theo từng giờ, ngày hoặc tháng (tùy độ dài kỳ), theo thời điểm thu.`,
+      canXuLy: `Tình hình tính tới bây giờ: lượt chờ thu chia theo giờ đón (đã quá giờ, trong 2 giờ tới, muộn hơn) và chuyến đang hoãn / gặp sự cố có khách đón tại văn phòng. Bấm vào từng dòng để xem danh sách.`,
+      khoiChoThu: `Lượt còn vé giữ chỗ chưa thu có giờ đón trước hết hôm nay (hoặc trong 12 giờ tới nếu muộn hơn), kể cả lượt đã quá giờ đón mà chuyến chưa kết thúc. Sớm nhất ở trên.${toi ? " Chỉ lượt bạn tiếp nhận, mọi điểm đón." : " Chỉ lượt đón tại văn phòng này."}`,
+      khoiChuyen: "Chuyến có giờ xe đón tại văn phòng này từ 0h hôm nay tới hết hôm nay (hoặc 12 giờ tới nếu muộn hơn); không tính chuyến mà văn phòng là điểm cuối. Số khách chỉ tính khách đón ở văn phòng này, luôn cho cả văn phòng.",
+      khoiPhuongThuc: `Tỷ lệ tiền mặt / chuyển khoản trong tiền ${toi ? "bạn" : "quầy"} đã thu của kỳ.`,
+      khoiChotCa: `Mỗi nhân viên đã thu bao nhiêu trong kỳ (theo ngày thu), tách tiền mặt và chuyển khoản, để đối chiếu két khi chốt ca.${toi ? " Phạm vi của tôi chỉ hiện dòng của bạn." : ""}`,
+      khoiKhoanThu: "Từng lượt thu tiền trong kỳ, mới nhất ở trên, 20 lượt mỗi trang. Xuất Excel lấy cả kỳ.",
+      khoiGio: `Số vé đặt theo giờ trong ngày (theo thời điểm đặt), cộng dồn mọi ngày của kỳ, chia theo kênh — xem giờ quầy đông khách. ${veBan}`,
+      khoiKenhTron: `Vé đặt trong kỳ đã bán, chia theo kênh: tại quầy, hotline, khách tự đặt online. ${veBan}`,
+      khoiKenh: `Vé đặt trong kỳ theo từng kênh và kết quả: đã bán, còn chờ thu, hủy, hết hạn, không đến. ${veBan}`,
+      khoiHotline: "Vé hotline đặt trong kỳ chia theo kết quả: đã thu tiền, còn chờ, hủy, hết hạn, không đến mà chưa trả tiền.",
+      khoiTuyenBanChay: `8 tuyến (theo chiều chạy) có nhiều vé đã bán nhất trong số vé đặt trong kỳ. ${veBan}`,
+      khoiNhanVien: `Vé ${toi ? "bạn" : "nhân viên văn phòng này"} tiếp nhận tại quầy và qua hotline trong kỳ (theo ngày đặt), mọi điểm đón. Cột "Đặt hộ VP khác" = vé đón ở văn phòng khác.`,
+      khoiTheoTuyen: `Vé đặt và vé đã bán trong kỳ theo từng tuyến (theo chiều chạy). ${veBan}`,
+    };
+  }
+
   // ================================================================ Tab 1 — Tổng quan
   function veTongQuan(d) {
     const t = d.thu.hien_tai, tc = d.thu.truoc, b = d.ban.hien_tai, bc = d.ban.truoc;
     const choThu = d.cho_thu_hom_nay;
+    const g = giaiThich();
     const bayGio = Date.now();
     const phutToi = (x) => (new Date(x.gio_don) - bayGio) / 60000;
     const quaGio = choThu.filter((x) => phutToi(x) < 0);
@@ -242,11 +286,11 @@
     const htmlViec = `<ul class="tkq-viec">${viec.map((x) => `<li><a class="tkq-viec__muc tkq-viec__muc--${x.so ? x.muc : "tot"}" href="#${x.den}" data-cuon="${x.den}">
         <i>${x.so ? "!" : "✓"}</i><span>${esc(x.nhan)}${x.phu ? `<small>${esc(x.phu)}</small>` : ""}</span><b>${so(x.so)}</b></a></li>`).join("")}</ul>`;
     const the = [
-      theSo({ nhan: laCuaToi() ? "Tiền tôi đã thu" : "Tiền quầy đã thu", gt: t.tong, cu: tc.tong, hienThi: rutGon, nhanCu: tien(tc.tong), phu: `tiền mặt ${tien(t.tien_mat)} · CK ${tien(t.chuyen_khoan)}`, lop: "tkq-the--chinh" }),
-      theSo({ nhan: "Vé đã bán", gt: b.da_ban, cu: bc.da_ban, hienThi: so, phu: tien(b.gia_tri_da_ban) }),
-      theSo({ nhan: "Đang chờ thu", gt: d.dang_cho.so_ve, hienThi: so, phu: `${so(d.dang_cho.so_luot)} lượt · ${tien(d.dang_cho.so_tien)}`, lop: d.dang_cho.so_ve ? "tkq-the--canh" : "" }),
-      theSo({ nhan: "Hủy / hết hạn", gt: b.da_huy + b.het_han, cu: bc.da_huy + bc.het_han, hienThi: so, tot: "giam", phu: `${so(b.da_huy)} hủy · ${so(b.het_han)} hết hạn` }),
-      theSo({ nhan: "Không đến", gt: b.khong_den, cu: bc.khong_den, hienThi: so, tot: "giam", phu: `${so(b.khong_den_chua_tra)} vé chưa trả tiền` }),
+      theSo({ nhan: laCuaToi() ? "Tiền tôi đã thu" : "Tiền quầy đã thu", gt: t.tong, cu: tc.tong, hienThi: rutGon, nhanCu: tien(tc.tong), phu: `tiền mặt ${tien(t.tien_mat)} · CK ${tien(t.chuyen_khoan)}`, lop: "tkq-the--chinh", hoi: g.tienDaThu }),
+      theSo({ nhan: "Vé đã bán", gt: b.da_ban, cu: bc.da_ban, hienThi: so, phu: tien(b.gia_tri_da_ban), hoi: g.veDaBan }),
+      theSo({ nhan: "Đang chờ thu", gt: d.dang_cho.so_ve, hienThi: so, phu: `${so(d.dang_cho.so_luot)} lượt · ${tien(d.dang_cho.so_tien)}`, lop: d.dang_cho.so_ve ? "tkq-the--canh" : "", hoi: g.dangCho }),
+      theSo({ nhan: "Hủy / hết hạn", gt: b.da_huy + b.het_han, cu: bc.da_huy + bc.het_han, hienThi: so, tot: "giam", phu: `${so(b.da_huy)} hủy · ${so(b.het_han)} hết hạn`, hoi: g.huyHetHan }),
+      theSo({ nhan: "Không đến", gt: b.khong_den, cu: bc.khong_den, hienThi: so, tot: "giam", phu: `${so(b.khong_den_chua_tra)} vé chưa trả tiền`, hoi: g.khongDen }),
     ].join("");
     const cotChoThu = [
       { ten: "Giờ đón", fn: (x) => gioDon(x.gio_don), html: (x) => { const c = conLai(x.gio_don); return `<b>${esc(gioDon(x.gio_don))}</b><br>${chip(c.chu, c.muc)}`; } },
@@ -272,11 +316,11 @@
     return `
       <div class="tkq-the-luoi">${the}</div>
       <div class="tkq-luoi tkq-luoi--2-1">
-        ${khoi(laCuaToi() ? "Tiền tôi thu theo thời gian" : "Tiền quầy thu theo thời gian", `<div class="tkq-bd" id="bd-tq-thu"></div>${bangChuoiThu(d.chuoi_thu)}`)}
-        ${khoi("Cần xử lý", htmlViec, { phai: `<span class="tkq-dem${soViec ? " tkq-dem--nguy" : ""}">${soViec ? `${soViec} việc` : "Không có"}</span>` })}
+        ${khoi(laCuaToi() ? "Tiền tôi thu theo thời gian" : "Tiền quầy thu theo thời gian", `<div class="tkq-bd" id="bd-tq-thu"></div>${bangChuoiThu(d.chuoi_thu)}`, { hoi: g.khoiThuThoiGian })}
+        ${khoi("Cần xử lý", htmlViec, { hoi: g.canXuLy, phai: `<span class="tkq-dem${soViec ? " tkq-dem--nguy" : ""}">${soViec ? `${soViec} việc` : "Không có"}</span>` })}
       </div>
-      ${khoi(laCuaToi() ? "Lượt tôi tiếp nhận đang chờ thu" : "Lượt chờ thu sắp tới giờ đón", bang("Chờ thu sắp tới giờ đón", cotChoThu, choThu, { trong: "Không có lượt nào chờ thu" }), { rong: true, id: "ds-cho-thu", phai: `<span class="tkq-dem">${so(choThu.length)} lượt</span>` })}
-      ${khoi(`Chuyến đón tại ${d.van_phong.ten || "văn phòng"}`, bang("Chuyến đón tại văn phòng", cotChuyen, d.chuyen_hom_nay, { trong: "Không có chuyến nào đón tại văn phòng từ đầu hôm nay tới 12 giờ tới" }), { rong: true, id: "ds-chuyen" })}`;
+      ${khoi(laCuaToi() ? "Lượt tôi tiếp nhận đang chờ thu" : "Lượt chờ thu sắp tới giờ đón", bang("Chờ thu sắp tới giờ đón", cotChoThu, choThu, { trong: "Không có lượt nào chờ thu" }), { rong: true, id: "ds-cho-thu", hoi: g.khoiChoThu, phai: `<span class="tkq-dem">${so(choThu.length)} lượt</span>` })}
+      ${khoi(`Chuyến đón tại ${d.van_phong.ten || "văn phòng"}`, bang("Chuyến đón tại văn phòng", cotChuyen, d.chuyen_hom_nay, { trong: "Không có chuyến nào đón tại văn phòng từ đầu hôm nay tới 12 giờ tới" }), { rong: true, id: "ds-chuyen", hoi: g.khoiChuyen })}`;
   }
   function trangThaiChuyen(c) {
     if (c.trang_thai === "gap_su_co") return { chu: c.loai_su_co === "loi_khach_quan" ? "Sự cố khách quan" : "Gặp sự cố", muc: "nguy" };
@@ -291,25 +335,26 @@
   // ================================================================ Tab 2 — Thu tiền & đối soát
   function veThuTien(d) {
     const t = d.thu.hien_tai, tc = d.thu.truoc;
+    const g = giaiThich();
     const the = [
-      theSo({ nhan: laCuaToi() ? "Tiền tôi đã thu" : "Tiền quầy đã thu", gt: t.tong, cu: tc.tong, hienThi: rutGon, nhanCu: tien(tc.tong), phu: tien(t.tong), lop: "tkq-the--chinh" }),
-      theSo({ nhan: "Tiền mặt", gt: t.tien_mat, cu: tc.tien_mat, hienThi: rutGon, nhanCu: tien(tc.tien_mat), phu: tien(t.tien_mat) }),
-      theSo({ nhan: "Chuyển khoản", gt: t.chuyen_khoan, cu: tc.chuyen_khoan, hienThi: rutGon, nhanCu: tien(tc.chuyen_khoan), phu: tien(t.chuyen_khoan) }),
-      theSo({ nhan: "Lượt thu tiền", gt: t.so_luot, cu: tc.so_luot, hienThi: so, phu: `${so(t.so_ve)} vé` }),
-      ...(laCuaToi() ? [] : [theSo({ nhan: "Khách trả online (VNPay)", gt: t.online_tien, cu: tc.online_tien, hienThi: rutGon, tot: null, nhanCu: tien(tc.online_tien), phu: `${so(t.online_so_ve)} vé · không qua két` })]),
+      theSo({ nhan: laCuaToi() ? "Tiền tôi đã thu" : "Tiền quầy đã thu", gt: t.tong, cu: tc.tong, hienThi: rutGon, nhanCu: tien(tc.tong), phu: tien(t.tong), lop: "tkq-the--chinh", hoi: g.tienDaThu }),
+      theSo({ nhan: "Tiền mặt", gt: t.tien_mat, cu: tc.tien_mat, hienThi: rutGon, nhanCu: tien(tc.tien_mat), phu: tien(t.tien_mat), hoi: g.tienMat }),
+      theSo({ nhan: "Chuyển khoản", gt: t.chuyen_khoan, cu: tc.chuyen_khoan, hienThi: rutGon, nhanCu: tien(tc.chuyen_khoan), phu: tien(t.chuyen_khoan), hoi: g.chuyenKhoan }),
+      theSo({ nhan: "Lượt thu tiền", gt: t.so_luot, cu: tc.so_luot, hienThi: so, phu: `${so(t.so_ve)} vé`, hoi: g.luotThu }),
+      ...(laCuaToi() ? [] : [theSo({ nhan: "Khách trả online (VNPay)", gt: t.online_tien, cu: tc.online_tien, hienThi: rutGon, tot: null, nhanCu: tien(tc.online_tien), phu: `${so(t.online_so_ve)} vé · không qua két`, hoi: g.online })]),
     ].join("");
     const nv = d.theo_nhan_vien;
     return `
       <div class="tkq-the-luoi">${the}</div>
       <div class="tkq-luoi tkq-luoi--2-1">
-        ${khoi("Tiền thu theo thời gian", `<div class="tkq-bd" id="bd-tt-thu"></div>${bangChuoiThu(d.chuoi_thu)}`)}
-        ${khoi("Theo phương thức", '<div id="bd-tt-pt"></div>')}
+        ${khoi("Tiền thu theo thời gian", `<div class="tkq-bd" id="bd-tt-thu"></div>${bangChuoiThu(d.chuoi_thu)}`, { hoi: g.khoiThuThoiGian })}
+        ${khoi("Theo phương thức", '<div id="bd-tt-pt"></div>', { hoi: g.khoiPhuongThuc })}
       </div>
       ${khoi("Chốt ca theo nhân viên thu", bang("Chốt ca theo nhân viên", [
         { ten: "Mã NV", k: "ma" }, { ten: "Nhân viên", k: "ho_ten" }, { ten: "Lượt thu", k: "so_luot", kieu: "so" }, { ten: "Số vé", k: "so_ve", kieu: "so" },
         { ten: "Tiền mặt", k: "tien_mat", kieu: "tien" }, { ten: "Chuyển khoản", k: "chuyen_khoan", kieu: "tien" }, { ten: "Tổng", k: "tong", kieu: "tien" },
-      ], nv, { tong: nv.length > 1 ? tongCot(nv, ["so_luot", "so_ve", "tien_mat", "chuyen_khoan", "tong"]) : null, trong: "Chưa có khoản thu nào trong kỳ" }), { rong: true })}
-      ${khoi("Chi tiết từng lượt thu", '<div id="tt-khoan-thu"></div>', { rong: true, phai: `<span class="tkq-dem" id="tt-khoan-thu-dem">${so(d.khoan_thu.tong_so)} lượt</span>` })}`;
+      ], nv, { tong: nv.length > 1 ? tongCot(nv, ["so_luot", "so_ve", "tien_mat", "chuyen_khoan", "tong"]) : null, trong: "Chưa có khoản thu nào trong kỳ" }), { rong: true, hoi: g.khoiChotCa })}
+      ${khoi("Chi tiết từng lượt thu", '<div id="tt-khoan-thu"></div>', { rong: true, hoi: g.khoiKhoanThu, phai: `<span class="tkq-dem" id="tt-khoan-thu-dem">${so(d.khoan_thu.tong_so)} lượt</span>` })}`;
   }
   const COT_KHOAN_THU = [
     { ten: "Thời điểm thu", k: "thoi_diem", kieu: "gio" },
@@ -353,39 +398,40 @@
     const b = d.ban.hien_tai, bc = d.ban.truoc;
     const daKetThuc = (x) => x.tong_ve - x.dang_cho;
     const hl = d.theo_kenh.find((k) => k.kenh === "hotline");
+    const g = giaiThich();
     const the = [
-      theSo({ nhan: "Vé đặt", gt: b.tong_ve, cu: bc.tong_ve, hienThi: so, phu: `${so(b.so_luot)} lượt đặt` }),
-      theSo({ nhan: "Vé đã bán", gt: b.da_ban, cu: bc.da_ban, hienThi: so, phu: tien(b.gia_tri_da_ban), lop: "tkq-the--chinh" }),
-      theSo({ nhan: "Còn chờ thu", gt: b.dang_cho, hienThi: so, tot: null, phu: "trong số vé đặt ở kỳ này" }),
-      theSo({ nhan: "Tỷ lệ hủy / hết hạn", gt: tyLe(b.da_huy + b.het_han, b.tong_ve), cu: tyLe(bc.da_huy + bc.het_han, bc.tong_ve), hienThi: phanTram, laTyLe: true, tot: "giam", phu: `${so(b.da_huy)} hủy · ${so(b.het_han)} hết hạn` }),
-      theSo({ nhan: "Giữ chỗ hotline thành công", gt: tyLe(hl.da_ban, daKetThuc(hl)), hienThi: phanTram, laTyLe: true, phu: `${so(hl.da_ban)}/${so(daKetThuc(hl))} vé đã có kết quả` }),
+      theSo({ nhan: "Vé đặt", gt: b.tong_ve, cu: bc.tong_ve, hienThi: so, phu: `${so(b.so_luot)} lượt đặt`, hoi: g.veDat }),
+      theSo({ nhan: "Vé đã bán", gt: b.da_ban, cu: bc.da_ban, hienThi: so, phu: tien(b.gia_tri_da_ban), lop: "tkq-the--chinh", hoi: g.veDaBan }),
+      theSo({ nhan: "Còn chờ thu", gt: b.dang_cho, hienThi: so, tot: null, phu: "trong số vé đặt ở kỳ này", hoi: g.conChoThu }),
+      theSo({ nhan: "Tỷ lệ hủy / hết hạn", gt: tyLe(b.da_huy + b.het_han, b.tong_ve), cu: tyLe(bc.da_huy + bc.het_han, bc.tong_ve), hienThi: phanTram, laTyLe: true, tot: "giam", phu: `${so(b.da_huy)} hủy · ${so(b.het_han)} hết hạn`, hoi: g.tyLeHuy }),
+      theSo({ nhan: "Giữ chỗ hotline thành công", gt: tyLe(hl.da_ban, daKetThuc(hl)), hienThi: phanTram, laTyLe: true, phu: `${so(hl.da_ban)}/${so(daKetThuc(hl))} vé đã có kết quả`, hoi: g.hotline }),
     ].join("");
     const nv = d.theo_nhan_vien;
     return `
       <div class="tkq-the-luoi">${the}</div>
       <div class="tkq-luoi tkq-luoi--2-1">
-        ${khoi("Giờ cao điểm (số vé đặt theo giờ trong ngày)", '<div class="tkq-bd" id="bd-bv-gio"></div>')}
-        ${khoi("Vé đã bán theo kênh", '<div id="bd-bv-kenh"></div>')}
+        ${khoi("Giờ cao điểm (số vé đặt theo giờ trong ngày)", '<div class="tkq-bd" id="bd-bv-gio"></div>', { hoi: g.khoiGio })}
+        ${khoi("Vé đã bán theo kênh", '<div id="bd-bv-kenh"></div>', { hoi: g.khoiKenhTron })}
       </div>
       ${khoi("Theo kênh", bang("Theo kênh", [
         { ten: "Kênh", fn: (k) => TEN_KENH[k.kenh] }, { ten: "Vé đặt", k: "tong_ve", kieu: "so" }, { ten: "Đã bán", k: "da_ban", kieu: "so" },
         { ten: "Giá trị đã bán", k: "gia_tri_da_ban", kieu: "tien" }, { ten: "Còn chờ thu", k: "dang_cho", kieu: "so" },
         { ten: "Hủy", k: "da_huy", kieu: "so" }, { ten: "Hết hạn", k: "het_han", kieu: "so" }, { ten: "Không đến", k: "khong_den", kieu: "so" },
-      ], d.theo_kenh, { tong: tongCot(d.theo_kenh, ["tong_ve", "da_ban", "gia_tri_da_ban", "dang_cho", "da_huy", "het_han", "khong_den"]) }), { rong: true })}
+      ], d.theo_kenh, { tong: tongCot(d.theo_kenh, ["tong_ve", "da_ban", "gia_tri_da_ban", "dang_cho", "da_huy", "het_han", "khong_den"]) }), { rong: true, hoi: g.khoiKenh })}
       <div class="tkq-luoi tkq-luoi--2">
-        ${khoi("Kết quả giữ chỗ hotline", '<div id="bd-bv-hotline"></div>')}
-        ${khoi("Tuyến bán chạy", `<div id="bd-bv-tuyen"></div>`)}
+        ${khoi("Kết quả giữ chỗ hotline", '<div id="bd-bv-hotline"></div>', { hoi: g.khoiHotline })}
+        ${khoi("Tuyến bán chạy", `<div id="bd-bv-tuyen"></div>`, { hoi: g.khoiTuyenBanChay })}
       </div>
       ${khoi("Theo nhân viên tiếp nhận", bang("Theo nhân viên tiếp nhận", [
         { ten: "Mã NV", k: "ma" }, { ten: "Nhân viên", k: "ho_ten" }, { ten: "Lượt", k: "so_luot", kieu: "so" }, { ten: "Vé", k: "tong_ve", kieu: "so" },
         { ten: "Tại quầy", k: "tai_quay", kieu: "so" }, { ten: "Hotline", k: "hotline", kieu: "so" }, { ten: "Đặt hộ VP khác", k: "dat_ho_vp_khac", kieu: "so" },
         { ten: "Đã bán", k: "da_ban", kieu: "so" }, { ten: "Giá trị đã bán", k: "gia_tri_da_ban", kieu: "tien" },
         { ten: "Hủy / hết hạn", fn: (r) => r.da_huy + r.het_han, kieu: "so" },
-      ], nv, { tong: nv.length > 1 ? tongCot(nv, ["so_luot", "tong_ve", "tai_quay", "hotline", "dat_ho_vp_khac", "da_ban", "gia_tri_da_ban"]) : null, trong: "Chưa tiếp nhận vé nào trong kỳ" }), { rong: true })}
+      ], nv, { tong: nv.length > 1 ? tongCot(nv, ["so_luot", "tong_ve", "tai_quay", "hotline", "dat_ho_vp_khac", "da_ban", "gia_tri_da_ban"]) : null, trong: "Chưa tiếp nhận vé nào trong kỳ" }), { rong: true, hoi: g.khoiNhanVien })}
       ${khoi("Theo tuyến", bang("Theo tuyến", [
         { ten: "Tuyến", fn: (r) => `${r.ma} · ${tenTuyen(r.ten, r.chieu)}` }, { ten: "Vé đặt", k: "tong_ve", kieu: "so" },
         { ten: "Đã bán", k: "da_ban", kieu: "so" }, { ten: "Giá trị đã bán", k: "gia_tri_da_ban", kieu: "tien" },
-      ], d.theo_tuyen), { rong: true })}`;
+      ], d.theo_tuyen), { rong: true, hoi: g.khoiTheoTuyen })}`;
   }
   function veSauBanVe(d) {
     const g = d.theo_gio;
@@ -512,7 +558,7 @@
         ["Tiền quầy tính theo ngày thu và văn phòng thu; bán vé tính theo ngày đặt; tỷ lệ (%) ghi bằng số phần trăm."],
       ];
       oNoiDung.querySelectorAll(".tkq-the").forEach((el) => {
-        dau.push([el.querySelector(".tkq-the__nhan")?.textContent.trim(), el.querySelector(".tkq-the__so")?.textContent.trim(),
+        dau.push([el.querySelector(".tkq-the__nhan")?.firstChild?.textContent.trim(), el.querySelector(".tkq-the__so")?.textContent.trim(),
           el.querySelector(".tkq-the__delta")?.textContent.trim() || "", el.querySelector(".tkq-the__duoi small")?.textContent.trim() || ""]);
       });
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(dau), "Tóm tắt");
@@ -585,6 +631,16 @@
     if (trang && !trang.disabled) taiTrangKhoanThu(Number(trang.dataset.trangThu)).catch((err) => alert(err.message));
   });
   document.getElementById("tkq-xuat").addEventListener("click", xuatExcel);
+  // Ô giải thích sát mép phải / trái cửa sổ thì mở vào trong cho khỏi bị cắt (giống trang quản lý)
+  const canhGiaiThich = (e) => {
+    const nut = e.target.closest?.(".tkq-hoi");
+    if (!nut) return;
+    const r = nut.getBoundingClientRect();
+    nut.classList.toggle("tkq-hoi--trai", window.innerWidth - r.right < 160);
+    nut.classList.toggle("tkq-hoi--phai", r.left < 160);
+  };
+  oNoiDung.addEventListener("mouseover", canhGiaiThich);
+  oNoiDung.addEventListener("focusin", canhGiaiThich);
   // Tab Tổng quan theo dõi tình hình hiện tại: tự làm mới mỗi phút khi đang mở trang
   setInterval(() => { if (!document.hidden && tt.tab === "tong-quan") tai(); }, 60000);
   tai();
