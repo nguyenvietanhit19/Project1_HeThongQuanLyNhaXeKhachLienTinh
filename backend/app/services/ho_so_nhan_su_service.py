@@ -176,7 +176,7 @@ def sua_ho_so(actor_id: str, actor_vai_tro: str, nhan_su_id: str, du_lieu) -> di
 # Upload ảnh (Cloudinary)
 # ---------------------------------------------------------
 def _xoa_anh_cu(public_id_cu: str | None, public_id_moi: str) -> None:
-    """Xóa ảnh cũ trên Cloudinary SAU KHI ảnh mới đã tải lên và đã lưu vào DB (KE_HOACH_CLOUDINARY.md, quyết định 2),
+    """Xóa ảnh cũ trên Cloudinary SAU KHI ảnh mới đã tải lên và đã lưu vào DB (ARCHITECTURE.md mục 1, dòng File/ảnh),
     để đổi ảnh không để lại ảnh CCCD / bằng lái cũ trên Cloudinary. Bỏ qua nếu chưa có ảnh cũ hoặc trùng ảnh mới. Xóa lỗi
     chỉ ghi log, KHÔNG làm hỏng việc đổi ảnh (ảnh rác không ảnh hưởng vận hành). Cho nghỉ việc KHÔNG gọi hàm này."""
     if not public_id_cu or public_id_cu == public_id_moi:

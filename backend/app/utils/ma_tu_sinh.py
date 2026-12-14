@@ -51,7 +51,7 @@ def ma_chuyen(ma_tuyen_cua_chuyen: str, ma_loai_xe_cua_chuyen: str, gio_khoi_han
 
 
 # ---------------------------------------------------------
-# Mã nhân viên (KE_HOACH_MA_NHAN_VIEN.md): tiền tố theo vai trò + số thứ tự 4 chữ số
+# Mã nhân viên (DATABASE.md mục 10.2): tiền tố theo vai trò + số thứ tự 4 chữ số
 # ---------------------------------------------------------
 # Khóa là `nguoi_dung.vai_tro` (cán bộ có tài khoản) hoặc "tai_xe" (hồ sơ tài xế, không có tài khoản). Phụ xe dùng mã của
 # tài khoản "phu_xe" nên không có mã riêng ở hồ sơ. Khách hàng không có mã (không có trong bảng này).

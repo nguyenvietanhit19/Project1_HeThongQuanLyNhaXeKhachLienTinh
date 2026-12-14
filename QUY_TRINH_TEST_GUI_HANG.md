@@ -1,7 +1,7 @@
 # Quy trình test — vai trò Nhân viên gửi hàng
 
-> Phạm vi: toàn bộ chức năng của `nhan_vien_gui_hang` (UC-23, 24, 25, 39, 54, sửa tên/SĐT, thông báo) và các điểm phối hợp với phụ xe (UC-26, 27, 28) và quản lý (chỉ xem).
-> Nghiệp vụ đối chiếu: `NGHIEP_VU_GUI_HANG.md`. Lịch sử sửa: `KE_HOACH_SUA_GUI_HANG.md`.
+> Phạm vi: toàn bộ chức năng của `nhan_vien_gui_hang` (UC-23, 24, 25, 39, 54, sửa tên/SĐT, thông báo) và các điểm phối hợp với phụ xe (UC-26, 27) và quản lý (chỉ xem).
+> Nghiệp vụ đối chiếu: `NGHIEP_VU_GUI_HANG.md`. Lịch sử sửa: `LICH_SU_THAY_DOI.md`.
 
 **Khi nào chạy**
 
@@ -121,11 +121,11 @@ Script chỉ chạy trên DB local và tự dọn đơn thử. **Đạt khi cả
 ```
 
 - **Chỉ dùng DB local:** đầu mỗi bộ script tự chạy lại seed, tạo rồi xóa 1 tài khoản tạm chưa gán văn phòng (A4), sinh token quản lý trong container (không cần mật khẩu quản lý), đổi rồi trả lại mật khẩu tài khoản Yên Bái (A5), và **khởi động lại backend** (I2). Xong thì dữ liệu demo đã bị thay đổi → seed lại nếu muốn test tay.
-- Phần phụ xe (dỡ hàng, hoàn tác, báo hư hỏng) gọi API thay vì bấm trên giao diện phụ xe.
+- Phần phụ xe (dỡ hàng, hoàn tác) gọi API thay vì bấm trên giao diện phụ xe.
 - Cuối cùng in bảng **ĐẠT / LỖI** từng ca, lỗi Console của trình duyệt, đường dẫn ảnh chụp ca lỗi (`*_LOI.png`). Mã thoát 0 = mọi ca đạt.
 - Không tự động: **H5** (dữ liệu demo không có đơn chờ chất phù hợp) và việc **nhìn bằng mắt** bố cục / màu sắc — vẫn nên lướt qua ảnh chụp và tự bấm vài ca trước demo.
-- Kết quả 05/11/2026 trên integration `24d99ba`: [Khói] 13/13; còn lại 54/55 — ca lỗi duy nhất **I1** là lỗi của PR #47 (không đánh dấu đã đọc thông báo được, xem `KE_HOACH_SUA_GUI_HANG.md` mục 9.3).
-- Kết quả 05/11/2026 sau đợt F (thống kê theo kỳ, `KE_HOACH_SUA_GUI_HANG.md` mục 10): 74/75 — J7–J13 đạt; vẫn chỉ lỗi **I1** (PR #47).
+- Kết quả 05/11/2026 trên integration `24d99ba`: [Khói] 13/13; còn lại 54/55 — ca lỗi duy nhất **I1** là lỗi của PR #47 (không đánh dấu đã đọc thông báo được).
+- Kết quả 05/11/2026 sau đợt F (thống kê theo kỳ): 74/75 — J7–J13 đạt; vẫn chỉ lỗi **I1** (PR #47).
 
 ### 3.1. Test tay
 
@@ -200,7 +200,7 @@ Cách ghi: mỗi ca đánh **Đạt / Lỗi / Bỏ qua** vào phiếu (mục 5).
 | F4 | NV Lào Cai | "Không gọi được người nhận" | Ghi lịch sử; vẫn ở Chờ gọi báo |
 | F5 **[Khói]** | NV Lào Cai | Giao đơn "Chờ lấy, đã báo, trả trước — thử GIAO HÀNG": nhập mã ở ô tra cứu → tích đã kiểm hàng → Giao | Đơn Đã giao; in phiếu bàn giao; biến khỏi danh sách |
 | F6 | NV Lào Cai | Giao đơn COD "đã báo người nhận, COD 55.000đ" — không tích "đã thu" | Không cho giao; tích rồi mới giao được; thống kê COD đã thu tăng 55.000 |
-| F7 | NV Lào Cai | Giao đơn "có BÁO CÁO HƯ HỎNG của phụ xe" | Modal giao hiện khung đỏ nội dung báo cáo hư hỏng |
+| ~~F7~~ | | ~~Giao đơn "có BÁO CÁO HƯ HỎNG của phụ xe"~~ — **bỏ** cùng UC-28 (12/12/2026) | |
 | F8 | NV Lào Cai | Ô tra cứu nhập **SĐT người nhận** (10–11 số) thay vì mã | Danh sách đơn chờ giao của SĐT đó → "Đúng người — Giao" |
 | F9 | NV Lào Cai | Nhập mã đơn còn trên xe / đã giao / đã hủy / của văn phòng nhận khác / mã sai | Mỗi trường hợp báo đúng lý do, không giao |
 | F10 | NV Lào Cai | Quét / gõ mã viết thường | Vẫn tìm ra (tự viết hoa) |
@@ -220,14 +220,14 @@ Cách ghi: mỗi ca đánh **Đạt / Lỗi / Bỏ qua** vào phiếu (mục 5).
 | G8 | NV Lào Cai | Chạy job (mục 0.4), rồi F5 trang và mở chuông | Lần 1 in số đơn được nhắc 24 giờ / cảnh báo 7 ngày (có thể là 0 nếu job nền của backend đã quét trước); chuông có tin tương ứng; chạy lần 2 → **toàn 0** (không nhắc trùng). *Chạy job bằng lệnh là tiến trình riêng nên **không** đẩy toast real-time — job nền chạy trong backend mới đẩy real-time* |
 | G9 | NV Lào Cai | Xuất CSV hàng tồn | Đủ cột người nhận / người gửi / số ngày / đã từng báo |
 
-### H. Phối hợp phụ xe (UC-26, 27, 28)
+### H. Phối hợp phụ xe (UC-26, 27)
 
 | Mã | Tài khoản | Bước | Kết quả mong đợi |
 |---|---|---|---|
 | H1 **[Khói]** | Phụ xe + NV Lào Cai (2 trình duyệt) | Phụ xe: xác nhận **tới VP Lào Cai** → dỡ đơn "Sắp đến trên xe 24B-888.01" | Lào Cai nhận toast real-time "vừa tới văn phòng — gọi báo người nhận …"; đơn chuyển sang Chờ gọi báo |
 | H2 | Phụ xe + NV Lào Cai | Phụ xe hoàn tác dỡ khi Lào Cai **chưa** gọi báo | Lào Cai nhận "đừng gọi báo người nhận"; đơn về Sắp đến |
 | H3 | Phụ xe | Hoàn tác dỡ sau khi Lào Cai đã tích "đã báo" | Bị chặn |
-| H4 | Phụ xe + NV Lào Cai | Phụ xe báo **hư hỏng** 1 đơn đang trên xe tới Lào Cai | Lào Cai và quản lý nhận thông báo; khi giao hiện cảnh báo (F7) |
+| ~~H4~~ | | ~~Phụ xe báo hư hỏng 1 đơn đang trên xe~~ — **bỏ** cùng UC-28 (12/12/2026); hàng thiếu / hỏng nay đi qua biên bản khiếu nại | |
 | H5 | NV Mỹ Đình | Tạo đơn mới tới Lào Cai rồi hủy | Đơn hủy **không** còn trong danh sách chờ chất của phụ xe |
 
 ### I. Thông báo (chuông)
@@ -235,7 +235,7 @@ Cách ghi: mỗi ca đánh **Đạt / Lỗi / Bỏ qua** vào phiếu (mục 5).
 | Mã | Tài khoản | Bước | Kết quả mong đợi |
 |---|---|---|---|
 | I1 | NV Lào Cai | Mở chuông | Số chưa đọc đúng; bấm 1 thông báo có mã đơn → đánh dấu đã đọc + mở chi tiết đơn |
-| I2 | NV Lào Cai | `docker compose restart backend` khi đang mở trang, rồi tạo 1 thông báo (vd phụ xe báo hư hỏng) | Trong ≤ 75 giây tin mới **có trên chuông** (trang tự nối lại WebSocket rồi tải lại chuông, hoặc poll 60 giây). Tin phát ra đúng lúc đang mất kết nối không hiện toast — chỉ hiện trên chuông |
+| I2 | NV Lào Cai | `docker compose restart backend` khi đang mở trang, rồi tạo 1 thông báo (vd phụ xe dỡ hàng tới Lào Cai) | Trong ≤ 75 giây tin mới **có trên chuông** (trang tự nối lại WebSocket rồi tải lại chuông, hoặc poll 60 giây). Tin phát ra đúng lúc đang mất kết nối không hiện toast — chỉ hiện trên chuông |
 
 ### J. Thống kê và đối soát (UC-39)
 
@@ -296,7 +296,7 @@ Ca lỗi: (mã ca + link mô tả theo mẫu mục 6)
 Kết luận: [ ] Được mở PR / demo   [ ] Chưa — còn lỗi chặn
 ```
 
-**Tiêu chí được mở PR / demo:** bước 1 đạt, bước 2 đạt (nếu có sửa repository/service), **không còn ca [Khói] nào lỗi**, ca lỗi còn lại đã ghi vào `KE_HOACH_SUA_GUI_HANG.md`.
+**Tiêu chí được mở PR / demo:** bước 1 đạt, bước 2 đạt (nếu có sửa repository/service), **không còn ca [Khói] nào lỗi**, ca lỗi còn lại đã ghi vào mô tả PR.
 
 ## 6. Mẫu ghi lỗi
 

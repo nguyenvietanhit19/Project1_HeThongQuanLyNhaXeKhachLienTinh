@@ -1,4 +1,4 @@
-"""Quy tắc nghiệp vụ khiếu nại hàng thiếu / hỏng BÊN TRONG kiện — KHIEU_NAI_DON_HANG_GUI.md (chốt 09/12/2026).
+"""Quy tắc nghiệp vụ khiếu nại hàng thiếu / hỏng BÊN TRONG kiện — NGHIEP_VU.md mục 10.6 (chốt 09/12/2026).
 
 Luồng: nhân viên gửi hàng (văn phòng nhận) lập biên bản khi người nhận xuất trình ĐỦ video đóng hàng + mở hàng, trong 72 giờ kể từ
 lúc giao, VÀ vụ việc đã giải quyết bên ngoài (quản lý đã đồng ý, nhà xe nhận lỗi) — lập biên bản là chốt luôn: hoàn 100% cước

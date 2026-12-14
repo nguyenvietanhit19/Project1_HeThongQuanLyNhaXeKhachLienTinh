@@ -1,4 +1,4 @@
-# Chiến lược kiến trúc — Hệ thống Quản lý Nhà xe Khách (bản viết lại)
+# Chiến lược kiến trúc — Hệ thống Quản lý Nhà xe Khách
 
 Tài liệu này mô tả toàn bộ chiến lược kỹ thuật cho bản viết lại của dự án, để bất kỳ thành viên nào trong nhóm đọc cũng nắm được: dùng công nghệ gì, tổ chức thư mục ra sao, vì sao chọn như vậy, và cách chạy dự án ở máy local lẫn khi deploy thật. Đọc cùng `NGHIEP_VU.md` (nghiệp vụ chi tiết) — file này chỉ nói về **kỹ thuật**, không lặp lại nghiệp vụ.
 
@@ -11,18 +11,18 @@ Tài liệu này mô tả toàn bộ chiến lược kỹ thuật cho bản vi�
 | Thành phần | Công nghệ | Lý do chọn |
 |---|---|---|
 | Backend framework | **FastAPI** | Validate input/output có sẵn (Pydantic), tự sinh API docs (Swagger), WebSocket có sẵn trong core — không cần vá thêm như Flask-SocketIO |
-| Truy vấn database | **Raw SQL** qua `psycopg2` (hoặc `asyncpg` cho phần async) | Đội đã quen SQL, không tốn thời gian học ORM giữa lúc viết lại toàn bộ; SQL injection không phải rủi ro nếu luôn dùng parameterized query (`%s`, không nối chuỗi) — **đặc biệt quan trọng với cơ chế giữ ghế (mục 5)**, vốn cần transaction + khóa dòng tường minh mà ORM thường che giấu |
+| Truy vấn database | **Raw SQL** qua `psycopg2` (connection pool trong `db.py`) | Đội đã quen SQL, không tốn thời gian học ORM giữa lúc viết lại toàn bộ; SQL injection không phải rủi ro nếu luôn dùng parameterized query (`%s`, không nối chuỗi) — **đặc biệt quan trọng với cơ chế giữ ghế (mục 5)**, vốn cần transaction + khóa dòng tường minh mà ORM thường che giấu |
 | Database | **PostgreSQL** (host: Supabase free tier) | Free tier tốt, driver thuần Python (không cần cài ODBC driver như SQL Server) → dễ Docker hóa; hỗ trợ `SELECT ... FOR UPDATE` cần cho cơ chế chống trùng ghế |
 | Gửi email (OTP đăng ký/quên mật khẩu) | **Brevo API** qua HTTPS (`email_service.py`) | Ban đầu giữ nguyên Gmail SMTP từ bản v1, nhưng SMTP thô bị chặn/timeout khi deploy lên Render free tier (không hỗ trợ egress IPv6 + Google chặn kết nối SMTP trực tiếp từ IP cloud/hosting) — đổi sang gọi API qua HTTPS (cổng 443, không bị chặn vì chính app cũng chạy HTTPS), free tier 300 email/ngày đủ dùng BTL — xem `NGHIEP_VU.md` mục 2.1 |
-| Thanh toán online | **VNPay** (môi trường sandbox cho demo/BTL) | Có sẵn merchant sandbox miễn phí, không cần mã số thuế/doanh nghiệp thật, luồng kỹ thuật giống hệt production (chỉ khác `vnp_TmnCode`/`vnp_HashSecret`/domain) — dùng chung cho cả thanh toán online lẫn quét QR tại quầy (`NGHIEP_VU.md` mục 6) |
-| Biên nhận/vé PDF | Sinh **theo yêu cầu** từ dữ liệu `ve`/`don_hang` trong DB (VD ReportLab/WeasyPrint), **không lưu file** | Không phải hóa đơn điện tử hợp lệ thuế (ngoài phạm vi BTL — đòi hỏi MST doanh nghiệp + tích hợp nhà cung cấp hóa đơn điện tử được công nhận), chỉ là biên nhận nội bộ; sinh lại mỗi lần tải tránh phát sinh thêm dịch vụ lưu file |
+| Thanh toán online | **VNPay**, 2 chế độ theo biến `VNPAY_CHE_DO`: `gia_lap` (cổng giả lập ngay trong backend — `cong_thanh_toan_gia_service.py`, trang `khach-hang/cong-thanh-toan-gia.html`) và `sandbox` (VNPay sandbox thật) | Có sẵn merchant sandbox miễn phí, không cần mã số thuế/doanh nghiệp thật, luồng kỹ thuật giống hệt production (chỉ khác `vnp_TmnCode`/`vnp_HashSecret`/domain) — dùng chung cho cả thanh toán online lẫn quét QR tại quầy (`NGHIEP_VU.md` mục 6) |
+| Vé / biên nhận / phiếu in | Trang HTML dựng từ dữ liệu `ve`/`don_hang` lấy qua API mỗi lần in rồi in bằng trình duyệt (`window.print()`) — **không dùng thư viện PDF, không lưu file** | Không phải hóa đơn điện tử hợp lệ thuế (ngoài phạm vi BTL — đòi hỏi MST doanh nghiệp + tích hợp nhà cung cấp hóa đơn điện tử được công nhận), chỉ là biên nhận nội bộ; sinh lại mỗi lần tải tránh phát sinh thêm dịch vụ lưu file |
 | File/ảnh | **Cloudinary**, cho ảnh hồ sơ nhân sự vận hành (ảnh chân dung, bằng lái, giấy khám sức khỏe — `quan_ly_nhan_su`, `services/luu_tru_anh_service.py`) và ảnh thẻ **Tuyến phổ biến** trên trang chủ khách hàng (quản lý tải lên — ảnh **công khai**, delivery `upload`, thư mục `nha_xe/<APP_ENV>/giao_dien/tuyen_pho_bien`, URL cắt 640×420 + tự nén; xóa / đổi ảnh thì xóa ảnh cũ, chốt 15/12/2026) | Khách không upload ảnh; vé và biên nhận gửi hàng vẫn in trực tiếp tại quầy. Ảnh nhân sự cần lưu ngoài ổ đĩa backend (Render free tier mất dữ liệu khi redeploy); DB chỉ lưu `public_id`, ảnh phát bằng URL có chữ ký (delivery `authenticated`) vì là giấy tờ nhạy cảm. **Cấu hình:** biến `CLOUDINARY_URL` (dạng `cloudinary://<api_key>:<api_secret>@<cloud_name>`) chỉ để trong `backend/.env`, không đưa vào git; mỗi người dùng tài khoản miễn phí riêng khi phát triển, bản triển khai dùng tài khoản của nhóm. **Thư mục theo môi trường:** `nha_xe/<APP_ENV>/nhan_su/ho_so` và `.../giay_to`, để ảnh thử không lẫn ảnh thật. **Giới hạn tải lên:** tối đa 5MB, chỉ JPEG / PNG / WebP, kiểm tra theo nội dung thật (`utils/kiem_tra_anh.py`). **Vòng đời ảnh:** đổi ảnh thì tải ảnh mới → lưu DB → mới xóa ảnh cũ (kèm xóa bản lưu tạm của CDN); đọc ảnh cũ và ghi ảnh mới trong một câu lệnh có khóa dòng nên hai người cùng đổi không để sót ảnh rác; gia hạn giấy tờ không xóa ảnh; cho nghỉ việc **giữ** ảnh (hồ sơ giữ lịch sử). **Rủi ro đã chấp nhận (6/11/2026):** chữ ký của link xem ảnh **không tự hết hạn** — ai có link thì xem được lâu dài; chấp nhận ở quy mô bài tập lớn. Nếu cần chặt hơn: cho ảnh đi qua backend (chỉ người có quyền xem được, không có link công khai) hoặc bật Token-based authentication của Cloudinary |
 | Real-time | **WebSocket built-in của FastAPI** | Báo khách hàng khi chuyến đổi giờ/đổi xe/gặp sự cố, báo điều độ viên khi phụ xe báo sự cố — không cần polling |
 | Tác vụ định kỳ (giữ ghế hết hạn, hoãn chuyến chưa có xe, hàng tồn, nhắc việc — **không** có no-show) | **APScheduler** chạy trong tiến trình backend | Xem mục 5 — cần 1 nơi quét định kỳ các `ve`/`don_hang` quá hạn để chuyển trạng thái, không thể chỉ dựa vào lazy-check như OTP ở bản v1 |
 | Containerize | **Docker** (backend), docker-compose cho local dev | Đồng bộ môi trường giữa các thành viên, tránh "chạy được ở máy tôi" |
-| Deploy backend | **Render** hoặc **Fly.io** (free tier) | Cần host giữ kết nối lâu dài cho WebSocket — Vercel (serverless) không phù hợp cho việc này |
-| Deploy frontend | **Vercel** (hoặc Netlify/Cloudflare Pages) | Frontend là HTML/CSS/JS tĩnh (khách hàng) + giao diện di động riêng cho phụ xe (mục `NGHIEP_VU.md` 8.2), tách riêng khỏi backend, deploy free, có CDN |
-| Migration DB | File `.sql` đánh số + `yoyo-migrations` (hoặc script tự viết) | Không dùng Alembic vì không có ORM model để tự sinh diff |
+| Deploy backend | **Render** (free tier, build từ `backend/Dockerfile`) | Cần host giữ kết nối lâu dài cho WebSocket — Vercel (serverless) không phù hợp cho việc này |
+| Deploy frontend | **Vercel** (thư mục gốc `frontend/`) | Frontend là HTML/CSS/JS tĩnh (khách hàng) + giao diện di động riêng cho phụ xe (mục `NGHIEP_VU.md` 8.2), tách riêng khỏi backend, deploy free, có CDN |
+| Migration DB | File `.sql` + `yoyo-migrations` (production tự chạy lúc container khởi động — mục 8) | Không dùng Alembic vì không có ORM model để tự sinh diff |
 
 ---
 
@@ -38,11 +38,11 @@ Route  →  Service  →  Repository  →  PostgreSQL
 |---|---|---|---|
 | **Route** | HTTP request/response, gọi đúng Service cần dùng | Không viết SQL, không tự quyết định quy tắc nghiệp vụ | `POST /ve/giu-cho` nhận danh sách ghế, gọi `dat_ve_service.giu_cho(...)` |
 | **Service** | Quy tắc nghiệp vụ (khi nào làm gì, điều kiện gì thì chặn), điều phối nhiều Repository, quản lý transaction | Không biết gì về HTTP (không có `Request`, không trả JSON response), không tự viết SQL | "Ghế hợp lệ khi 2 khoảng `[thu_tu(đón), thu_tu(trả))` không giao nhau" (`NGHIEP_VU.md` mục 6) nằm ở đây |
-| **Repository** | Cách đọc/ghi **một bảng cụ thể** bằng SQL | Không biết quy tắc nghiệp vụ, không biết gì về HTTP | `VeRepository.khoa_va_kiem_tra_trung_ghe(chuyen_id, so_ghe)` chỉ chạy đúng câu `SELECT ... FOR UPDATE` |
+| **Repository** | Cách đọc/ghi **một bảng cụ thể** bằng SQL | Không biết quy tắc nghiệp vụ, không biết gì về HTTP | `ve_lock_repository.giu_ghe(...)` khóa dòng `chuyen_xe` bằng `SELECT ... FOR UPDATE` rồi kiểm tra ghế trùng chặng và ghi vé giữ chỗ trong cùng giao dịch |
 
-**Quy tắc chia Repository: theo bảng dữ liệu, không theo route file.** Nhiều route/service khác nhau dùng chung một Repository nếu chúng đụng cùng bảng — ví dụ `NguoiDungRepository` dùng lại bởi cả luồng đăng nhập, quên mật khẩu, và quản lý tài khoản của `quan_ly`.
+**Quy tắc chia Repository: theo bảng dữ liệu, không theo route file.** Nhiều route/service khác nhau dùng chung một Repository nếu chúng đụng cùng bảng — ví dụ `nguoi_dung_repository.py` dùng lại bởi cả luồng đăng nhập, quên mật khẩu, và quản lý tài khoản của `quan_ly`.
 
-**Việc gọi dịch vụ ngoài (SMTP) không thuộc Repository** (Repository chỉ lo DB) — đặt trong `services/` dưới dạng service hạ tầng riêng (`email_service.py`), Service nghiệp vụ gọi tới khi cần.
+**Việc gọi dịch vụ ngoài không thuộc Repository** (Repository chỉ lo DB) — đặt trong `services/` dưới dạng service hạ tầng riêng: `email_service.py` (Brevo), `luu_tru_anh_service.py` (Cloudinary), `vnpay_service.py` (VNPay); Service nghiệp vụ gọi tới khi cần.
 
 ---
 
@@ -52,137 +52,108 @@ Route  →  Service  →  Repository  →  PostgreSQL
 project-root/
 ├── backend/
 │   ├── app/
-│   │   ├── main.py                        # khởi tạo FastAPI app, đăng ký router, khởi động scheduler
-│   │   ├── config.py                      # đọc biến môi trường theo từng env (dev/prod)
-│   │   ├── db.py                          # connection pool tới Postgres (psycopg2/asyncpg)
+│   │   ├── main.py            # khởi tạo FastAPI, CORS, đăng ký router, khởi động APScheduler + luồng LISTEN real-time
+│   │   ├── config.py          # đọc biến môi trường (.env), các mốc thời gian nghiệp vụ (giữ ghế, nhắc giờ đón...)
+│   │   ├── db.py              # connection pool psycopg2 tới Postgres
 │   │   │
-│   │   ├── schemas/                       # Pydantic models — định nghĩa hình dạng request/response
-│   │   │   ├── nguoi_dung_schema.py
-│   │   │   ├── nhan_su_schema.py              # hồ sơ nhân sự vận hành, giấy tờ (UC-49)
-│   │   │   ├── tai_khoan_can_bo_schema.py     # tạo/khóa/mở khóa tài khoản cán bộ (UC-36/37)
-│   │   │   ├── ve_schema.py
-│   │   │   ├── chuyen_xe_schema.py
-│   │   │   ├── don_hang_schema.py
-│   │   │   └── ...
+│   │   ├── schemas/           # 19 file Pydantic — hình dạng request/response
+│   │   │                      #   chuyen_quan_ly, chuyen_xe, dia_diem, dieu_do, don_hang, gia_ve, hoan_tien, khieu_nai,
+│   │   │                      #   lich_chay, nguoi_dung, nhan_su, nhat_ky, phan_cong_dieu_do, quay_ve,
+│   │   │                      #   tai_khoan_can_bo, tim_kiem_chuyen, tuyen_pho_bien, ve, xe
 │   │   │
-│   │   ├── repositories/                  # raw SQL, 1 file = 1 bảng/entity dữ liệu
-│   │   │   ├── nguoi_dung_repository.py       # tài khoản đăng nhập được: khách hàng + cán bộ (NGHIEP_VU mục 2)
-│   │   │   ├── nhan_su_van_hanh_repository.py     # hồ sơ tài xế/phụ xe + xe_nhan_su (mục 3.2); hồ sơ nhân sự đầy đủ + mã tài xế (UC-49)
-│   │   │   ├── giay_to_nhan_su_repository.py      # giấy tờ bằng lái / giấy khám sức khỏe (UC-49) + dữ liệu cho job cảnh báo
-│   │   │   ├── tai_khoan_can_bo_repository.py     # tạo/khóa/mở khóa tài khoản cán bộ, tạo tài khoản + gán văn phòng cùng transaction (UC-36/37)
-│   │   │   ├── nhat_ky_quan_ly_nhan_su_repository.py  # nhật ký của quan_ly_nhan_su — chỉ INSERT (UC-52)
-│   │   │   ├── nhat_ky_admin_repository.py        # nhật ký của quan_ly — chỉ INSERT (UC-37, UC-52)
-│   │   │   ├── ma_repository.py                   # số thứ tự cho mã tự sinh (khu vực, tuyến, vé, mã nhân viên...)
-│   │   │   ├── khu_vuc_repository.py
-│   │   │   ├── diem_don_tra_repository.py
-│   │   │   ├── tuyen_repository.py            # tuyen (chạy cả 2 chiều) + tuyen_diem_don_tra
-│   │   │   ├── gia_ve_repository.py            # bộ giá vé (bo_gia_ve) + giá từng chặng (gia_ve) — UC-33; đếm chuyến đã sinh trong khoảng áp dụng của bộ (để khóa sửa/xóa)
-│   │   │   ├── xe_repository.py
-│   │   │   ├── chuyen_xe_repository.py
-│   │   │   ├── tim_kiem_chuyen_repository.py   # SQL chỉ-đọc cho tra cứu chuyến công khai (UC-04): chuyến theo khu vực đi/đến + ngày, ghế đang bị giữ, giá — so thứ tự điểm bằng thu_tu hiệu lực theo chiều
-│   │   │   ├── ve_repository.py               # trung tâm: khóa ghế, kiểm tra overlap (mục 6)
-│   │   │   └── don_hang_repository.py         # gửi hàng (mục 10)
+│   │   ├── repositories/      # 37 file raw SQL, chia theo bảng / nhóm bảng
+│   │   │   ├── ve_lock_repository.py          # trung tâm: giữ ghế, khóa chuyến FOR UPDATE, chống trùng chặng, hết hạn (NGHIEP_VU mục 6)
+│   │   │   ├── ve_repository.py, ve_thanh_toan_repository.py, ve_lich_su_repository.py, ve_nhac_repository.py
+│   │   │   ├── dia_diem_repository.py         # khu vực, điểm đón/trả (văn phòng), tuyến + điểm của tuyến
+│   │   │   ├── gia_ve_repository.py, lich_chay_repository.py, chuyen_xe_repository.py, xe_repository.py, bien_che_sql.py
+│   │   │   ├── tim_kiem_chuyen_repository.py  # SQL chỉ-đọc cho tra cứu chuyến công khai (UC-04)
+│   │   │   ├── dieu_do_repository.py, phan_cong_dieu_do_repository.py, su_co_giua_duong_repository.py,
+│   │   │   │   su_kien_chuyen_repository.py, nhat_ky_dieu_do_repository.py
+│   │   │   ├── don_hang_repository.py, khieu_nai_repository.py          # gửi hàng (NGHIEP_VU mục 10)
+│   │   │   ├── quay_ve_repository.py, thong_ke_quay_repository.py
+│   │   │   ├── ke_toan_hoan_tien_repository.py, lich_su_hoan_tien_repository.py
+│   │   │   ├── nguoi_dung_repository.py, ho_so_khach_hang_repository.py, tai_khoan_can_bo_repository.py
+│   │   │   ├── nhan_su_van_hanh_repository.py, giay_to_nhan_su_repository.py, tong_quan_nhan_su_repository.py
+│   │   │   ├── nhat_ky_admin_repository.py, nhat_ky_quan_ly_nhan_su_repository.py, nhat_ky_doc_repository.py
+│   │   │   ├── thong_bao_repository.py, thong_ke_quan_ly_repository.py
+│   │   │   ├── cau_hinh_repository.py, tuyen_pho_bien_repository.py   # hotline chung, thẻ Tuyến phổ biến
+│   │   │   └── ma_repository.py               # số thứ tự cho mã tự sinh
 │   │   │
-│   │   ├── services/                      # quy tắc nghiệp vụ + service hạ tầng
-│   │   │   ├── mat_khau_service.py            # đăng ký/đăng nhập/quên mật khẩu — kế thừa bản v1
-│   │   │   ├── tai_khoan_can_bo_service.py    # tạo/khóa/mở khóa tài khoản cán bộ (UC-36/37) — kiểm tra quyền actor vs vai trò mục tiêu theo quy tắc bậc (gốc > quan_ly thường = ke_toan > quan_ly_nhan_su > vận hành; chỉ khóa bậc thấp hơn), chặn khóa quan_ly gốc và tự khóa mình, lý do bắt buộc; nhật ký quan_ly -> nhat_ky_admin, quan_ly_nhan_su -> nhat_ky_quan_ly_nhan_su (mục 8.9 NGHIEP_VU.md)
-│   │   │   ├── ho_so_nhan_su_service.py       # hồ sơ nhân sự vận hành, giấy tờ, ảnh (UC-49)
-│   │   │   ├── email_service.py               # gửi mail OTP qua Brevo API (HTTPS) — hạ tầng
-│   │   │   ├── tim_kiem_chuyen_service.py     # tìm theo điểm đi/đến (mục 3.4 bước 1-2); chọn giá theo bộ giá áp dụng cho ngày khởi hành của từng chuyến
-│   │   │   ├── gia_ve_service.py              # giá vé theo bộ (UC-33): bộ đủ mọi chặng, có ngày bắt đầu + kết thúc, bộ mới nối liền bộ cuối, khóa bộ đã sinh chuyến (bộ cuối vẫn gia hạn được), cảnh báo giá bất thường, bảng giá của 1 chuyến, kiểm tra giá phủ từng ngày khi sinh chuyến
-│   │   │   ├── dat_ve_service.py              # giữ ghế, chống trùng ghế, đặt cọc (mục 3.4, 6)
-│   │   │   ├── thanh_toan_service.py          # xử lý IPN + trang kết quả của cổng thanh toán (chữ ký, số tiền, chống xử lý lặp)
-│   │   │   ├── vnpay_service.py               # ký/kiểm tra chữ ký HMAC-SHA512, tạo đường dẫn thanh toán — dùng chung giả lập và VNPay thật
-│   │   │   ├── cong_thanh_toan_gia_service.py # cổng thanh toán GIẢ LẬP để demo (VNPAY_CHE_DO=gia_lap), đóng vai VNPay
-│   │   │   ├── hoan_tien_service.py            # tạo/quản lý hàng đợi lich_su_hoan_tien; gọi API hoàn tiền VNPay khi có mã giao dịch (mục 7 NGHIEP_VU.md)
-│   │   │   ├── lich_chay_service.py            # lịch chạy theo cặp đi+về (UC-18: tạo/ngừng/xóa cả cặp, khóa sửa khi đã sinh chuyến, tính ngày lệch chiều về) + sinh chuyen_xe thủ công cho các cặp trong khoảng ngày do quan_ly chọn, 1 giao dịch (UC-47, mục 3.5 NGHIEP_VU.md) — chỉ route quan_ly.py gọi, không còn job
-│   │   │   ├── chuyen_service.py               # quan_ly xem/lọc/sửa giờ/xóa chuyến còn "sạch" (UC-48); chi tiết chuyến kèm bảng giá vé — khác chuyen_xe_service.py (vòng đời/gán xe của điều độ viên)
-│   │   │   ├── chuyen_xe_service.py           # vòng đời chuyến, gán xe (UC-44), đổi xe, sự cố (mục 3.3, 4)
-│   │   │   ├── xe_nhan_su_service.py          # biên chế cố định/tạm thời (mục 3.2)
-│   │   │   ├── gui_hang_service.py            # tạo đơn theo tuyến, phụ xe chọn xếp lên chuyến cụ thể (mục 10.2) — không còn tính sức chứa tự động
-│   │   │   └── websocket_manager.py           # broadcast sự kiện real-time
+│   │   ├── services/          # 40 file quy tắc nghiệp vụ + service hạ tầng
+│   │   │   ├── mat_khau_service.py            # đăng ký / đăng nhập / quên mật khẩu (OTP email)
+│   │   │   ├── email_service.py               # gửi mail qua Brevo API (HTTPS) — hạ tầng
+│   │   │   ├── luu_tru_anh_service.py         # Cloudinary — hạ tầng
+│   │   │   ├── websocket_manager.py           # giữ kết nối, gửi thông báo / tín hiệu theo chủ đề
+│   │   │   ├── tim_kiem_chuyen_service.py, dat_ve_service.py, ve_service.py, khong_den_service.py, di_chuyen_service.py
+│   │   │   ├── thanh_toan_service.py, vnpay_service.py, cong_thanh_toan_gia_service.py   # IPN / kết quả, ký HMAC, cổng giả lập
+│   │   │   ├── quay_ve_service.py, thong_ke_quay_service.py
+│   │   │   ├── gui_hang_service.py, khieu_nai_service.py, theo_doi_don_service.py
+│   │   │   ├── phu_xe_chi_tiet_service.py, su_co_giua_duong_service.py, xe_ve_goc_service.py
+│   │   │   ├── dieu_do_service.py, chuyen_xe_service.py, phan_cong_dieu_do_service.py, nhat_ky_dieu_do_service.py,
+│   │   │   │   cap_nhat_truc_tiep_service.py
+│   │   │   ├── ke_toan_hoan_tien_service.py, thong_bao_khach_service.py
+│   │   │   ├── dia_diem_service.py, gia_ve_service.py, lich_chay_service.py, chuyen_service.py, xe_service.py,
+│   │   │   │   bien_che_service.py, thong_ke_quan_ly_service.py, cau_hinh_service.py, tuyen_pho_bien_service.py
+│   │   │   └── tai_khoan_can_bo_service.py, ho_so_nhan_su_service.py, tong_quan_nhan_su_service.py, nhat_ky_service.py
 │   │   │
-│   │   ├── routes/                        # APIRouter của FastAPI, mỏng — chỉ gọi service
-│   │   │   ├── auth.py                        # đăng ký/đăng nhập/quên mật khẩu (khách hàng)
-│   │   │   ├── chuyen.py                      # tìm kiếm chuyến công khai
-│   │   │   ├── ve.py                          # giữ ghế, chọn điểm đón/trả, thanh toán, lịch sử vé
-│   │   │   ├── thanh_toan.py                # webhook nhận kết quả từ cổng thanh toán (mục 5) — không phải action của người dùng, không cần JWT thường mà xác thực bằng chữ ký/secret riêng của cổng
-│   │   │   ├── quay_ve.py                     # nhân viên quầy vé: bán vé, in vé cứng (không xử lý hoàn tiền)
-│   │   │   ├── gui_hang.py                    # nhân viên gửi hàng: tạo đơn, giao hàng
-│   │   │   ├── phu_xe.py                      # giao diện di động: soát vé, xác nhận trạng thái chuyến
-│   │   │   ├── dieu_do.py                     # điều độ viên: gán xe cho chuyến (UC-44), đổi xe, xử lý sự cố/nhân sự
-│   │   │   ├── ke_toan.py                     # kế toán: hoàn tiền vé (gọi khách, lưu tài khoản nhận, bắt đầu / thôi chuyển khoản, đã chuyển khoản, thử hoàn VNPay), lịch sử, tổng quan (mục 8.8 NGHIEP_VU.md) — toàn hệ thống; chi biên bản khiếu nại hàng nằm ở khieu_nai.py
-│   │   │   ├── cau_hinh.py                    # cấu hình chung (hotline chung): GET /cau-hinh/cong-khai công khai + /quan-ly/cau-hinh (quan_ly); frontend đọc qua /shared/hotline.js
-│   │   │   ├── tuyen_pho_bien.py              # thẻ Tuyến phổ biến: /quan-ly/tuyen-pho-bien (trang Giao diện khách hàng) + GET /chuyen/tuyen-pho-bien công khai cho trang chủ
-│   │   │   ├── tai_khoan_can_bo.py            # tạo/khóa/mở khóa tài khoản cán bộ (UC-36/37) — dùng chung cho quan_ly và quan_ly_nhan_su (mục 8.9 NGHIEP_VU.md), Service phân quyền theo vai_tro + la_tai_khoan_goc của actor lẫn tài khoản mục tiêu (quy tắc bậc; khóa/mở khóa dùng POST .../khoa và .../mo-khoa)
-│   │   │   ├── nhan_su.py                     # hồ sơ nhân sự vận hành (UC-49) — /quan-ly-nhan-su/ho-so...
-│   │   │   ├── quan_ly.py                     # quản lý: danh mục, lịch chạy định kỳ (UC-18), sinh chuyến (UC-47), quản lý chuyến (UC-48), cấu hình, thống kê
-│   │   │   └── websocket.py                   # điểm kết nối real-time
+│   │   ├── routes/            # 20 file APIRouter, mỏng — chỉ gọi service
+│   │   │                      #   auth, chuyen (tra cứu công khai), ve, thanh_toan (IPN + trang kết quả VNPay), quay_ve,
+│   │   │                      #   gui_hang, khieu_nai, phu_xe, dieu_do, phan_cong_dieu_do, nhat_ky_dieu_do, ke_toan,
+│   │   │                      #   quan_ly, cau_hinh, tuyen_pho_bien, tai_khoan_can_bo, nhan_su, nhat_ky, thong_bao, websocket
 │   │   │
-│   │   ├── jobs/                          # tác vụ chạy định kỳ (không phải request-response)
-│   │   │   ├── canh_bao_giay_to.py            # nhắc giấy tờ nhân sự sắp/đã hết hạn (UC-49), mỗi ngày 1 lần
-│   │   │   └── quet_*.py                      # mỗi job 1 file: ve giữ tạm quá hạn → het_han (khong_den KHÔNG do job — phụ xe xác nhận, mục 5); chuyen_xe chưa gán xe khi tới giờ chạy → dang_hoan (UC-44); don_hang cho_lay quá 7/14 ngày → cảnh báo/hàng tồn (UC-25, mục 5). Không có job sinh chuyến — quan_ly sinh thủ công (UC-47)
+│   │   ├── jobs/              # 8 job APScheduler, đăng ký trong main.py (bảng ở mục 5)
 │   │   │
 │   │   ├── middleware/
-│   │   │   └── auth_middleware.py         # xác thực JWT, phân quyền theo vai_tro (kể cả kiểm tra la_tai_khoan_goc khi thao tác lên tài khoản quan_ly/quan_ly_nhan_su, DATABASE.md mục 1.1)
+│   │   │   └── auth_middleware.py   # xác thực JWT, phân quyền theo vai_tro (kể cả la_tai_khoan_goc, DATABASE.md mục 1.1)
 │   │   │
-│   │   └── utils/
-│   │       ├── ma_tu_sinh.py              # dựng mã hiển thị tự sinh (khu vực, tuyến, vé, mã nhân viên...)
-│   │       └── db_helpers.py              # helper dùng chung (map row → dict...)
+│   │   └── utils/             # bien_che, gia (làm tròn), kiem_tra_anh, loi, ma_tu_sinh, so_dien_thoai, tinh_thanh, trang_thai_don
 │   │
-│   ├── migrations/                        # file .sql đánh số thứ tự, version hóa schema
-│   │   ├── 0001_init_schema.sql
-│   │   ├── 0002_xxx.sql
-│   │   └── ...
-│   │
+│   ├── migrations/            # 0001_init_extensions.sql, sau đó YYYYMMDD_HHMM_mo_ta.sql (file mới từ 12/12 có .rollback.sql)
+│   ├── scripts/               # seed dữ liệu demo, kiểm thử đồng thời / giao diện chạy tay
 │   ├── tests/
-│   │   ├── unit/                          # test Service, giả lập (mock) Repository — không cần DB thật
-│   │   └── integration/                   # test Repository thật, chạy trên Postgres (docker)
-│   │
-│   ├── .env.example                       # mẫu biến môi trường, KHÔNG chứa giá trị thật
+│   │   ├── unit/              # test Service / schema, giả lập Repository — không cần DB
+│   │   └── integration/       # hiện chưa có test (xem README trong thư mục)
+│   ├── .env.example           # mẫu biến môi trường, KHÔNG chứa giá trị thật
 │   ├── requirements.txt
 │   ├── Dockerfile
 │   └── .dockerignore
 │
-├── frontend/                              # HTML/CSS/JS tĩnh — 2 giao diện tách biệt
-│   ├── index.html                         # TRANG CHỦ công khai (link production gốc `/`) — ô tìm chuyến, bấm Tìm chuyến sang khach-hang/tim-chuyen.html (kết quả + sơ đồ ghế, UC-04), không cần đăng nhập; CSS/JS ở khach-hang/trang-chu.*
-│   ├── khach-hang/                        # tìm chuyến, đặt vé, thanh toán, lịch sử vé
-│   └── nhan-vien/                         # phụ xe (di động) + quầy vé + gửi hàng + điều độ + quản lý
+├── frontend/                  # HTML/CSS/JS tĩnh, không framework
+│   ├── index.html             # trang chủ công khai (tìm chuyến, tuyến phổ biến, hotline)
+│   ├── khach-hang/            # tìm chuyến, đặt vé, thanh toán, vé của tôi, tra cứu đơn hàng, thông báo
+│   ├── nhan-vien/             # đăng nhập cán bộ + 7 thư mục vai trò: phu-xe, quay-ve, gui-hang, dieu-do, ke-toan,
+│   │                          #   quan-ly, quan-li-nhan-su
+│   └── shared/                # api-client.js, auth-check.js, design-tokens.css, hotline.js, thoi-gian-thuc.js,
+│                              #   so-dien-thoai.js, hanh-trinh-don.*
 │
-├── docker-compose.yml                     # dev local: backend + Postgres
-├── .github/
-│   └── workflows/
-│       ├── backend-ci.yml                 # chạy test + lint mỗi khi có PR
-│       └── deploy.yml                     # tự deploy khi merge vào main
-│
-├── docs/
-│   └── ERD.png                            # sơ đồ quan hệ các bảng
-│
-├── .gitignore
-├── NGHIEP_VU.md                           # nghiệp vụ chi tiết — đọc cùng file này
-└── ARCHITECTURE.md                        # chính là file này
+├── docker-compose.yml         # dev local: backend + Postgres
+├── .github/workflows/
+│   └── backend-ci.yml         # chạy unit test mỗi khi mở PR vào main (chưa có workflow deploy)
+├── ERD.dbml                   # sơ đồ quan hệ các bảng (dbdiagram.io)
+├── NGHIEP_VU.md, NGHIEP_VU_GUI_HANG.md, DATABASE.md, UML_DIAGRAMS.md, USE_CASE.puml, LICH_SU_THAY_DOI.md
+└── ARCHITECTURE.md            # chính là file này
 ```
 
 ### Giải thích lý do từng thư mục tồn tại
 
 - **`schemas/`** — nơi khai báo "request này cần field gì, kiểu gì, bắt buộc hay không" bằng Pydantic. FastAPI tự đọc các model này để validate và sinh docs.
-- **`repositories/`** — nơi duy nhất được phép viết câu SQL. Nếu sau này cần đổi DB hoặc tối ưu 1 câu query, chỉ cần sửa đúng 1 file ở đây, không đụng gì tới `services/` hay `routes/`. `ve_repository.py` là file quan trọng nhất hệ thống — chứa câu `SELECT ... FOR UPDATE` cho cơ chế chống trùng ghế.
+- **`repositories/`** — nơi duy nhất được phép viết câu SQL. Nếu sau này cần đổi DB hoặc tối ưu 1 câu query, chỉ cần sửa đúng 1 file ở đây, không đụng gì tới `services/` hay `routes/`. `ve_lock_repository.py` là file quan trọng nhất hệ thống — chứa các câu `SELECT ... FOR UPDATE` cho cơ chế chống trùng ghế.
 - **`services/`** — nơi chứa "luật chơi" của hệ thống. Đọc thư mục này là hiểu được toàn bộ nghiệp vụ của app mà không cần biết SQL hay HTTP là gì. `dat_ve_service.py` là service phức tạp nhất, đối chiếu trực tiếp với `NGHIEP_VU.md` mục 3.4 + 6.
 - **`routes/`** — chỉ là lớp giao tiếp HTTP, cực mỏng, hầu như chỉ có 3-5 dòng mỗi endpoint. Tách riêng `phu_xe.py` khỏi `quay_ve.py`/`dieu_do.py` vì phụ xe dùng giao diện di động riêng (`NGHIEP_VU.md` mục 8.2), không phải dashboard desktop như các vai trò cán bộ khác.
 - **`jobs/`** — khác hẳn `routes/`: không được HTTP request gọi tới, mà chạy tự động theo lịch (APScheduler). Cần vì `NGHIEP_VU.md` mục 5/9 yêu cầu **ghi nhận vĩnh viễn** trạng thái `het_han` (còn `khong_den` — dùng để đếm vi phạm no-show — được ghi theo thao tác của phụ xe, không phải job, mục 5) — không thể chỉ tính toán "ảo" mỗi lần có người hỏi, phải có thời điểm thực sự ghi vào DB.
 - **`migrations/`** — lịch sử thay đổi cấu trúc database, thay cho việc chỉnh tay trực tiếp trên Postgres. Một số quy tắc dữ liệu đặt ở **trigger DB** thay vì Service để mọi đường ghi đều bị ràng buộc: **mã hiển thị không sửa được** (`ma` của khu vực/điểm/tuyến/loại xe, `ma_ve` — `DATABASE.md` mục 10) và **chặn đổi khu vực của điểm đón/trả**. Việc **sinh** các mã đó do hàm Python làm (`utils/ma_tu_sinh.py` + `repositories/ma_repository.py`).
-- **`tests/unit/` vs `tests/integration/`** — unit test kiểm tra logic nghiệp vụ (Service) bằng cách giả lập Repository, chạy cực nhanh, không cần DB. Integration test kiểm tra Repository có chạy đúng với Postgres thật hay không — **đặc biệt quan trọng cho `ve_repository.py`**, vì logic khóa dòng/overlap chỉ có thể kiểm chứng đúng trên Postgres thật, không mock được.
-- **`frontend/`** tách khỏi `backend/` hoàn toàn, và tách làm 2 thư mục con vì 2 nhóm người dùng có nhu cầu giao diện khác hẳn nhau (khách hàng dùng trình duyệt thường; phụ xe dùng điện thoại di động, thao tác nhanh trên danh sách khách lên/xuống từng điểm — không quét mã gì cả, chỉ cần màn hình cảm ứng bình thường, xem `NGHIEP_VU.md` mục 8.2).
+- **`tests/unit/` vs `tests/integration/`** — unit test kiểm tra logic nghiệp vụ (Service) bằng cách giả lập Repository, chạy cực nhanh, không cần DB. Integration test (kiểm tra Repository trên Postgres thật) **hiện chưa có** — phần khóa dòng / chống trùng được kiểm chứng bằng script chạy tay trên DB thử (`backend/scripts/kiem_thu_dong_thoi_gui_hang.py` và các lần kiểm thử ghi trong `LICH_SU_THAY_DOI.md`).
+- **`frontend/`** tách khỏi `backend/` hoàn toàn, và tách thư mục khách hàng / cán bộ vì 2 nhóm người dùng có nhu cầu giao diện khác hẳn nhau (khách hàng dùng trình duyệt thường; phụ xe dùng điện thoại di động, thao tác nhanh trên danh sách khách lên/xuống từng điểm — không quét mã gì cả, chỉ cần màn hình cảm ứng bình thường, xem `NGHIEP_VU.md` mục 8.2).
 
 ---
 
 ## 4. Chiến lược Database & Migration
 
-- Mỗi thay đổi cấu trúc DB (tạo bảng, thêm cột, thêm index) viết thành 1 file `.sql` trong `migrations/`, đặt tên theo thứ tự: `0001_init_schema.sql`, `0002_them_cot_xxx.sql`...
+- Mỗi thay đổi cấu trúc DB (tạo bảng, thêm cột, thêm index) viết thành 1 file `.sql` trong `migrations/`. File đầu là `0001_init_extensions.sql`, các file sau đặt tên theo thời điểm `YYYYMMDD_HHMM_mo_ta.sql` (VD `20261215_1100_cau_hinh_he_thong.sql`) để nhiều người cùng thêm không trùng số. Từ 12/12/2026 mỗi file mới có thêm `<tên>.rollback.sql` (yoyo dùng khi hoàn tác).
 - Dùng thư viện `yoyo-migrations` (nhẹ, hoạt động trực tiếp với raw SQL, không cần ORM) để chạy migration tự động và track file nào đã chạy.
 - **Tuyệt đối không sửa trực tiếp trên Postgres production** mà không ghi lại thành file migration.
 - Không trộn lẫn các câu query thử/debug vào chung file với migration — migration chỉ chứa DDL (CREATE/ALTER TABLE) và seed data cần thiết (VD tài khoản `quan_ly` gốc, danh mục `loai_hang` mặc định).
-- **Index bắt buộc ngay từ migration đầu tiên**: `ve(chuyen_id, so_ghe)` — bị `SELECT ... FOR UPDATE` quét thường xuyên (`NGHIEP_VU.md` mục 6), thiếu index sẽ khóa toàn bảng thay vì đúng vài dòng. `don_hang` không còn cơ chế khóa dòng tương tự (đã bỏ chống quá tải tự động, `NGHIEP_VU.md` mục 10.2) — chỉ cần index thường `don_hang(tuyen_id) WHERE chuyen_id IS NULL` (`DATABASE.md` mục 5.2).
+- **Chống trùng ghế không dựa vào index**: `ve_lock_repository.giu_ghe` khóa đúng **1 dòng `chuyen_xe`** (`SELECT ... FOR UPDATE`) trước khi đọc các vé của chuyến, nên 2 người giữ ghế cùng chuyến luôn xếp hàng lần lượt — đúng dù chưa có index. **Lưu ý (đối chiếu DB 15/12/2026):** hiện **chưa có** index `ve(chuyen_id, ...)`; các truy vấn vé theo chuyến đang quét theo bảng — khi dữ liệu lớn nên thêm index này bằng 1 migration mới. `don_hang` không còn cơ chế khóa dòng tương tự (đã bỏ chống quá tải tự động, `NGHIEP_VU.md` mục 10.2) — chỉ cần index thường `don_hang(tuyen_id) WHERE chuyen_id IS NULL` (`DATABASE.md` mục 5.2).
 
 ---
 
@@ -192,20 +163,24 @@ project-root/
 
 | Việc cần làm | Khi nào | Cơ chế |
 |---|---|---|
-| `giu_cho` → `da_thanh_toan` (thanh toán ngay) | VNPay báo giao dịch thành công | **Webhook/IPN**: VNPay gọi ngược 1 endpoint riêng (`POST /thanh-toan/callback`) kèm chữ ký `vnp_SecureHash`, ngay khi có kết quả — xử lý **tức thời**, không đợi job định kỳ. Đây là đường đi chính, nhanh hơn hẳn lazy-check/job. Dùng chung đúng cơ chế này cho cả thanh toán online (khách tự redirect) lẫn QR hiện tại quầy (nhân viên tạo hộ giao dịch) |
-| `giu_cho` → `het_han` (thanh toán ngay) | Quá 5 phút kể từ lúc khách tới màn thanh toán **mà không có webhook nào báo về** | **Lazy-check** (mọi truy vấn "ghế còn trống"/"trạng thái vé" so `now() > han_giu_cho_den` ngay trong câu SQL) **+ job định kỳ** (mục dưới) làm lưới an toàn — webhook là đường đi chính, 2 cơ chế này chỉ xử lý trường hợp khách bỏ dở không có tín hiệu gì (đóng tab, mất mạng) |
+| `giu_cho` → `da_thanh_toan` (thanh toán ngay) | VNPay báo giao dịch thành công | **Webhook/IPN**: VNPay gọi ngược endpoint riêng (`GET /thanh-toan/vnpay/ipn`) kèm chữ ký `vnp_SecureHash`, ngay khi có kết quả — xử lý **tức thời**, không đợi job định kỳ. Đây là đường đi chính, nhanh hơn hẳn lazy-check/job. Dùng chung đúng cơ chế này cho cả thanh toán online (khách tự redirect) lẫn QR hiện tại quầy (nhân viên tạo hộ giao dịch) |
+| `giu_cho` → `het_han` | Giữ tạm lúc chọn ghế: quá `HAN_GIU_TAM_PHUT` (10 phút). Thanh toán ngay: quá `HAN_THANH_TOAN_NGAY_PHUT` (5 phút) kể từ lúc tới màn thanh toán, cộng `HAN_DE_DUNG_TRE_IPN_PHUT` (2 phút) chờ IPN trễ — **mà không có webhook nào báo về** | **Lazy-check** (mọi truy vấn "ghế còn trống"/"trạng thái vé" so `now() > han_giu_cho_den` ngay trong câu SQL) **+ job định kỳ** (mục dưới) làm lưới an toàn — webhook là đường đi chính, 2 cơ chế này chỉ xử lý trường hợp khách bỏ dở không có tín hiệu gì (đóng tab, mất mạng) |
 | `giu_cho` / `da_thanh_toan` → `khong_den` | Phụ xe bấm "Bắt đầu di chuyển" rời điểm đón và tích xác nhận khách không đến (`NGHIEP_VU.md` mục 8.2 điểm 6) | **Theo thao tác, KHÔNG có job** (`services/khong_den_service.py`) — hệ thống không tự suy từ giờ trên lịch vì xe có thể trễ / hoãn, phụ xe linh động đợi khách |
 | Gỡ ghi nhận "không đến" (tích nhầm, khách đuổi kịp) | Xe chưa tới điểm kế tiếp | **Theo thao tác** — phụ xe hoàn tác |
-| Cảnh báo `quan_ly` khi chuyến `dang_hoan` quá lâu | Chuyến `chuyen_xe.dang_hoan = true` (`NGHIEP_VU.md` mục 3.3) chưa tìm được xe thay thế quá ngưỡng cấu hình (mặc định 6 tiếng) | **Job định kỳ** — chỉ gửi thông báo/nhắc `quan_ly` hỗ trợ tìm thêm nguồn xe, **không** tự động đổi trạng thái hay hủy chuyến gì cả (chuyến không bao giờ bị hủy vì lý do này) |
 | ~~Hoàn 100% cho vé khi `gap_su_co` do lỗi nhà xe kéo dài ≥3 tiếng~~ — **bỏ 07/12/2026** | — | Thay bằng: lỗi nhà xe, xe dừng (`gio_bat_dau_su_co`) **đủ 2 tiếng** → khách không muốn chờ được **hủy vé nhận hoàn 100%** — **theo thao tác** phụ xe tại chỗ (`POST /phu-xe/chuyen/{id}/ve/{ve_id}/huy-hoan-tien`) hoặc quầy (UC-41); khách chờ tiếp không hoàn. Không có job — `services/su_co_giua_duong_service.py` |
-| Cảnh báo `dieu_do_vien` khi chuyến sắp chạy mà chưa gán xe (UC-44) | Chuyến `chua_khoi_hanh` có `xe_id IS NULL` còn ≤ ngưỡng cấu hình (mặc định 48 tiếng) tới `gio_khoi_hanh` (`NGHIEP_VU.md` mục 3.5) | **Job định kỳ** — chỉ gửi thông báo/nhắc, **không** tự động gán xe hay đổi trạng thái gì cả |
+| Cảnh báo `dieu_do_vien` khi chuyến sắp chạy mà chưa gán xe (UC-44) | Chuyến `chua_khoi_hanh` chưa có xe còn ≤ 48 tiếng tới `gio_khoi_hanh`, nhắc lại mức **khẩn** khi còn ≤ 6 tiếng (`NGHIEP_VU.md` mục 3.5) | **Job 5 phút** (`jobs/quet_chuyen_chua_co_xe.py`) — gửi cho điều độ viên phụ trách tuyến, mỗi mức 1 lần; **không** tự gán xe |
 | Nhắc `quan_ly` sinh thêm chuyến / tạo bộ giá nối tiếp (`jobs/nhac_quan_ly.py`) | Cặp lịch đang áp dụng còn chuyến ≤ 7 ngày (hoặc hết/chưa sinh), bộ giá cuối kết thúc trong ≤ 14 ngày (hoặc hết/chưa có) | **Job định kỳ** (07:00 giờ Việt Nam mỗi ngày, và 1 lần ngay sau khi khởi động vì dịch vụ có thể ngủ/khởi động lại) — chỉ gửi thông báo kèm đường dẫn, mỗi tình trạng một lần, **không** tự sinh chuyến hay tạo giá |
-| Tự động chuyển "đang hoãn" khi tới giờ chạy mà chưa gán được xe (UC-44) | Chuyến `chua_khoi_hanh` có `xe_id IS NULL` và `gio_khoi_hanh <= now()` (`NGHIEP_VU.md` mục 3.3) | **Job định kỳ** (`jobs/quet_chuyen_chua_co_xe.py`) — bật `dang_hoan = true` kèm lý do "Chưa có xe" (không dời `gio_khoi_hanh`), báo khách qua WebSocket. Dùng chung đúng cơ chế "đang hoãn" của UC-20 (kể cả cảnh báo 6 tiếng, quyền hủy nhận hoàn UC-41) — chỉ khác lúc điều độ viên tìm được xe thì gán thẳng `xe_id`, không qua `xe_thuc_te_id` |
-| Cảnh báo (7 ngày) rồi chuyển "hàng tồn" (14 ngày) khi hàng chờ quá lâu tại điểm nhận (UC-25) | `don_hang.trang_thai = 'cho_lay'` đã đủ 7 hoặc 14 ngày kể từ `thoi_gian_den_diem_nhan` (`NGHIEP_VU.md` mục 10.3.1) | **Job định kỳ** — mốc 7 ngày chỉ bật `co_canh_bao_cho_lau = true` (nhắc nhân viên gửi hàng xử lý, UC-25); mốc 14 ngày chuyển `trang_thai = 'qua_han_luu_kho'`. Cả 2 mốc đều **không tự hủy/thanh lý** gì cả, chỉ nhắc con người xử lý |
+| Tự động chuyển "đang hoãn" khi tới giờ chạy mà chưa gán được xe (UC-44) | Chuyến `chua_khoi_hanh` có `xe_id IS NULL` và `gio_khoi_hanh <= now()` (`NGHIEP_VU.md` mục 3.3) | **Job định kỳ** (`jobs/quet_chuyen_chua_co_xe.py`) — bật `dang_hoan = true` kèm lý do "Chưa có xe" (không dời `gio_khoi_hanh`), báo khách qua WebSocket. Dùng chung đúng cơ chế "đang hoãn" của UC-20 (kể cả quyền hủy nhận hoàn UC-41) — chỉ khác lúc điều độ viên tìm được xe thì gán thẳng `xe_id`, không qua `xe_thuc_te_id` |
+| Cảnh báo (7 ngày) rồi chuyển "hàng tồn" (14 ngày) khi hàng chờ quá lâu tại điểm nhận (UC-25) | `don_hang.trang_thai = 'cho_lay'` đã đủ 7 hoặc 14 ngày kể từ `thoi_gian_den_diem_nhan` (`NGHIEP_VU.md` mục 10.3.1) | **Job mỗi giờ** (`jobs/quet_hang_ton.py`, kèm nhắc "chưa gọi báo người nhận" sau 24 giờ) — mốc 7 ngày chỉ bật `co_canh_bao_cho_lau = true` (nhắc nhân viên gửi hàng xử lý, UC-25); mốc 14 ngày chuyển `trang_thai = 'qua_han_luu_kho'`. Cả 2 mốc đều **không tự hủy/thanh lý** gì cả, chỉ nhắc con người xử lý |
+| Hỏi VNPay kết quả giao dịch đang chờ | Chỉ khi `VNPAY_CHE_DO=sandbox`: lượt thanh toán đang chờ mà IPN chưa tới (khách trả xong rồi đóng trình duyệt) | **Job 60 giây** (`jobs/quet_giao_dich_vnpay.py`, gọi querydr) — bắt các ca đó trước khi vé hết hạn; chế độ giả lập tự gọi IPN nên không cần |
+| Nhắc khách sắp đến giờ đón | Vé chắc chắn đi, còn ≤ `NHAC_TRUOC_GIO_DON_PHUT` (120 phút) tới giờ đón tại điểm đón của vé | **Job 5 phút** (`jobs/quet_nhac_sap_di.py`) — 1 thông báo cho mỗi lượt đặt rồi đánh dấu đã nhắc |
+| Nhắc quầy vé gọi khách "trả tại quầy" | Lượt đặt chỗ trả tiền tại quầy sắp tới giờ chạy mà chưa trả | **Job 1 phút** (`jobs/nhac_khach_quay_ve.py`) — nhắc nhân viên quầy vé, mỗi nhân viên + lượt đặt 1 lần, tự gỡ nhắc khi đã xử lý |
+| Cảnh báo giấy tờ nhân sự sắp / đã hết hạn (UC-49) | Bằng lái, giấy khám sức khỏe sắp hết hạn hoặc đã hết | **Job 24 giờ** (`jobs/canh_bao_giay_to.py`) — chỉ nhắc, không khóa tài khoản / gỡ biên chế |
 
 - **Vì sao `khong_den` không dùng job hay lazy-check**: chỉ người trên xe biết khách có tới hay không; mốc giờ trên lịch sai khi xe trễ hoặc chuyến đang hoãn và từng làm khách bị phạt oan.
 - **Webhook không thay thế được job/lazy-check hoàn toàn**: cổng thanh toán có thể không gọi được (mất mạng phía khách, khách đóng tab giữa chừng) — luôn cần 1 "lưới an toàn" cuối cùng để không giữ ghế vô thời hạn.
 - **`jobs/quet_ve_het_han.py`** chạy bằng APScheduler ngay trong tiến trình FastAPI (không cần service riêng, không cần Celery/Redis — quy mô BTL không cần hàng đợi phức tạp): mỗi 1 phút, chuyển `het_han` các vé giữ tạm đã quá `han_giu_cho_den` và báo khách.
+- **Toàn bộ 8 job** đăng ký trong `main.py`: `quet_ve_het_han` (1 phút), `quet_chuyen_chua_co_xe` (5 phút), `quet_giao_dich_vnpay` (60 giây, chỉ sandbox), `quet_hang_ton` (1 giờ), `quet_nhac_sap_di` (5 phút), `nhac_khach_quay_ve` (1 phút), `canh_bao_giay_to` (24 giờ), `nhac_quan_ly` (07:00 giờ VN + 1 lần sau khi khởi động).
 - Chu kỳ quét 1 phút là đủ chính xác cho mốc 5 phút của "thanh toán ngay" — trường hợp cần phản hồi tức thời (thanh toán thành công) đã có webhook lo, job chỉ là lưới an toàn.
 
 ---
@@ -241,33 +216,39 @@ Dùng WebSocket có sẵn trong FastAPI, không polling:
 ## 7. Docker
 
 **`backend/Dockerfile`** — ý chính:
-- Base image `python:3.x-slim`.
+- Base image `python:3.12-slim`.
 - Copy `requirements.txt` và cài dependency **trước** khi copy code — tận dụng cache của Docker.
 - Dùng `psycopg2-binary` (không cần compiler trong image).
-- Chạy bằng **Uvicorn**: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
+- Lệnh khởi động: `yoyo apply --batch --no-config-file --database "$DATABASE_URL" ./migrations && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}` — migration lỗi thì server không khởi động.
 
-**`.dockerignore`** — loại `__pycache__/`, `.git/`, `venv/`, `.env*` ra khỏi image.
+**`.dockerignore`** — loại `__pycache__/`, `*.pyc`, `.env`, `.env.*`, `venv/`, `.git/`, `tests/` ra khỏi image.
 
-**`docker-compose.yml`** — dựng backend + Postgres local giống hệt production:
+**`docker-compose.yml`** — dựng backend + Postgres cho dev local:
 ```yaml
 services:
   backend:
     build: ./backend
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload   # ghi đè CMD: dev KHÔNG tự chạy migration
     ports: ["8000:8000"]
-    env_file: .env
-    depends_on: [db]
+    env_file: ./backend/.env
+    depends_on:
+      db:
+        condition: service_healthy
     volumes: ["./backend:/app"]
   db:
     image: postgres:16
     environment:
       POSTGRES_DB: nha_xe
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres_dev_only   # chỉ dùng cho máy dev
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
     volumes: ["pgdata:/var/lib/postgresql/data"]
-    ports: ["5432:5432"]
+    ports: ["5433:5432"]   # 5433 ở máy để không đụng Postgres cài sẵn
 volumes:
   pgdata:
 ```
-Thành viên mới chỉ cần `docker-compose up` là có đủ backend + database chạy local, không cần cài Postgres tay trên máy.
+Thành viên mới chỉ cần `docker compose up -d` rồi chạy migration (mục 10) là có đủ backend + database local, không cần cài Postgres tay.
 
 **Frontend không cần Docker** — Vercel build/serve trực tiếp từ source.
 
@@ -277,44 +258,47 @@ Thành viên mới chỉ cần `docker-compose up` là có đủ backend + datab
 
 | Thành phần | Nơi deploy | Lưu ý |
 |---|---|---|
-| Frontend (khách hàng + nhân viên) | Vercel | Deploy tự động mỗi khi push nhánh `main`, có CDN sẵn |
-| Backend | Render (Free Web Service) hoặc Fly.io | Deploy trực tiếp từ Dockerfile. Render free **ngủ sau ~15 phút không có traffic** — job định kỳ (mục 5) sẽ không chạy trong lúc ngủ, cần biết trước khi demo/bảo vệ đồ án |
-| Database | Supabase (Postgres free tier) | Connection string đưa vào biến môi trường, không hardcode |
-| Migration khi deploy | Chạy `yoyo apply` như một bước trong CI/CD trước khi khởi động backend mới | Đảm bảo Postgres production luôn khớp với migration mới nhất trong git |
+| Frontend (khách hàng + nhân viên) | Vercel, thư mục gốc `frontend/` | Tự deploy khi push `main`. `frontend/shared/api-client.js` gọi backend Render khi không chạy ở localhost / IP LAN |
+| Backend | Render (Free Web Service, Docker) | Tự build lại từ `backend/Dockerfile` khi push `main`. Free **ngủ sau ~15 phút không có traffic** — job định kỳ (mục 5) không chạy trong lúc ngủ; `nhac_quan_ly` chạy bù 1 lần sau khi thức dậy |
+| Database | Supabase Postgres, kết nối qua **Session pooler** | Session pooler giữ được `LISTEN` cho real-time (mục 6.1). Connection string đặt ở biến `DATABASE_URL` trên Render |
+| Migration khi deploy | **Tự chạy lúc container khởi động** (CMD của Dockerfile, mục 7) | Không cần bước riêng trong CI và không ai phải chạy tay trên Supabase; migration lỗi thì bản mới không lên |
+| Email / ảnh / thanh toán | Brevo API, Cloudinary, VNPay | Khóa API đặt ở biến môi trường của Render |
 
-Biến môi trường (JWT secret, DB connection string, mail password) cấu hình trực tiếp trên dashboard của Render/Vercel/Supabase — **không commit vào git dưới bất kỳ hình thức nào**, kể cả file tên lạ như `.env.py` (bài học từ bản v1: file này đã bị lộ vì `.gitignore` chỉ có pattern `*.env`, không khớp `.env.py`).
+Biến môi trường (JWT secret, DB connection string, khóa Brevo / Cloudinary / VNPay) cấu hình trực tiếp trên dashboard của Render — **không commit vào git dưới bất kỳ hình thức nào**, kể cả file tên lạ như `.env.py` (bài học từ bản v1: file này đã bị lộ vì `.gitignore` chỉ có pattern `*.env`, không khớp `.env.py`).
 
 ---
 
 ## 9. Checklist bảo mật (rút kinh nghiệm từ bản v1)
 
-- [ ] `.gitignore` chặn đúng mọi biến thể file env: `.env`, `.env.*`, `*.env` — kiểm tra bằng `git status` trước khi commit lần đầu.
-- [ ] Không có secret nào (JWT key, mật khẩu mail) nằm trong code hay file đã commit — chỉ đọc từ biến môi trường.
-- [ ] CORS chỉ cho phép đúng domain frontend thật (không dùng `origins: "*"` ở production).
-- [ ] Không bật chế độ debug của framework khi chạy production.
-- [ ] JWT secret đủ dài, sinh ngẫu nhiên.
-- [ ] Rate limiting cho các endpoint nhạy cảm: đăng nhập, gửi/xác nhận OTP (đăng ký + quên mật khẩu), **giữ ghế** (chặn spam tạo `giu_cho` hàng loạt làm nghẽn ghế thật).
-- [ ] Mọi câu SQL đều dùng parameterized query (`%s`), tuyệt đối không nối chuỗi trực tiếp giá trị người dùng nhập vào câu SQL.
-- [ ] Endpoint quên mật khẩu không tiết lộ email có tồn tại trong hệ thống hay không (giữ nguyên hành vi bản v1, `NGHIEP_VU.md` mục 2.1).
-- [ ] Endpoint quét/xem chuyến, danh sách ghế không lộ thông tin cá nhân của khách khác (chỉ trả trạng thái ghế trống/đã giữ, không trả tên/SĐT người đang giữ).
-- [ ] `thanh_toan_callback.py` (mục 5) xác thực **chữ ký/secret riêng của cổng thanh toán**, không tin tưởng bất kỳ request nào tự xưng "tôi là cổng thanh toán" — nếu không xác thực, ai cũng có thể gọi endpoint này để tự đánh dấu vé của mình là `da_thanh_toan` mà không trả tiền thật.
-- [ ] Các cột `so_tai_khoan_nhan`/`ten_ngan_hang_nhan`/`ten_chu_tai_khoan_nhan` trong `lich_su_hoan_tien` (`DATABASE.md` mục 4.1) chỉ `ke_toan`/`quan_ly` đọc được — endpoint `ke_toan.py` phải kiểm tra `vai_tro` trước khi trả các trường này, không để lộ qua endpoint tra cứu tình trạng hoàn tiền dùng chung với nhân viên quầy vé (`NGHIEP_VU.md` mục 8.4).
+Trạng thái đối chiếu code ngày 15/12/2026:
+
+- [x] `.gitignore` chặn đúng mọi biến thể file env: `.env`, `.env.*`, `*.env` (giữ lại `*.env.example`), cùng `yoyo.ini`.
+- [x] Không có secret nào trong code — chỉ đọc từ biến môi trường (`config.py`).
+- [x] CORS chỉ cho phép các domain liệt kê trong biến `CORS_ORIGINS` (không dùng `"*"`).
+- [x] Không bật chế độ debug của FastAPI.
+- [x] JWT secret đọc từ biến môi trường (đặt chuỗi dài, ngẫu nhiên trên Render).
+- [ ] **Rate limiting — chưa có** cho đăng nhập, gửi/xác nhận OTP, giữ ghế. Rủi ro đã biết: spam giữ ghế làm nghẽn ghế thật trong thời hạn giữ tạm.
+- [x] Mọi câu SQL dùng parameterized query (`%s`), không nối chuỗi giá trị người dùng nhập.
+- [x] Quên mật khẩu không tiết lộ email có tồn tại hay không (`NGHIEP_VU.md` mục 2.1).
+- [x] API sơ đồ ghế / tra cứu chuyến chỉ trả trạng thái ghế, không trả tên / SĐT người giữ; tra cứu đơn hàng công khai không trả tên / SĐT / cước.
+- [x] `routes/thanh_toan.py` (IPN, trang kết quả) kiểm tra **chữ ký HMAC-SHA512** (`vnpay_service.py`) và số tiền trước khi ghi nhận — request không có chữ ký đúng bị từ chối.
+- [x] Thông tin tài khoản nhận hoàn tiền chỉ trả qua các route `ke_toan.py` (yêu cầu vai trò `ke_toan`), không lộ qua tra cứu của quầy vé (`NGHIEP_VU.md` mục 8.4).
 
 ---
 
 ## 10. Hướng dẫn bắt đầu cho thành viên mới
 
 ```bash
-git clone <repo-url>
-cd project-root
+git clone https://github.com/nguyenvietanhit19/Project1_HeThongQuanLyNhaXeKhachLienTinh.git
+cd Project1_HeThongQuanLyNhaXeKhachLienTinh
 cp backend/.env.example backend/.env   # điền giá trị thật (xin từ trưởng nhóm, không tự bịa)
-docker-compose up                      # dựng backend + Postgres local
-# chạy migration lần đầu:
-docker-compose exec backend yoyo apply
+docker compose up -d                   # dựng backend + Postgres local
+docker compose exec backend sh -c 'yoyo apply --database "$DATABASE_URL" ./migrations'   # chạy migration (lần đầu và mỗi khi có file mới)
+docker compose exec backend python -m pytest tests/unit -q                               # chạy unit test
 ```
-Sau đó backend chạy tại `http://localhost:8000/docs` (Swagger UI tự sinh — dùng luôn để test API thay vì Postman thủ công).
+Sau đó backend chạy tại `http://localhost:8000/docs` (Swagger UI tự sinh — dùng luôn để test API).
 
-Frontend chạy độc lập — mở trực tiếp file HTML hoặc dùng 1 static server nhẹ, trỏ file cấu hình về `http://localhost:8000`. Nhớ test **cả 2 thư mục** `frontend/khach-hang/` và `frontend/nhan-vien/`.
+Frontend: mở thư mục `frontend/` bằng Live Server (VSCode) tại `http://127.0.0.1:5500`; `shared/api-client.js` tự trỏ về `http://localhost:8000`. Nhớ test cả trang khách hàng lẫn trang cán bộ.
 
 ---
 
@@ -322,4 +306,4 @@ Frontend chạy độc lập — mở trực tiếp file HTML hoặc dùng 1 sta
 
 - Tên bảng, cột, biến trong Python: `snake_case` không dấu tiếng Việt trong tên (dữ liệu bên trong vẫn lưu tiếng Việt có dấu bình thường).
 - Tên file/thư mục: nhất quán `snake_case`.
-- Mỗi Repository/Service đặt tên theo entity số ít: `VeRepository`, không phải `VesRepository`.
+- Mỗi Repository/Service là 1 module đặt tên theo entity số ít + hậu tố: `ve_repository.py`, `dat_ve_service.py`.

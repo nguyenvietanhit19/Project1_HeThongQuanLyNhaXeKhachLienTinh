@@ -102,7 +102,7 @@ class VaiTroDuocTaoResponse(BaseModel):
 
 
 # ---------------------------------------------------------
-# UC-37: khóa / mở khóa tài khoản (NGHIEP_VU.md UC-37; KE_HOACH_UC37 bước 1)
+# UC-37: khóa / mở khóa tài khoản (NGHIEP_VU.md UC-37)
 # ---------------------------------------------------------
 class DoiTrangThaiTaiKhoanRequest(BaseModel):
     """Body của POST khóa / mở khóa. Lý do BẮT BUỘC (cả khóa lẫn mở khóa), chỉ là chữ tự do — không chọn từ danh sách."""
@@ -136,7 +136,7 @@ class DoiTrangThaiTaiKhoanResponse(BaseModel):
 
 
 # ---------------------------------------------------------
-# Đổi văn phòng của cán bộ — nhánh kèm UC-36 (NGHIEP_VU.md; KE_HOACH_DOI_VAN_PHONG.md)
+# Đổi văn phòng của cán bộ — nhánh kèm UC-36 (NGHIEP_VU.md mục 12)
 # ---------------------------------------------------------
 SO_TU_TOI_DA_LY_DO_DOI_VAN_PHONG = 200
 SO_KY_TU_TOI_DA_LY_DO_DOI_VAN_PHONG = 2000  # chặn kỹ thuật: tránh 1 "từ" dài vô hạn

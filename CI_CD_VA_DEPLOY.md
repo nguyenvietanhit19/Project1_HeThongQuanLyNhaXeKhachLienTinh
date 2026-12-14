@@ -23,7 +23,7 @@ Bạn A sửa `auth_middleware.py` để thêm 1 kiểm tra quyền mới. Bạn
 
 Lý do cốt lõi: việc "code có chạy đúng không" không nên phụ thuộc vào trí nhớ/sự cẩn thận của từng người mỗi lần merge — nên để máy kiểm tra tự động, giống nhau, không quên, mỗi lần đều như nhau. Con người dồn sức vào việc máy không làm được (đọc hiểu logic, review thiết kế).
 
-### Ví dụ file thật (khi đã có test để chạy)
+### File đang dùng trong repo
 
 ```yaml
 # .github/workflows/backend-ci.yml
@@ -45,7 +45,9 @@ jobs:
       - run: pytest backend/tests/unit                 # chạy test
 ```
 
-Đọc theo thứ tự: "khi nào" (`on: pull_request`) → "chạy trên máy gì" (`runs-on`) → "làm các bước gì theo thứ tự" (`steps`). Không cần nhớ hết cú pháp ngay, cứ copy mẫu này và chỉnh khi cần.
+Đọc theo thứ tự: "khi nào" (`on: pull_request`) → "chạy trên máy gì" (`runs-on`) → "làm các bước gì theo thứ tự" (`steps`). Đây đúng là nội dung file `.github/workflows/backend-ci.yml` hiện có — repo **chỉ có workflow này** (chạy unit test khi mở PR vào `main`), không có workflow deploy.
+
+**Lưu ý trạng thái:** ngày 14/12/2026 đã cập nhật dữ liệu giả của 19 test lỗi có từ trước (thiếu `kenh_ban`, `ma_tham_chieu_vnpay`, các trường nhân viên bán; hàm Repository giả sai số tham số). Chạy `docker compose exec backend python -m pytest tests/unit -q` ở máy dev cho kết quả **1618/1618 test qua**, nên từ nay dấu ❌ của CI trên PR là do thay đổi của chính PR đó.
 
 ---
 
@@ -79,15 +81,20 @@ Render và Vercel đều có sẵn tính năng "tự deploy khi có push vào `m
 
 Nếu đợi đến sát ngày bảo vệ đồ án mới deploy lần đầu tiên, phát hiện lỗi lúc đó sẽ **không còn đủ thời gian sửa**.
 
-### Việc nên làm đầu tiên khi bắt tay viết lại
+### Hệ thống đang deploy thế nào
 
-Deploy 1 bản **cực kỳ đơn giản** trước — chỉ cần 1 API trả về `"OK"` và kết nối thử tới Postgres trên Supabase. Deploy thử lên Render, kiểm tra chạy được thật trên internet chưa. Việc này xác nhận toàn bộ "đường ống" đã thông:
+| Phần | Nơi chạy | Tự deploy |
+|---|---|---|
+| Frontend | Vercel, thư mục gốc `frontend/`, không có bước build — `https://project1-he-thong-quan-ly-nha-xe-kh.vercel.app` | Mỗi lần `main` đổi |
+| Backend | Render free, Docker từ `backend/Dockerfile` — `https://nha-xe-khach-backend.onrender.com` | Mỗi lần `main` đổi (mất khoảng 1–2 phút) |
+| Database | Supabase Postgres, kết nối qua Session pooler | — |
+| Email / ảnh / thanh toán | Brevo API, Cloudinary, VNPay (giả lập hoặc sandbox) | — |
 
-```
-Docker build → Render chạy được → kết nối tới Supabase → Vercel gọi được backend
-```
-
-**Xác nhận xong đường ống này rồi mới bắt đầu dồn công sức viết tính năng phức tạp lên trên.** Sau đó mỗi tính năng làm xong cứ đẩy lên, tự động deploy tiếp theo vòng lặp ở trên — không phải lo nghĩ lại từ đầu mỗi lần.
+- **Migration production chạy tự động**: lệnh khởi động trong `backend/Dockerfile` chạy `yoyo apply` trước rồi mới bật uvicorn. Merge PR có file migration mới → Render build lại → migration tự áp lên Supabase. **Không ai chạy migration tay trên Supabase.** Migration lỗi thì bản mới không khởi động được (Render giữ bản cũ), xem log trên Render.
+- **Dev local thì khác**: `docker-compose.yml` ghi đè lệnh khởi động thành uvicorn `--reload` nên **không** tự chạy migration — phải chạy `yoyo apply` tay (`HUONG_DAN_LAM_VIEC.md`).
+- **Frontend tự chọn backend**: `frontend/shared/api-client.js` gọi `http://localhost:8000` khi trang mở ở localhost / 127.0.0.1 / IP LAN, còn lại gọi backend Render — không cần biến môi trường hay bước build.
+- **Render free ngủ** sau ~15 phút không ai gọi: lần gọi đầu chờ khoảng 1 phút, job nền không chạy trong lúc ngủ. Trước buổi demo nên mở trang trước vài phút.
+- Biến môi trường (DB, JWT, khóa Brevo / Cloudinary / VNPay, `CORS_ORIGINS`) đặt trên dashboard Render — không commit vào git.
 
 ---
 
@@ -99,4 +106,4 @@ Docker build → Render chạy được → kết nối tới Supabase → Verce
 | Ai chạy các lệnh đó? | Máy chủ của GitHub (miễn phí, có giới hạn số phút/tháng nhưng đủ dùng cho BTL) |
 | Có cần tự viết workflow để deploy không? | Không bắt buộc — Render/Vercel có sẵn tính năng tự deploy khi push vào `main`, chỉ cần bật trong dashboard |
 | Dev xong hết mới deploy, hay vừa dev vừa deploy? | **Vừa dev vừa deploy**, lặp lại nhiều lần suốt project — deploy sớm ngay từ bản đơn giản nhất để phát hiện lỗi deploy sớm |
-| Việc đầu tiên nên làm khi bắt đầu viết lại? | Deploy 1 API "Hello World" + kết nối DB thử trước, xác nhận đường ống hoạt động, rồi mới viết tính năng thật |
+| Merge xong có phải chạy migration trên Supabase không? | Không — Dockerfile tự chạy `yoyo apply` mỗi lần Render khởi động bản mới. Chỉ dev local mới chạy tay |

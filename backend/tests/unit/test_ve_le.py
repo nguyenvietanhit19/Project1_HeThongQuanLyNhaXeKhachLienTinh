@@ -193,10 +193,12 @@ def _ipn(so_tien=300000, ma_phan_hoi="00", trang_thai="00", ma_gd=MA_GD):
 @pytest.fixture
 def ipn_kho(monkeypatch):
     ghi = {"ghi": [], "ve": {"id": "ve-1", "ma_ve": "VE00001", "ma_dat_cho": "DC0001", "gia": 300000,
-                              "trang_thai": "giu_cho", "loai_hinh_thanh_toan": "thanh_toan_tai_quay", "han_giu_cho_den": None},
+                              "trang_thai": "giu_cho", "loai_hinh_thanh_toan": "thanh_toan_tai_quay", "han_giu_cho_den": None,
+                              "ma_tham_chieu_vnpay": MA_GD},
            "ghi_ket_qua": 1}
     monkeypatch.setattr(tt.repo, "lay_ve_theo_ma_ve", lambda ma: ghi["ve"])
-    monkeypatch.setattr(tt.repo, "ghi_nhan_thanh_toan_ve_le", lambda ma, gd: ghi["ghi"].append((ma, gd)) or ghi["ghi_ket_qua"])
+    monkeypatch.setattr(tt.repo, "ghi_nhan_thanh_toan_ve_le",
+                        lambda ma, tham_chieu, gd: ghi["ghi"].append((ma, gd)) or ghi["ghi_ket_qua"])
     monkeypatch.setattr(tt.repo, "lay_ve_cua_dat_cho", lambda ma: pytest.fail("không được xử lý như giao dịch của cả lượt"))
     return ghi
 

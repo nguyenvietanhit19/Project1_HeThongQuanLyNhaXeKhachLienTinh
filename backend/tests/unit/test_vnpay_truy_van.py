@@ -52,9 +52,10 @@ def test_phan_hoi_dung_chu_ky_thi_hop_le_sua_so_tien_thi_khong():
 
 @pytest.fixture
 def kho(monkeypatch):
-    ghi = {"da_tra": [], "huy": [], "ve": [{"so_ghe": "1", "gia": 400000, "trang_thai": "giu_cho", "loai_hinh_thanh_toan": "thanh_toan_ngay"}]}
-    monkeypatch.setattr(tt.repo, "ghi_nhan_thanh_toan_ngay", lambda ma, gd: ghi["da_tra"].append((ma, gd)) or 1)
-    monkeypatch.setattr(tt.repo, "huy_thanh_toan_ngay", lambda ma: ghi["huy"].append(ma) or 1)
+    ghi = {"da_tra": [], "huy": [], "ve": [{"so_ghe": "1", "gia": 400000, "trang_thai": "giu_cho", "loai_hinh_thanh_toan": "thanh_toan_ngay",
+                                            "kenh_ban": None, "ma_tham_chieu_vnpay": MA_GD}]}
+    monkeypatch.setattr(tt.repo, "ghi_nhan_thanh_toan_ngay", lambda ma, gd, *_: ghi["da_tra"].append((ma, gd)) or 1)
+    monkeypatch.setattr(tt.repo, "huy_thanh_toan_ngay", lambda ma, *_: ghi["huy"].append(ma) or 1)
     monkeypatch.setattr(tt.repo, "lay_ve_cua_dat_cho", lambda ma: ghi["ve"])
     return ghi
 

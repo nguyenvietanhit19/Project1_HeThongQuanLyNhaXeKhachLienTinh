@@ -1,4 +1,4 @@
-"""API Router khiếu nại hàng thiếu / hỏng bên trong kiện — KHIEU_NAI_DON_HANG_GUI.md.
+"""API Router khiếu nại hàng thiếu / hỏng bên trong kiện — NGHIEP_VU.md mục 10.6.
 
 Route mỏng: kiểm tra quyền qua yeu_cau_vai_tro rồi gọi khieu_nai_service.
 - nhan_vien_gui_hang (văn phòng nhận của đơn): xem, lập biên bản, ghi "chưa đủ điều kiện".

@@ -132,7 +132,7 @@ class HoSoPhuXeChuaCoTaiKhoanResponse(BaseModel):
 
 
 # ---------------------------------------------------------
-# UC-51: cho nghỉ việc (NGHIEP_VU.md UC-51; KE_HOACH_UC51_CHO_NGHI_VIEC.md)
+# UC-51: cho nghỉ việc (NGHIEP_VU.md UC-51)
 # ---------------------------------------------------------
 class ChoNghiViecRequest(BaseModel):
     """Body của POST cho nghỉ việc. Ngày nghỉ bỏ trống = hôm nay (giờ VN); lý do bắt buộc, 1-500 ký tự sau khi cắt khoảng trắng."""

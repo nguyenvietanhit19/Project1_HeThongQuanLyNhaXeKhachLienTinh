@@ -2,7 +2,7 @@
 
 Actor: quan_ly_nhan_su (chỉ thấy dòng của CHÍNH MÌNH) hoặc quan_ly (thấy toàn bộ, lọc thêm theo người).
 Quyền thật sự do service này quyết định — route chỉ lọc vai trò thô. quan_ly_nhan_su luôn bị ép về phạm vi
-của mình dù client gửi `nguoi_id` là ai (NHAP_QUAN_LY_NHAN_SU.md mục 11.1, quyết định 14).
+của mình dù client gửi `nguoi_id` là ai (NGHIEP_VU.md UC-52).
 
 Chỉ ĐỌC: không có hàm ghi / sửa / xóa nhật ký ở đây.
 """

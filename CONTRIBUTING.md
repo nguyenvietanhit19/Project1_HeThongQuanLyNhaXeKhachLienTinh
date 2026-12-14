@@ -1,6 +1,8 @@
 # Hướng dẫn chia việc & làm việc nhóm (CONTRIBUTING)
 
-Tài liệu này mô tả cách nhóm 5 người chia việc code cho nhau sao cho **chuyên nghiệp**, **mỗi người chỉ cần hiểu sâu đúng phần nghiệp vụ của mình**, và **ít xung đột nhất có thể trong phạm vi cho phép** — đọc trước khi bắt đầu code, cùng với 6 tài liệu nghiệp vụ/kỹ thuật đã có ở `README.md`.
+Tài liệu này mô tả cách nhóm 5 người chia việc code cho nhau sao cho **chuyên nghiệp**, **mỗi người chỉ cần hiểu sâu đúng phần nghiệp vụ của mình**, và **ít xung đột nhất có thể trong phạm vi cho phép** — đọc trước khi bắt đầu code, cùng với các tài liệu nghiệp vụ/kỹ thuật liệt kê ở `README.md`.
+
+> **Cập nhật 15/12/2026 theo code thật:** mục 2 (ai làm phần nào), 4 (cấu trúc file), 5.2 (job), 5.6 (hàm dùng chung) và 8 (migration) đã sửa theo đúng code đang chạy. Các mục còn lại là **nguyên tắc làm việc** nhóm đặt ra lúc đầu, vẫn áp dụng. Danh sách file đầy đủ: `ARCHITECTURE.md` mục 3.
 
 ---
 
@@ -17,38 +19,39 @@ Nhóm đã cân nhắc 2 cách:
 
 ## 2. 5 người & vai trò phụ trách
 
-| # | Người | Vai trò | UC | Ghi chú |
-|---|---|---|---|---|
-| **1** | **Trưởng nhóm** | Đăng ký/Đăng nhập + toàn bộ **Quản lý** | 01,02,03,18,29,30,31,32,33,34,35,36,37,39,47,48 (16 UC) | Người tạo khu vực/điểm/tuyến/lịch chạy định kỳ/loại xe/giá vé/xe/biên chế/tài khoản — đúng người hiểu sâu nhất cấu trúc dữ liệu nền |
-| **2** | | **Khách hàng + Nhân viên quầy vé** | 04,05,08,09,11,41,53 (7 UC) | Ôm luôn thuật toán chống trùng ghế (phần khó/nhạy cảm nhất hệ thống — xem mục 5.1) |
-| **3** | | **Phụ xe** | 12,13,15,17,26,27,28,39 (8 UC) | Chỉ gọi hàm có sẵn từ người 1, 4, 5 — không tự viết logic |
-| **4** | | **Điều độ viên** | 19,20,44,39 (4 UC) | |
-| **5** | | **Nhân viên gửi hàng + Kế toán** | 22,23,24,25 (4 UC) | |
+Phân công thực tế (theo các nhánh `feature/<tên>-...` đã merge):
 
-Bảng trên đã cập nhật theo việc **gộp use case** (xem `NGHIEP_VU.md` mục 11, bảng "Các UC đã gộp"): UC-10→09, 16→15, 38→37, 40→20, 42→41 (gộp cùng mục tiêu); UC-14→12, 45→44, 46→25, 21 và 43→19 (cơ chế chạy nền, không phải use case riêng); UC-50→49. Hiện còn **40 use case**. UC-49, 51, 52 (hồ sơ nhân sự vận hành, cho nghỉ việc, nhật ký — vai trò `quan_ly_nhan_su`) **chưa phân công người**. Code/job của các cơ chế đã gộp (`quet_no_show` thuộc người 2, `quet_chua_gan_xe` người 4, `quet_hang_ton` và `quet_hoan_tien_tu_dong` người 5...) vẫn giữ nguyên người phụ trách, chỉ đổi cách tính use case.
+| # | Người | Phần phụ trách | UC chính |
+|---|---|---|---|
+| **1** | **Vanh** (trưởng nhóm) | Đăng ký / đăng nhập, toàn bộ **Quản lý** (danh mục, lịch chạy, giá vé, chuyến, thống kê, giao diện khách hàng), **Khách hàng** (trang chủ, tra cứu, đặt vé, VNPay), **Điều độ viên** (phân công theo tuyến, sự cố, xe chạy thay), **Kế toán**; khung dự án, real-time | 01–05, 08, 18–20, 22, 29–35, 39, 41, 44, 47, 48, 53 |
+| **2** | **Sơn** | **Nhân viên quầy vé** (bán vé, in vé, hủy hoàn ở quầy, thống kê quầy); bản đầu của gán xe UC-44 | 09, 11, 41 (quầy), 39 (quầy) |
+| **3** | **Dũng** | **Phụ xe** (giao diện di động: lên / xuống xe, hành trình, chất / dỡ hàng, báo sự cố, chiều ngược) | 12, 13, 15, 17, 26, 27, 39 (phụ xe) |
+| **4** | **Nghĩa** | **Quản lý nhân sự** (hồ sơ, giấy tờ, ảnh Cloudinary, cho nghỉ việc, nhật ký, đổi văn phòng), tài khoản cán bộ | 36, 37, 49, 51, 52 |
+| **5** | **Trinh** | **Nhân viên gửi hàng** (nhận, giao, hàng tồn, hủy đơn, khiếu nại); bản đầu của hoàn tiền kế toán | 23, 24, 25, 54, 39 (gửi hàng) |
 
-### Chi tiết backend/frontend từng người
+Số UC theo `NGHIEP_VU.md` mục 11 (40 use case đang dùng; UC-28 đã bỏ 12/12/2026, UC-54 hủy đơn gửi hàng thêm sau). Nhiều phần do trưởng nhóm sửa / làm tiếp sau khi thành viên bàn giao — xem `LICH_SU_THAY_DOI.md`.
 
-**1 — Đăng ký/đăng nhập + Quản lý** (Trưởng nhóm)
-- Backend: `nguoi_dung_repository`, `mat_khau_service`, `tai_khoan_can_bo_service`, `email_service`, `auth_middleware`, `khu_vuc/diem_don_tra/tuyen_repository`, `lich_chay_service` (UC-18/47), `chuyen_service` (UC-48), `xe/loai_xe/gia_ve/xe_nhan_su_repository`, `websocket_manager` (hạ tầng, xem mục 5.3), routes: `auth.py`, `tai_khoan_can_bo.py`, `quan_ly.py`.
-- Frontend: đăng ký/đăng nhập/quên mật khẩu (`frontend/khach-hang/`), `frontend/nhan-vien/dang-nhap.html` (trang đăng nhập chung duy nhất cho mọi vai trò cán bộ, tự viết script riêng — không phụ thuộc file của vai trò nào), và toàn bộ `frontend/nhan-vien/quan-ly/` (nav, api-client, auth-check, css... đều là file riêng của domain này, không dùng chung với vai trò khác — xem mục 5.5).
-- Cũng là người dựng **khung dự án ngày đầu tiên** — xem mục 5.4.
+### Chi tiết backend/frontend từng phần
 
-**2 — Khách hàng + Nhân viên quầy vé**
-- Backend: `tim_kiem_chuyen_service` (UC-04), `ve_lock_repository` (thuật toán khóa ghế — mục 5.1), `ve_repository`, `dat_ve_service`, `thanh_toan_service`, `thanh_toan_callback.py`, `jobs/quet_ve_het_han.py` (UC-12), routes: `chuyen.py`, `ve.py`, `quay_ve.py`.
-- Frontend: `frontend/khach-hang/` (tra cứu, chọn ghế, thanh toán, lịch sử vé), `frontend/nhan-vien/quay-ve/`.
+**1 — Vanh**
+- Backend: `nguoi_dung_repository`, `mat_khau_service`, `email_service`, `auth_middleware`, `dia_diem_*`, `gia_ve_*`, `lich_chay_*`, `chuyen_service`, `xe_*`, `bien_che_*`, `thong_ke_quan_ly_*`, `cau_hinh_*`, `tuyen_pho_bien_*`; `tim_kiem_chuyen_*`, `ve_lock_repository`, `dat_ve_service`, `thanh_toan_service`, `vnpay_service`, `cong_thanh_toan_gia_service`; `dieu_do_*`, `phan_cong_dieu_do_*`, `su_co_giua_duong_*`, `xe_ve_goc_service`, `nhat_ky_dieu_do_*`; `ke_toan_hoan_tien_*`; `websocket_manager`, `cap_nhat_truc_tiep_service`. Routes: `auth.py`, `quan_ly.py`, `cau_hinh.py`, `tuyen_pho_bien.py`, `chuyen.py`, `ve.py`, `thanh_toan.py`, `dieu_do.py`, `phan_cong_dieu_do.py`, `nhat_ky_dieu_do.py`, `ke_toan.py`, `websocket.py`.
+- Frontend: `frontend/index.html`, `frontend/khach-hang/`, `frontend/nhan-vien/dang-nhap.html`, `nhan-vien/quan-ly/`, `nhan-vien/dieu-do/`, `nhan-vien/ke-toan/`, `frontend/shared/`.
 
-**3 — Phụ xe**
-- Backend: chỉ route `phu_xe.py` — **không tự viết logic**, chỉ gọi hàm có sẵn từ người 4 (`chuyen_xe_service`), người 2 (`ve_repository`), người 5 (`gui_hang_service`).
+**2 — Sơn**
+- Backend: `quay_ve_service`, `quay_ve_repository`, `thong_ke_quay_*`, route `quay_ve.py`.
+- Frontend: `frontend/nhan-vien/quay-ve/`.
+
+**3 — Dũng**
+- Backend: route `phu_xe.py`, `phu_xe_chi_tiet_service`, `ve_service` (lên / xuống xe), `khong_den_service`, `di_chuyen_service` — gọi `chuyen_xe_service` (hành trình, sự cố) và `gui_hang_service` (chất / dỡ hàng).
 - Frontend: `frontend/nhan-vien/phu-xe/` (giao diện di động).
 
-**4 — Điều độ viên**
-- Backend: `chuyen_xe_repository`, `chuyen_xe_service` (vòng đời chuyến, vị trí xe, gán xe, đổi xe, sự cố), `jobs/quet_chua_gan_xe.py` (UC-44), route `dieu_do.py`.
-- Frontend: `frontend/nhan-vien/dieu-do/` (gán xe, xử lý sự cố, đổi xe).
+**4 — Nghĩa**
+- Backend: `ho_so_nhan_su_service`, `nhan_su_van_hanh_repository`, `giay_to_nhan_su_repository`, `luu_tru_anh_service`, `tai_khoan_can_bo_*`, `tong_quan_nhan_su_*`, `nhat_ky_service`, `nhat_ky_doc_repository`, `nhat_ky_quan_ly_nhan_su_repository`, `nhat_ky_admin_repository`, job `canh_bao_giay_to.py`. Routes: `nhan_su.py`, `tai_khoan_can_bo.py`, `nhat_ky.py`.
+- Frontend: `frontend/nhan-vien/quan-li-nhan-su/`.
 
-**5 — Nhân viên gửi hàng + Kế toán**
-- Backend: `don_hang_repository`, `gui_hang_service`, `lich_su_hoan_tien_repository`, `hoan_tien_service`, `jobs/quet_hang_ton.py` (UC-25), `jobs/quet_hoan_tien_tu_dong.py` (UC-19), routes: `gui_hang.py`, `ke_toan.py`.
-- Frontend: `frontend/nhan-vien/gui-hang/`, `frontend/nhan-vien/ke-toan/`.
+**5 — Trinh**
+- Backend: `don_hang_repository`, `gui_hang_service`, `theo_doi_don_service`, `khieu_nai_*`, job `quet_hang_ton.py`. Routes: `gui_hang.py`, `khieu_nai.py`.
+- Frontend: `frontend/nhan-vien/gui-hang/`, trang khách `khach-hang/tra-cuu-don.html`.
 
 ---
 
@@ -75,7 +78,7 @@ Bảng trên đã cập nhật theo việc **gộp use case** (xem `NGHIEP_VU.md
    ├──> 3 GỌI 4: xác nhận xuất phát/tới điểm/báo sự cố (UC-15, UC-17) —
    │           đổi chuyen_xe.trang_thai, 3 không tự viết SQL cho việc này
    └──> 4 GỌI 5: khi chuyến bị hủy do sự cố khách quan (UC-19), gọi
-               hoan_tien_service.tao_hoan_tien() của 5 cho từng vé bị ảnh hưởng
+               lich_su_hoan_tien_repository.tao_hoan_tien() cho từng vé bị ảnh hưởng
                (5 chỉ tạo bản ghi hoàn tiền, không biết gì về xử lý sự cố)
 
 2 (ve_repository) ──── bị 5 gọi vào khi khách hủy vé nhận hoàn
@@ -87,7 +90,7 @@ Bảng trên đã cập nhật theo việc **gộp use case** (xem `NGHIEP_VU.md
                màn hình 3 sở hữu (chuyen-dang-chay.html) nhưng gọi API của 5
 ```
 
-**Ghi chú UC-41**: đây là UC do Khách hàng/Quầy vé (người 2) chủ động thực hiện (mục 11 `NGHIEP_VU.md`), nên phần lớn logic (đổi `ve.trang_thai`, gọi tạo hoàn tiền) nằm gọn trong code của người 2 — người 2 tự gọi `hoan_tien_service` của người 5, không cần người 5 chủ động làm gì. Chỉ UC-19 (tự động, do sự cố khách quan — người 4 xác nhận) mới thực sự là người 4 chủ động gọi sang người 2 và người 5.
+**Ghi chú UC-41**: đây là UC do Khách hàng/Quầy vé (người 2) chủ động thực hiện (mục 11 `NGHIEP_VU.md`), nên phần lớn logic (đổi `ve.trang_thai`, gọi tạo hoàn tiền) nằm gọn trong code của người 2 — người 2 tự gọi tạo khoản hoàn (`lich_su_hoan_tien_repository`), không cần người 5 chủ động làm gì. Chỉ UC-19 (tự động, do sự cố khách quan — người 4 xác nhận) mới thực sự là người 4 chủ động gọi sang người 2 và người 5.
 
 ### Tóm tắt: ai phải xong trước, ai chỉ cần gọi hàm
 
@@ -109,24 +112,24 @@ Bảng trên đã cập nhật theo việc **gộp use case** (xem `NGHIEP_VU.md
 
 Nhờ chia theo vai trò, **mỗi người giờ chỉ cần dựng đúng 1-2 giao diện nhất quán** (không còn tình trạng 1 người phải làm 3 phong cách UI khác hẳn nhau như bản chia theo domain trước) — nhưng vẫn áp dụng nguyên tắc "chia theo màn hình thực tế dùng" ở trong phạm vi của từng người.
 
-### Cấu trúc file gợi ý
+### Cấu trúc file thực tế
 
 ```
-frontend/khach-hang/
-  dang-ky.html  dang-nhap.html  quen-mat-khau.html      # người 1
-  tim-kiem.html  chon-ghe.html  thanh-toan.html  lich-su-ve.html   # người 2
-
-frontend/nhan-vien/
-  dang-nhap.html       # trang đăng nhập chung duy nhất cho mọi vai trò — tự viết script riêng
-  quan-ly/             # người 1 — toàn bộ, kể cả nav.js/api-client.js/auth-check.js/style.css riêng của domain này
-  quay-ve/             # người 2 — tự có nav.js/api-client.js/auth-check.js/css riêng, không import từ quan-ly/
-  phu-xe/
-    chuyen-dang-chay.html   # người 3 — gộp UC-12, UC-13, UC-15, UC-17, UC-26, UC-27
-  dieu-do/             # người 4 — tự có file riêng
-  gui-hang/  ke-toan/  # người 5 — tự có file riêng
+frontend/
+  index.html               # trang chủ công khai
+  shared/                  # DÙNG CHUNG: api-client.js, auth-check.js, design-tokens.css, hotline.js,
+                           #   thoi-gian-thuc.js (real-time), so-dien-thoai.js, hanh-trinh-don.*
+  khach-hang/              # dang-ky, dang-nhap, quen-mat-khau, tim-chuyen, cong-thanh-toan-gia,
+                           #   ket-qua-thanh-toan, ve-cua-toi, thong-bao, tra-cuu-don (+ .js/.css cùng tên)
+  nhan-vien/
+    dang-nhap.html  quen-mat-khau.html   # điểm vào chung cho mọi vai trò cán bộ
+    shared/auth-check.js
+    quan-ly/  quay-ve/  phu-xe/  dieu-do/  gui-hang/  ke-toan/  quan-li-nhan-su/
+                           # mỗi vai trò tự có nav.js / api-client.js / auth-check.js / css riêng
+    phu-xe/chuyen-dang-chay.html   # gộp UC-12, 13, 15, 17, 26, 27 trên 1 màn hình
 ```
 
-**Không có thư mục `shared/` dùng chung giữa các vai trò** — mỗi người tự viết CSS/JS riêng trong đúng thư mục domain của mình (kể cả nếu 2 domain cần logic gần giống nhau, VD `api-client.js` gọi API cơ bản, vẫn copy riêng — đơn giản hơn là phối hợp sửa chung 1 file, hợp với tinh thần "ít conflict nhất" mục 1). Ngoại lệ duy nhất là `frontend/nhan-vien/dang-nhap.html` (không thuộc riêng ai — điểm vào chung cho mọi vai trò) và `frontend/shared/design-tokens.css` (hệ thống màu/token dùng chung toàn app, xem `THIET_KE_UI.md`).
+Mỗi vai trò vẫn tự viết **khung trang** (menu, api-client, css) trong thư mục của mình, không import từ thư mục vai trò khác. Thư mục `frontend/shared/` chỉ chứa phần **thật sự giống nhau toàn hệ thống**: `design-tokens.css` (màu / token, `THIET_KE_UI.md`), `hotline.js` (hotline chung từ cấu hình), `thoi-gian-thuc.js` (WebSocket theo chủ đề, `ARCHITECTURE.md` mục 6.1), `so-dien-thoai.js`, `hanh-trinh-don.*` và `api-client.js` / `auth-check.js` cho trang khách. Thêm file vào `shared/` thì báo cả nhóm, vì sửa ở đây ảnh hưởng mọi trang.
 
 ---
 
@@ -144,11 +147,17 @@ frontend/nhan-vien/
 Bản kế hoạch kỹ thuật gốc (`ARCHITECTURE.md`) gộp hết tác vụ định kỳ vào 1 file — nếu giữ vậy, nhiều người cùng phải sửa chung 1 file → đúng kiểu rủi ro "merge sạch nhưng logic dẫm chân nhau" ở mục 1. **Đổi cách chia**: mỗi người viết 1 file job riêng, tự đăng ký lịch chạy độc lập trong `main.py`:
 
 ```
-jobs/quet_ve_het_han.py          # người 2 — hết hạn giữ chỗ (no-show KHÔNG có job: phụ xe xác nhận, UC-12)
-jobs/quet_chua_gan_xe.py         # người 4 — UC-44 (dang_hoan khi chưa gán xe)
-jobs/quet_hang_ton.py            # người 5 — UC-25
-jobs/quet_hoan_tien_tu_dong.py   # người 5 — UC-19 (chỉ ĐỌC chuyen_xe của người 4, tự ghi bảng của mình)
+jobs/quet_ve_het_han.py          # 1 phút  — vé giữ tạm / thanh toán ngay quá hạn → het_han (no-show KHÔNG có job: phụ xe xác nhận)
+jobs/quet_giao_dich_vnpay.py     # 60 giây — chỉ sandbox: hỏi VNPay các giao dịch chờ khi IPN không tới
+jobs/quet_nhac_sap_di.py         # 5 phút  — nhắc khách sắp tới giờ đón
+jobs/nhac_khach_quay_ve.py       # 1 phút  — nhắc quầy vé gọi khách "trả tại quầy" sắp tới giờ chạy
+jobs/quet_chuyen_chua_co_xe.py   # 5 phút  — UC-44: nhắc điều độ ≤48h / khẩn ≤6h, tới giờ chưa có xe → dang_hoan
+jobs/quet_hang_ton.py            # 1 giờ   — UC-25: nhắc gọi báo 24h, cảnh báo 7 ngày, hàng tồn 14 ngày
+jobs/canh_bao_giay_to.py         # 24 giờ  — UC-49: giấy tờ nhân sự sắp / đã hết hạn
+jobs/nhac_quan_ly.py             # 07:00   — nhắc quản lý sinh thêm chuyến / tạo bộ giá nối tiếp
 ```
+
+Không còn job hoàn tiền tự động (cơ chế "hoàn sau 3 tiếng" đã bỏ 07/12/2026) và không có job sinh chuyến (quản lý sinh thủ công, UC-47).
 
 ### 5.3. `websocket_manager.py` — hạ tầng dùng chung, xây 1 lần, không ai sửa lại
 
@@ -156,7 +165,7 @@ Người 1 xây file này lúc dựng khung dự án (mục 5.4), với 1 hàm d
 
 ### 5.4. `main.py`, `db.py`, `config.py`, migration đầu tiên — người 1 dựng khung dự án ngày đầu tiên
 
-Người 1 dựng bộ khung này trong buổi làm việc đầu tiên (vì cần bảng `nguoi_dung` + tài khoản `quan_ly` gốc sớm nhất — `DATABASE.md` mục 9): `docker-compose.yml`, `Dockerfile`, migration `0001_init_schema.sql` (kèm `CREATE EXTENSION pgcrypto`, seed tài khoản `quan_ly` gốc), `main.py`/`db.py`/`config.py` cơ bản chạy được `"OK"`. Sau đó **`main.py` chỉ còn bị chạm để thêm 1 dòng `include_router(...)`** mỗi khi 1 người xong route đầu tiên — luôn thêm cuối danh sách, gần như không conflict.
+Người 1 dựng bộ khung này trong buổi làm việc đầu tiên (vì cần bảng `nguoi_dung` + tài khoản `quan_ly` gốc sớm nhất — `DATABASE.md` mục 9): `docker-compose.yml`, `Dockerfile`, migration `0001_init_extensions.sql` (`CREATE EXTENSION pgcrypto`), rồi `20260917_0900_tao_bang_nguoi_dung.sql` (bảng `nguoi_dung` + tài khoản `quan_ly` gốc), `main.py`/`db.py`/`config.py` cơ bản chạy được `"OK"`. Sau đó **`main.py` chỉ còn bị chạm để thêm 1 dòng `include_router(...)`** mỗi khi 1 người xong route đầu tiên — luôn thêm cuối danh sách, gần như không conflict.
 
 ### 5.5. Sidebar/khung giao diện — mỗi người tự dựng riêng, không dùng chung
 
@@ -166,11 +175,13 @@ Khác quyết định ban đầu: **không có `shared/nav-*.js` dùng chung gi�
 
 Vì 3/4/5 sẽ gọi hàm của 1/2/4 — **thống nhất tên hàm + tham số + kiểu trả về ngay từ đầu tuần 1** (viết ra giấy/Discord/Notion, chưa cần code thật). Tối thiểu cần chốt trước:
 
-- `chuyen_xe_service.xac_nhan_xuat_phat(chuyen_id)`, `.xac_nhan_toi_diem(chuyen_id, diem_id)`, `.bao_su_co(chuyen_id, loai_su_co, ly_do)` (người 4 cung cấp cho người 3).
-- `ve_lock_repository.giu_ghe(...)` và các hàm cùng file (nội bộ người 2 dùng, không ai khác gọi).
-- `ve_repository.xac_nhan_len_xe(ve_id)`, `.xac_nhan_xuong_xe(ve_id)`, `.huy_ve_nhan_hoan(ve_id, ly_do)`, `.tim_ve_da_thanh_toan_theo_chuyen(chuyen_id)` (người 2 cung cấp cho người 3 và người 4).
-- `hoan_tien_service.tao_hoan_tien(ve_id, ly_do)` (người 5 cung cấp cho người 2 và người 4).
-- `gui_hang_service.xac_nhan_chat_hang(don_hang_id, chuyen_id)` (người 5 cung cấp cho người 3).
+Các hàm dùng chung đang có trong code:
+
+- `chuyen_xe_service.xac_nhan_xuat_phat(chuyen_id, nguoi_dung_id)`, `.xac_nhan_toi_diem(chuyen_id, diem_don_tra_id, nguoi_dung_id)`, `.bao_su_co(chuyen_id, loai_su_co, ly_do, nguoi_dung_id, ...)` — phụ xe gọi.
+- `ve_service.xac_nhan_len_xe(chuyen_id, ve_id, nguoi_dung_id)`, `.xac_nhan_xuong_xe(...)` — phụ xe gọi.
+- `ve_lock_repository.giu_ghe(...)` và các hàm cùng file (giữ ghế, chốt thanh toán, hủy giữ chỗ, quét hết hạn).
+- `lich_su_hoan_tien_repository.tao_hoan_tien(...)`, `.huy_ve_quay_va_tao_hoan_tien(ve_id, ly_do)` — quầy vé, sự cố, kế toán dùng chung.
+- `gui_hang_service.xac_nhan_chat_hang(don_hang_id, chuyen_id, nguoi_dung_id)`, `.xac_nhan_do_hang(don_hang_id, nguoi_dung_id)` — phụ xe gọi.
 
 ---
 
@@ -191,8 +202,8 @@ Không dùng Web Components (custom element gốc trình duyệt) — đường 
 
 Vì `main` tự động deploy lên Render/Vercel mỗi khi có push (`CI_CD_VA_DEPLOY.md`), không có chu kỳ release riêng, nên không cần GitFlow (`develop`/`release`/`hotfix`) — chỉ cần `main` luôn ở trạng thái chạy được + nhánh feature ngắn hạn:
 
-1. **`main` được bảo vệ** (GitHub Settings → Branches → protect `main`): cấm push trực tiếp, bắt buộc qua Pull Request (PR), bắt buộc CI (`backend-ci.yml`) xanh mới merge được, bắt buộc ít nhất 1 approve.
-2. **Nhánh feature tạo từ `main`**, đặt tên `feature/<người>-<uc>` — VD `feature/nguoi2-uc05-dat-ve`. Thêm 2 loại: `fix/<mô tả>` (sửa bug phát hiện sau), `chore/<mô tả>` (việc không phải tính năng).
+1. **`main` được bảo vệ** (GitHub Settings → Branches → protect `main`): cấm push trực tiếp, bắt buộc qua Pull Request (PR), bắt buộc ít nhất 1 approve. Trưởng nhóm được merge bằng "bypass rules" khi cần (`HUONG_DAN_LAM_VIEC.md` mục 3).
+2. **Nhánh feature tạo từ `main`**, đặt tên `feature/<tên>-<việc>` — VD `feature/vanh-ke-toan`, `feature/Trinh-huy-don`, `feature/tuanhdung-phu-xe`. Thêm 2 loại: `fix/<mô tả>` (sửa bug phát hiện sau), `chore/<mô tả>` (việc không phải tính năng).
 3. **Nhánh sống ngắn**: 1 PR ≈ 1 UC (hoặc vài UC nhỏ liên quan), không gom cả vai trò vào 1 PR khổng lồ.
 4. **Kéo `main` về nhánh mình thường xuyên** trong lúc code, không đợi tới lúc mở PR mới biết có conflict.
 5. **Merge PR bằng "Squash and merge"** — gộp toàn bộ commit lặt vặt thành đúng 1 commit sạch trên `main`.
@@ -206,7 +217,7 @@ Vì `main` tự động deploy lên Render/Vercel mỗi khi có push (`CI_CD_VA_
 - Không tự merge PR của chính mình.
 - **PR nào gọi vào hàm của người khác** (mục 5.6) nên xin đúng người sở hữu review, dù không bắt buộc — để xác nhận gọi đúng hợp đồng đã thống nhất.
 
-### 7.3. (Tùy chọn nâng cao) File `CODEOWNERS`
+### 7.3. (Tùy chọn, repo chưa dùng) File `CODEOWNERS`
 
 ```
 # .github/CODEOWNERS
@@ -220,7 +231,7 @@ backend/app/**/nguoi_dung_*   @nguoi-1
 
 ## 8. Quy ước Migration
 
-Đổi từ số thứ tự (`0003_x.sql`) sang **timestamp** để tránh 2 người cùng lúc đặt trùng số: `20260920_1400_them_cot_xxx.sql`. Mỗi người tự viết migration cho bảng thuộc phần mình. Migration đầu tiên (`0001_init_schema.sql`) do người 1 dựng (mục 5.4).
+Đổi từ số thứ tự (`0003_x.sql`) sang **timestamp** để tránh 2 người cùng lúc đặt trùng số: `20260920_1400_them_cot_xxx.sql`. Mỗi người tự viết migration cho bảng thuộc phần mình. Migration đầu tiên (`0001_init_extensions.sql`) do người 1 dựng (mục 5.4). Từ 12/12/2026 mỗi file mới kèm `<tên>.rollback.sql`. Production tự chạy migration khi Render khởi động bản mới (`CI_CD_VA_DEPLOY.md` mục 2).
 
 ---
 
@@ -235,14 +246,14 @@ Không code "hết backend rồi mới code frontend" (waterfall) — làm theo 
 
 ---
 
-## 10. Thứ tự làm việc gợi ý (mốc thời gian)
+## 10. Thứ tự làm việc lúc khởi động dự án (kế hoạch ban đầu, đã qua)
 
 | Thời điểm | Việc cần xong |
 |---|---|
 | Ngày 1 | Người 1 dựng khung dự án (Docker, migration đầu, `main.py`/`db.py` chạy `"OK"`, seed tài khoản `quan_ly` gốc, `auth_middleware` tối thiểu) |
 | Tuần 1 | Người 1: đăng nhập + danh mục xe/loại xe/giá vé/tuyến cơ bản. Người 2 và 4: bắt đầu song song (2 viết `tests/unit` cho thuật toán khóa ghế bằng mock; 4 viết `chuyen_xe_service` theo `NGHIEP_VU.md` mục 3.3). Người 5: viết schema + Service + `tests/unit`, chưa cần chờ ai |
 | Cuối tuần 1 – đầu tuần 2 | Người 2 và 4 có bản nháp ổn định → thống nhất chữ ký hàm với người 3 (mục 5.6) nếu chưa chốt từ đầu |
-| Từ tuần 2 | Người 3 bắt đầu nối thật (wiring) với người 2/4/5; mọi người chạy `tests/integration` trên Postgres thật thay vì chỉ mock |
+| Từ tuần 2 | Người 3 bắt đầu nối thật (wiring) với người 2/4/5. *(Thực tế: chưa viết `tests/integration`; phần khóa dòng được kiểm thử bằng script chạy tay trên DB thử.)* |
 
 ---
 

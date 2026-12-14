@@ -1,4 +1,4 @@
-"""Kiểm thử ĐỒNG THỜI các thao tác gửi hàng trên PostgreSQL thật (KE_HOACH_SUA_GUI_HANG.md A3).
+"""Kiểm thử ĐỒNG THỜI các thao tác gửi hàng trên PostgreSQL thật.
 
 Unit test giả repository nên không chứng minh được tranh chấp giữa 2 transaction. Script này
 gọi thẳng các hàm repository (nơi đặt điều kiện trạng thái / khóa dòng) từ 2 luồng, mỗi luồng

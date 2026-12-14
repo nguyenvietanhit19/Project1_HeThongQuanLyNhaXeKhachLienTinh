@@ -1,4 +1,4 @@
-"""Khiếu nại hàng thiếu / hỏng bên trong kiện — KHIEU_NAI_DON_HANG_GUI.md (điều kiện lập, hạn 72 giờ, vòng đời biên bản, thông báo)."""
+"""Khiếu nại hàng thiếu / hỏng bên trong kiện — NGHIEP_VU.md mục 10.6 (điều kiện lập, hạn 72 giờ, vòng đời biên bản, thông báo)."""
 
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch

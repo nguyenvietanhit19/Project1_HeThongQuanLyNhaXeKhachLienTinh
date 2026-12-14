@@ -1,4 +1,4 @@
-/* bien-ban-khieu-nai.js — dựng BIÊN BẢN KHIẾU NẠI để in như văn bản thật (khổ A4, KHIEU_NAI_DON_HANG_GUI.md).
+/* bien-ban-khieu-nai.js — dựng BIÊN BẢN KHIẾU NẠI để in như văn bản thật (khổ A4, NGHIEP_VU.md mục 10.6).
  *
  * Nội dung theo thứ tự một biên bản thông thường: quốc hiệu – tiêu ngữ, tiêu đề + số biên bản, thời gian – địa điểm, thành phần,
  * thông tin đơn hàng, nội dung khiếu nại + bằng chứng, kết luận của nhà xe (nhận lỗi, số tiền bồi hoàn), hình thức hoàn tiền, ký tên.

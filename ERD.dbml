@@ -2,8 +2,8 @@
 // Dán toàn bộ file này vào https://dbdiagram.io/d (hoặc dbdocs.io) để vẽ sơ đồ.
 // Nguồn: DATABASE.md (thiết kế chốt) đối chiếu với backend/migrations.
 //
-// Lưu ý: 2 bảng đã thiết kế trong DATABASE.md nhưng CHƯA có migration trong backend/migrations
-// (đã gắn note [chưa migrate]): ho_so_can_bo_diem, nhat_ky_admin. Các bảng còn lại đều đã có migration.
+// Cập nhật 15/12/2026 theo cấu trúc thật của DB (sau mọi migration): 37 bảng. Kiểu, NOT NULL, mặc định, khóa ngoại,
+// CHECK của các cột / bảng thêm sau 05/11/2026 lấy thẳng từ catalog Postgres.
 
 // ---------------------------------------------------------------- ENUM
 Enum vai_tro {
@@ -96,6 +96,7 @@ Enum ly_do_hoan_tien {
   loi_nha_xe_giua_duong
   hoan_truoc_gio_chay
   tu_dong_hoan_qua_3_tieng
+  thanh_toan_khong_ghi_nhan
 }
 
 Enum trang_thai_hoan_tien {
@@ -115,6 +116,7 @@ Enum trang_thai_don_hang {
   cho_lay
   da_giao
   qua_han_luu_kho
+  da_huy
 }
 
 Enum hanh_dong_nhan_su {
@@ -124,6 +126,7 @@ Enum hanh_dong_nhan_su {
   tao_ho_so_nhan_su
   sua_ho_so_nhan_su
   cho_nghi_viec
+  doi_van_phong
 }
 
 Enum doi_tuong_nhat_ky {
@@ -145,6 +148,7 @@ Table nguoi_dung [headercolor: #5B3E96] {
   ma_xac_nhan text [note: 'OTP 6 số']
   ma_het_han timestamptz
   ngay_tao timestamptz [not null, default: `now()`]
+  ma text
 
   Note: 'Bảng cha của mọi vai trò có tài khoản (Class Table Inheritance)'
 }
@@ -160,7 +164,7 @@ Table ho_so_can_bo_diem [headercolor: #5B3E96] {
   nguoi_dung_id uuid [pk, ref: - nguoi_dung.id, note: 'quầy vé / gửi hàng (điều độ viên không gắn văn phòng — xem dieu_do_vien_tuyen)']
   van_phong_id uuid [not null, ref: > diem_don_tra.id, note: 'Phải là điểm loại van_phong']
 
-  Note: '[chưa migrate] Có trong DATABASE.md mục 1.3, chưa có file migration'
+  Note: ' Có trong DATABASE.md mục 1.3, chưa có file migration'
 }
 
 Table nhan_su_van_hanh [headercolor: #5B3E96] {
@@ -176,6 +180,7 @@ Table nhan_su_van_hanh [headercolor: #5B3E96] {
   trang_thai trang_thai_nhan_su [not null, default: 'dang_lam']
   ngay_nghi_viec date
   ly_do_nghi_viec text
+  ma text
 
   Note: 'Hồ sơ tài xế + phụ xe (tài xế không có tài khoản)'
 }
@@ -226,6 +231,7 @@ Table diem_don_tra [headercolor: #F5A623] {
   ten text [not null]
   dia_chi text [not null]
   loai loai_diem [not null, note: 'van_phong: đón + trả; diem_dung: chỉ trả']
+  sdt_lien_he text
 }
 
 Table tuyen [headercolor: #F5A623] {
@@ -304,6 +310,7 @@ Table xe [headercolor: #1A1A1E] {
   trang_thai trang_thai_xe [not null, default: 'hoat_dong']
   diem_goc_id uuid [not null, ref: > diem_don_tra.id, note: 'Văn phòng khởi điểm']
   tuyen_id uuid [ref: > tuyen.id, note: 'NULL = xe dự phòng']
+  co_mat_o_goc_tu timestamptz
 }
 
 Table lich_chay_dinh_ky [headercolor: #1A1A1E] {
@@ -315,6 +322,8 @@ Table lich_chay_dinh_ky [headercolor: #1A1A1E] {
   he_so_gia numeric(4,2) [not null, default: 1.0, note: 'Nhân với gia_goc; sửa được bất cứ lúc nào, chỉ ảnh hưởng chuyến sinh sau']
   dang_ap_dung boolean [not null, default: true]
   ngay_tao timestamptz [not null, default: `now()`]
+  cap_id uuid [not null]
+  ngay_lech smallint [not null, default: 0, note: 'ngay_lech >= 0']
 }
 
 Table chuyen_xe [headercolor: #1A1A1E] {
@@ -338,6 +347,17 @@ Table chuyen_xe [headercolor: #1A1A1E] {
   ly_do_su_co text
   co_canh_bao_xung_dot_vi_tri boolean [not null, default: false]
   ngay_tao timestamptz [not null, default: `now()`]
+  dang_di_chuyen boolean [not null, default: false]
+  gio_roi_diem timestamptz
+  ly_do_hoan text
+  bao_xe_hong_luc timestamptz
+  bao_xe_hong_mo_ta text
+  gio_bat_dau_su_co timestamptz
+  gio_dieu_xe_thay timestamptz
+  quay_ve_tu_luc timestamptz
+  quay_ve_xong_luc timestamptz
+  huy_truoc_gio_chay_luc timestamptz
+  ly_do_huy_truoc_gio_chay text
 
   indexes {
     (xe_id, gio_khoi_hanh)
@@ -379,10 +399,16 @@ Table ve [headercolor: #2E7D32] {
   gio_xuong_xe timestamptz
   gio_huy timestamptz
   ngay_tao timestamptz [not null, default: `now()`]
+  ma_tham_chieu_vnpay text
+  ma_ve text [not null]
+  da_nhac_sap_di boolean [not null, default: false]
+  gio_hoan_tac timestamptz
+  nhan_vien_ban_id uuid [ref: > nguoi_dung.id]
+  nhan_vien_thu_id uuid [ref: > nguoi_dung.id]
+  kenh_ban text [note: 'Giá trị: tai_quay / hotline']
+  van_phong_thu_id uuid [ref: > diem_don_tra.id]
 
-  indexes {
-    (chuyen_id, so_ghe)
-  }
+  // Chưa có index (chuyen_id, so_ghe) trong DB — giữ ghế khóa dòng chuyen_xe nên vẫn đúng, chỉ ảnh hưởng tốc độ (ARCHITECTURE.md mục 4)
 }
 
 Table lich_su_hoan_tien [headercolor: #2E7D32] {
@@ -398,6 +424,12 @@ Table lich_su_hoan_tien [headercolor: #2E7D32] {
   ten_chu_tai_khoan_nhan text
   thoi_gian_xac_dinh timestamptz [not null, default: `now()`]
   thoi_gian_hoan_xong timestamptz
+  ma_tham_chieu_vnpay_da_tru text
+  ma_giao_dich_cong_da_tru text
+  dang_chuyen_khoan_boi uuid [ref: > nguoi_dung.id]
+  dang_chuyen_khoan_luc timestamptz
+  tai_khoan_nhap_boi uuid [ref: > nguoi_dung.id]
+  tai_khoan_nhap_luc timestamptz
 }
 
 // ---------------------------------------------------------------- GỬI HÀNG
@@ -433,6 +465,18 @@ Table don_hang [headercolor: #C2185B] {
   co_canh_bao_cho_lau boolean [not null, default: false]
   ngay_tao timestamptz [not null, default: `now()`]
   ngay_giao timestamptz
+  da_thu_tien boolean [not null, default: false]
+  thoi_gian_thu timestamptz
+  nhan_vien_thu_id uuid [ref: > nguoi_dung.id]
+  khoa_chong_trung text
+  ly_do_huy text [note: 'Giá trị: khach_doi_y / nhap_sai_thong_tin / hang_khong_du_dieu_kien / khac']
+  ghi_chu_huy text
+  nhan_vien_huy_id uuid [ref: > nguoi_dung.id]
+  thoi_gian_huy timestamptz
+  so_tien_hoan numeric(12,0)
+  da_nhac_goi_bao boolean [not null, default: false]
+  mo_ta_hang text
+  so_kien integer [not null, default: 1, note: '(so_kien >= 1) AND (so_kien <= 99)']
 }
 
 Table bao_cao_su_co_hang [headercolor: #C2185B] {
@@ -441,6 +485,7 @@ Table bao_cao_su_co_hang [headercolor: #C2185B] {
   nguoi_bao_cao_id uuid [not null, ref: > nguoi_dung.id, note: 'Phụ xe']
   mo_ta text [not null]
   ngay_tao timestamptz [not null, default: `now()`]
+  loai text [not null, default: 'hu_hong', note: 'Giá trị: hu_hong / that_lac']
 }
 
 // ---------------------------------------------------------------- THÔNG BÁO & NHẬT KÝ
@@ -452,6 +497,7 @@ Table thong_bao [headercolor: #607D8B] {
   da_doc boolean [not null, default: false]
   ngay_tao timestamptz [not null, default: `now()`]
   duong_dan text [note: 'Trang mở ra khi bấm vào thông báo (cán bộ), NULL = chỉ có chữ']
+  don_hang_id uuid [ref: > don_hang.id]
 }
 
 Table nhat_ky_admin [headercolor: #607D8B] {
@@ -463,7 +509,7 @@ Table nhat_ky_admin [headercolor: #607D8B] {
   ghi_chu text
   thoi_gian timestamptz [not null, default: `now()`]
 
-  Note: '[chưa migrate] Có trong DATABASE.md mục 6.2, chưa có file migration'
+  Note: ' Có trong DATABASE.md mục 6.2, chưa có file migration'
 }
 
 Table nhat_ky_quan_ly_nhan_su [headercolor: #607D8B] {
@@ -482,6 +528,195 @@ Table nhat_ky_quan_ly_nhan_su [headercolor: #607D8B] {
 
   Note: 'Chỉ INSERT, không UPDATE/DELETE'
 }
+// ---------------------------------------------------------------- BẢNG THÊM SAU 05/11/2026
+
+Table cau_hinh_he_thong [headercolor: #0288D1] {
+  khoa text [pk]
+  gia_tri text [not null]
+  nguoi_sua_id uuid [ref: > nguoi_dung.id]
+  thoi_gian_sua timestamptz [not null, default: `now()`]
+
+  Note: 'Cấu hình chung khóa → giá trị (hiện chỉ `hotline`) — DATABASE.md 6.6'
+}
+
+Table tuyen_pho_bien [headercolor: #0288D1] {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tuyen_id uuid [not null, ref: > tuyen.id]
+  khu_vuc_di_id uuid [not null, ref: > khu_vuc.id]
+  khu_vuc_den_id uuid [not null, ref: > khu_vuc.id]
+  gia_tu numeric(12,0) [not null, note: 'gia_tu > (0)::numeric']
+  gia_goc_gach numeric(12,0)
+  anh_public_id text [not null]
+  thu_tu integer [not null]
+  dang_hien boolean [not null, default: true]
+  ngay_tao timestamptz [not null, default: `now()`]
+
+  indexes {
+    (khu_vuc_di_id, khu_vuc_den_id) [unique]
+    (thu_tu, ngay_tao)
+  }
+
+  Note: 'Thẻ Tuyến phổ biến trên trang chủ khách hàng — DATABASE.md 6.5 | CHECK: (khu_vuc_di_id <> khu_vuc_den_id) ; ((gia_goc_gach IS NULL) OR (gia_goc_gach > gia_tu))'
+}
+
+Table cuoc_goi_hoan_tien [headercolor: #2E7D32] {
+  id uuid [pk, default: `gen_random_uuid()`]
+  hoan_tien_id uuid [not null, ref: > lich_su_hoan_tien.id]
+  nguoi_id uuid [not null, ref: > nguoi_dung.id]
+  ket_qua text [not null, note: 'Giá trị: khong_nghe_may / hen_goi_lai / da_lay_tai_khoan']
+  hen_goi_lai_luc timestamptz
+  noi_dung text
+  thoi_gian timestamptz [not null, default: `now()`]
+
+  Note: 'Kế toán ghi từng cuộc gọi khi xin tài khoản hoàn tiền (UC-22) — DATABASE.md 4.1a | CHECK: ((ket_qua = \'hen_goi_lai\'::text) = (hen_goi_lai_luc IS NOT NULL))'
+}
+
+Table lich_su_doi_diem_ve [headercolor: #2E7D32] {
+  id uuid [pk, default: `gen_random_uuid()`]
+  ve_id uuid [not null, ref: > ve.id]
+  diem_don_cu_id uuid [not null, ref: > diem_don_tra.id]
+  diem_tra_cu_id uuid [not null, ref: > diem_don_tra.id]
+  diem_don_moi_id uuid [not null, ref: > diem_don_tra.id]
+  diem_tra_moi_id uuid [not null, ref: > diem_don_tra.id]
+  nhan_vien_id uuid [not null, ref: > nguoi_dung.id]
+  thoi_diem timestamptz [not null, default: `now()`]
+
+  indexes {
+    (ve_id, thoi_diem)
+  }
+
+  Note: 'Lịch sử đổi điểm đón / trả của vé — DATABASE.md 4.2'
+}
+
+Table lich_su_lien_he_don_hang [headercolor: #C2185B] {
+  id uuid [pk, default: `gen_random_uuid()`]
+  don_hang_id uuid [not null, ref: > don_hang.id]
+  nhan_vien_id uuid [not null, ref: > nguoi_dung.id]
+  doi_tuong text [not null, note: 'Giá trị: nguoi_nhan / nguoi_gui / quan_ly']
+  ket_qua text [not null, note: 'Giá trị: da_lien_he / khong_lien_he_duoc / da_bao_quan_ly']
+  ghi_chu text
+  ngay_tao timestamptz [not null, default: `now()`]
+
+  Note: 'Lịch sử gọi điện báo người nhận / người gửi — DATABASE.md 5.2a | CHECK: ((doi_tuong = \'quan_ly\'::text) = (ket_qua = \'da_bao_quan_ly\'::text))'
+}
+
+Table lich_su_trang_thai_don [headercolor: #C2185B] {
+  id uuid [pk, default: `gen_random_uuid()`]
+  don_hang_id uuid [not null, ref: > don_hang.id]
+  tu_trang_thai text
+  den_trang_thai text [not null]
+  nguoi_thuc_hien_id uuid [ref: > nguoi_dung.id]
+  thoi_gian timestamptz [not null, default: `now()`]
+
+  indexes {
+    (don_hang_id, thoi_gian)
+  }
+
+  Note: 'Lịch sử đổi trạng thái đơn (trigger ghi) — DATABASE.md 5.2b'
+}
+
+Table lich_su_chinh_sua_don [headercolor: #C2185B] {
+  id uuid [pk, default: `gen_random_uuid()`]
+  don_hang_id uuid [not null, ref: > don_hang.id]
+  truong text [not null, note: 'Giá trị: ten_nguoi_gui / sdt_nguoi_gui / ten_nguoi_nhan / sdt_nguoi_nhan / mo_ta_hang']
+  gia_tri_cu text
+  gia_tri_moi text [not null]
+  nguoi_thuc_hien_id uuid [not null, ref: > nguoi_dung.id]
+  ly_do text
+  thoi_gian timestamptz [not null, default: `now()`]
+
+  indexes {
+    (don_hang_id, thoi_gian)
+  }
+
+  Note: 'Lịch sử sửa tên / SĐT / chi tiết hàng của đơn — DATABASE.md 5.2c'
+}
+
+Table khieu_nai_don_hang [headercolor: #C2185B] {
+  id uuid [pk, default: `gen_random_uuid()`]
+  don_hang_id uuid [not null, ref: > don_hang.id]
+  loai text [not null, note: 'Giá trị: thieu_ben_trong / hu_hong_ben_trong']
+  mo_ta text [not null, note: 'length(btrim(mo_ta)) >= 5']
+  da_xem_video_dong_hang boolean [not null]
+  da_xem_video_mo_hang boolean [not null]
+  ghi_chu_bang_chung text
+  ten_nguoi_khieu_nai text [not null]
+  sdt_nguoi_khieu_nai text [not null]
+  ngan_hang text [not null]
+  so_tai_khoan text [not null]
+  ten_chu_tai_khoan text [not null]
+  nhan_vien_lap_id uuid [not null, ref: > nguoi_dung.id]
+  thoi_gian_lap timestamptz [not null, default: `now()`]
+  trang_thai text [not null, default: 'cho_chi', note: 'Giá trị: cho_chi / hoan_tat']
+  tien_hoan_cuoc numeric(12,0) [not null, note: 'tien_hoan_cuoc >= (0)::numeric']
+  tien_den_bu numeric(12,0) [not null, default: 0, note: 'tien_den_bu >= (0)::numeric']
+  ke_toan_chi_id uuid [ref: > nguoi_dung.id]
+  thoi_gian_chi timestamptz
+  ma_giao_dich_chi text
+  so_bien_ban text [not null, unique, default: `((('KN-'::text || to_char((now() AT TIME ZONE 'Asia/Ho_Chi_Minh'::text), 'YYYYMMDD'::text)) || '-'::text) || lpad((nextval('seq_so_bien_ban_khieu_nai'::regclass))::text, 4, '0'::text))`]
+  so_giay_to_nguoi_khieu_nai text [note: 'so_giay_to_nguoi_khieu_nai ~ \'^([0-9]{9}|[0-9]{12})$\'::text']
+  dang_chuyen_khoan_boi uuid [ref: > nguoi_dung.id]
+  dang_chuyen_khoan_luc timestamptz
+
+  indexes {
+    (don_hang_id) [unique]
+  }
+
+  Note: 'Biên bản khiếu nại hàng thiếu / hỏng bên trong kiện — DATABASE.md 5.3b, NGHIEP_VU.md 10.6 | CHECK: (da_xem_video_dong_hang AND da_xem_video_mo_hang) ; (((trang_thai = \'cho_chi\'::text) AND (ke_toan_chi_id IS NULL) AND (thoi_gian_chi IS NULL) AND (ma_giao_dich_chi IS NULL)) OR ((trang_thai = \'hoan_tat\'::text) AND (ke_toan_chi_id IS NOT NULL) AND (thoi_gian_chi IS NOT NULL) AND (ma_giao_dich_chi IS NOT NULL))) ; ((dang_chuyen_khoan_boi IS NULL) = (dang_chuyen_khoan_luc IS NULL)) ; ((dang_chuyen_khoan_boi IS NULL) OR (trang_thai = \'cho_chi\'::text))'
+}
+
+Table lich_su_khieu_nai_don [headercolor: #C2185B] {
+  id uuid [pk, default: `gen_random_uuid()`]
+  don_hang_id uuid [not null, ref: > don_hang.id]
+  khieu_nai_id uuid [ref: > khieu_nai_don_hang.id]
+  hanh_dong text [not null, note: 'Giá trị: khong_du_dieu_kien / lap / da_chi']
+  ghi_chu text
+  nguoi_thuc_hien_id uuid [not null, ref: > nguoi_dung.id]
+  thoi_gian timestamptz [not null, default: `now()`]
+
+  indexes {
+    (don_hang_id, thoi_gian)
+  }
+
+  Note: 'Nhật ký từng bước khiếu nại (kể cả "không đủ điều kiện") — DATABASE.md 5.3b'
+}
+
+Table su_kien_chuyen [headercolor: #1A1A1E] {
+  id uuid [pk, default: `gen_random_uuid()`]
+  chuyen_id uuid [not null, ref: > chuyen_xe.id]
+  loai text [not null, note: 'Giá trị: bao_xe_hong / xe_da_sua_xong / xac_nhan_xe_chay_duoc / bao_su_co / bao_hoan / bo_hoan / gan_xe / doi_xe / xe_chay_thay / tra_xe_goc / go_xe / cho_chay_tiep / doi_nguyen_nhan / cap_nhat_tinh_hinh / xe_thay_giua_duong / huy_phan_con_lai / hoan_tien_cho_lau / bao_tre / phu_xe_bao_tinh_hinh / khach_xuong_giua_duong / khach_huy_hoan_tien / huy_chuyen_quay_ve / tra_khach_quay_ve / tra_hang_quay_ve / quay_ve_xong / huy_truoc_gio_chay']
+  noi_dung text [not null]
+  nguoi_id uuid [ref: > nguoi_dung.id]
+  thoi_gian timestamptz [not null, default: `now()`]
+
+  indexes {
+    (chuyen_id, thoi_gian)
+  }
+
+  Note: 'Diễn biến xử lý của chuyến (sự cố, đổi xe, hoãn, hủy...) — DATABASE.md 3.4b'
+}
+
+Table nhat_ky_dieu_do [headercolor: #607D8B] {
+  id uuid [pk, default: `gen_random_uuid()`]
+  nguoi_id uuid [not null, ref: > nguoi_dung.id]
+  hanh_dong text [not null]
+  chuyen_id uuid
+  ma_chuyen text
+  ma_tuyen text
+  ten_tuyen text
+  gio_khoi_hanh timestamptz
+  bien_so_xe text
+  noi_dung text [not null]
+  chi_tiet jsonb
+  thoi_gian timestamptz [not null, default: `now()`]
+
+  indexes {
+    (chuyen_id)
+  }
+
+  Note: 'Nhật ký thao tác của điều độ viên, chỉ thêm — DATABASE.md 6.3a'
+}
+
 
 // ---------------------------------------------------------------- NHÓM MÀU
 TableGroup tai_khoan_nhan_su {
@@ -507,21 +742,35 @@ TableGroup xe_chuyen {
   lich_chay_dinh_ky
   chuyen_xe
   lich_su_diem_dung_chuyen
+  su_kien_chuyen
 }
 
 TableGroup ve_hoan_tien {
   ve
   lich_su_hoan_tien
+  cuoc_goi_hoan_tien
+  lich_su_doi_diem_ve
 }
 
 TableGroup gui_hang {
   loai_hang
   don_hang
   bao_cao_su_co_hang
+  lich_su_lien_he_don_hang
+  lich_su_trang_thai_don
+  lich_su_chinh_sua_don
+  khieu_nai_don_hang
+  lich_su_khieu_nai_don
 }
 
 TableGroup thong_bao_nhat_ky {
   thong_bao
   nhat_ky_admin
   nhat_ky_quan_ly_nhan_su
+  nhat_ky_dieu_do
+}
+
+TableGroup giao_dien_khach_hang {
+  tuyen_pho_bien
+  cau_hinh_he_thong
 }

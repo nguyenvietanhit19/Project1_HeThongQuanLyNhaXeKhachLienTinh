@@ -2,7 +2,7 @@
 
 Không chứa quy tắc nghiệp vụ (chọn giá theo mùa, tính ghế trống, giờ dự kiến...) — việc đó
 thuộc services/tim_kiem_chuyen_service.py. Mọi so sánh thứ tự điểm dùng `hl` = thu_tu hiệu lực
-theo chiều chuyến (xuôi: thu_tu, ngược: -thu_tu — THAY_DOI_TUYEN_2_CHIEU.md mục 3).
+theo chiều chuyến (xuôi: thu_tu, ngược: -thu_tu — DATABASE.md mục 2.4).
 """
 
 from app.db import get_connection, release_connection

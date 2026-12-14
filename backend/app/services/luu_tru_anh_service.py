@@ -1,8 +1,8 @@
 """Upload/xóa ảnh trên Cloudinary — phục vụ ảnh hồ sơ nhân sự vận hành
 (UC-49, NGHIEP_VU.md mục 8.9) và ảnh giấy tờ (bằng lái, giấy khám sức
-khỏe — UC-49/50). Xem quyết định dùng lại Cloudinary ở
-NHAP_QUAN_LY_NHAN_SU.md mục 3.0 và cấu trúc bảng ở database_quanLyNhanSu.md
-mục 1/2.
+khỏe — UC-49/50). Xem quyết định dùng Cloudinary ở
+ARCHITECTURE.md mục 1, dòng File/ảnh, và cấu trúc bảng ở DATABASE.md
+mục 1.4 / 1.6.
 
 Service hạ tầng (gọi dịch vụ ngoài) — không thuộc Repository, đặt ở
 services/ theo đúng ARCHITECTURE.md mục 2 (cùng nhóm với email_service.py).

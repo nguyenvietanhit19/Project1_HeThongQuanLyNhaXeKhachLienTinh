@@ -17,13 +17,13 @@ SMTP_USER = os.getenv("SMTP_USER")
 SMTP_PASSWORD = os.getenv("SMTP_PASSWORD")
 
 # Cloudinary — lưu ảnh hồ sơ nhân sự vận hành (UC-49, NGHIEP_VU.md mục 8.9,
-# xem NHAP_QUAN_LY_NHAN_SU.md mục 3.0). SDK Cloudinary tự đọc biến này nếu
+# xem ARCHITECTURE.md mục 1, dòng File/ảnh). SDK Cloudinary tự đọc biến này nếu
 # gọi cloudinary.config() không tham số, nhưng khai báo lại ở đây cho nhất
 # quán với mọi biến môi trường khác trong file này (đọc qua config.py,
 # không gọi os.getenv rải rác trong services/) — xem luu_tru_anh_service.py.
 CLOUDINARY_URL = os.getenv("CLOUDINARY_URL")
 # Môi trường chạy (development / production...). Dùng làm tên thư mục ảnh trên Cloudinary để ảnh thử khi phát triển
-# không lẫn với ảnh thật của bản triển khai (KE_HOACH_CLOUDINARY.md).
+# không lẫn với ảnh thật của bản triển khai (ARCHITECTURE.md mục 1, dòng File/ảnh).
 APP_ENV = os.getenv("APP_ENV") or "development"
 # Brevo API (HTTPS) — gửi mã OTP, thay cho SMTP thô sau khi phát hiện
 # Render free tier + Gmail chặn/timeout kết nối SMTP trực tiếp từ IP cloud

@@ -1,4 +1,4 @@
-/* huy-don.js — Hủy đơn tại văn phòng gửi (KE_HOACH_SUA_GUI_HANG.md mục 6).
+/* huy-don.js — Hủy đơn tại văn phòng gửi (NGHIEP_VU_GUI_HANG.md mục 5.4, UC-54).
  *
  * Hủy = trả lại kiện hàng cho người gửi, nên chỉ hủy được khi hàng còn trong kho văn phòng gửi
  * (chờ xếp xe, chưa gắn chuyến). Đơn trả trước đã thu → hoàn đủ cước tiền mặt, in phiếu hoàn.

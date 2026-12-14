@@ -1,4 +1,6 @@
 @startuml UseCase_HeThongQuanLyNhaXe
+' Đánh số liên tục UC01 – UC40 (dùng cho báo cáo, giống UML_DIAGRAMS.md). NGHIEP_VU.md và mã nguồn dùng mã cũ UC-xx —
+' bảng đối chiếu ở đầu UML_DIAGRAMS.md.
 left to right direction
 skinparam packageStyle rectangle
 skinparam usecase {
@@ -19,52 +21,52 @@ actor "Cổng thanh toán" as CTT
 
 rectangle "Hệ thống Quản lý Nhà xe Khách" {
 
-  usecase "UC-01 Đăng ký tài khoản" as UC01
-  usecase "UC-02 Đăng nhập" as UC02
-  usecase "UC-03 Quên mật khẩu" as UC03
-  usecase "UC-04 Tra cứu chuyến công khai" as UC04
-  usecase "UC-53 Xem và sửa thông tin cá nhân" as UC53
-  usecase "UC-05 Đặt vé online\n(chọn ghế, giữ chỗ, thanh toán)" as UC05
-  usecase "UC-08 Hủy giữ chỗ trước\nkhi thanh toán" as UC08
+  usecase "UC01 Đăng ký tài khoản" as UC01
+  usecase "UC02 Đăng nhập" as UC02
+  usecase "UC03 Quên mật khẩu" as UC03
+  usecase "UC04 Tra cứu chuyến công khai" as UC04
+  usecase "UC39 Xem và sửa thông tin cá nhân" as UC39
+  usecase "UC05 Đặt vé online\n(chọn ghế, giữ chỗ, thanh toán)" as UC05
+  usecase "UC06 Hủy giữ chỗ trước\nkhi thanh toán" as UC06
 
-  usecase "UC-09 Bán vé trực tiếp\n(tại quầy hoặc qua hotline)\n(gộp từ UC-09 + UC-10 cũ)" as UC09
-  usecase "UC-11 In vé cứng cho khách\nđặt online/hotline" as UC11
-  usecase "UC-22 Kế toán chuyển khoản\nhoàn tiền" as UC22
+  usecase "UC07 Bán vé trực tiếp\n(tại quầy hoặc qua hotline)" as UC07
+  usecase "UC08 In vé cứng cho khách\nđặt online/hotline" as UC08
+  usecase "UC16 Kế toán chuyển khoản\nhoàn tiền" as UC16
 
-  usecase "UC-12 Xác nhận khách lên xe\n(gồm cơ chế UC-14 cũ)" as UC12
-  usecase "UC-13 Xác nhận khách xuống xe" as UC13
-  usecase "UC-15 Cập nhật hành trình chuyến\n(xuất phát, đến điểm)\n(gộp từ UC-15 + UC-16 cũ)" as UC15
-  usecase "UC-17 Báo sự cố giữa đường" as UC17
-  usecase "UC-26 Xác nhận chất hàng lên xe" as UC26
-  usecase "UC-27 Xác nhận dỡ hàng khỏi xe" as UC27
-  usecase "UC-28 Báo thất lạc/\như hỏng hàng" as UC28
+  usecase "UC09 Xác nhận khách lên xe" as UC09
+  usecase "UC10 Xác nhận khách xuống xe" as UC10
+  usecase "UC11 Cập nhật hành trình chuyến\n(xuất phát, đến điểm)" as UC11
+  usecase "UC12 Báo sự cố giữa đường" as UC12
+  usecase "UC20 Xác nhận chất hàng lên xe" as UC20
+  usecase "UC21 Xác nhận dỡ hàng khỏi xe" as UC21
 
-  usecase "UC-19 Xử lý sự cố giữa đường\n(ngoại lệ)\n(gồm cơ chế UC-21 + UC-43 cũ)" as UC19
-  usecase "UC-20 Đổi xe chạy thay và gán lại\nxe gốc (ngoại lệ)\n(gộp từ UC-20 + UC-40 cũ)" as UC20
-  usecase "UC-41 Hủy vé nhận hoàn toàn bộ khi chuyến\nđang hoãn / sự cố lỗi nhà xe (ngoại lệ)\n(gộp từ UC-41 + UC-42 cũ)" as UC41
-  usecase "UC-44 Gán xe cho chuyến\n(gồm cơ chế UC-45 cũ)" as UC44
+  usecase "UC14 Xử lý sự cố giữa đường\n(ngoại lệ)" as UC14
+  usecase "UC15 Đổi xe chạy thay và gán lại\nxe gốc (ngoại lệ)" as UC15
+  usecase "UC32 Hủy vé nhận hoàn toàn bộ khi chuyến\nđang hoãn / sự cố lỗi nhà xe (ngoại lệ)" as UC32
+  usecase "UC33 Gán xe cho chuyến" as UC33
 
-  usecase "UC-23 Nhận/gửi hàng tại quầy,\ntính cước" as UC23
-  usecase "UC-24 Giao hàng cho người\nnhận, thu COD" as UC24
-  usecase "UC-25 Xử lý hàng chờ quá\nlâu tại điểm nhận\n(gồm cơ chế UC-46 cũ)" as UC25
+  usecase "UC17 Nhận/gửi hàng tại quầy,\ntính cước" as UC17
+  usecase "UC18 Giao hàng cho người\nnhận, thu COD" as UC18
+  usecase "UC19 Xử lý hàng chờ quá\nlâu tại điểm nhận" as UC19
+  usecase "UC40 Hủy đơn gửi hàng\n(hoàn cước trả trước tại quầy)" as UC40
 
-  usecase "UC-29 Quản lý khu vực" as UC29
-  usecase "UC-30 Quản lý điểm đón/trả" as UC30
-  usecase "UC-31 Tạo tuyến" as UC31
-  usecase "UC-32 Quản lý loại xe" as UC32
-  usecase "UC-33 Cấu hình giá vé" as UC33
-  usecase "UC-18 Thiết lập lịch chạy\nđịnh kỳ (cặp đi + về)" as UC18
-  usecase "UC-47 Sinh chuyến từ lịch chạy\n(cả cặp, chọn khoảng ngày)" as UC47
-  usecase "UC-48 Quản lý chuyến đã sinh\n(xem, sửa giờ, xóa)" as UC48
-  usecase "UC-34 Quản lý xe" as UC34
-  usecase "UC-35 Quản lý biên chế xe" as UC35
-  usecase "UC-36 Tạo tài khoản cán bộ\n(quản lý: mọi vai trò, gốc mới tạo\nquản lý/quản lý nhân sự;\nquản lý nhân sự: chỉ 4 vai trò vận hành)" as UC36
-  usecase "UC-37 Khóa / mở khóa tài khoản\n(gộp từ UC-37 + UC-38 cũ)" as UC37
-  usecase "UC-49 Quản lý hồ sơ nhân sự\nvận hành (tài xế/phụ xe, giấy tờ)\n(gồm cơ chế UC-50 cũ)" as UC49
-  usecase "UC-51 Cho nghỉ việc\nnhân sự vận hành" as UC51
-  usecase "UC-52 Xem nhật ký thao tác" as UC52
+  usecase "UC22 Quản lý khu vực" as UC22
+  usecase "UC23 Quản lý điểm đón/trả" as UC23
+  usecase "UC24 Tạo tuyến" as UC24
+  usecase "UC25 Quản lý loại xe" as UC25
+  usecase "UC26 Cấu hình giá vé" as UC26
+  usecase "UC13 Thiết lập lịch chạy\nđịnh kỳ (cặp đi + về)" as UC13
+  usecase "UC34 Sinh chuyến từ lịch chạy\n(cả cặp, chọn khoảng ngày)" as UC34
+  usecase "UC35 Quản lý chuyến đã sinh\n(xem, sửa giờ, xóa)" as UC35
+  usecase "UC27 Quản lý xe" as UC27
+  usecase "UC28 Quản lý biên chế xe" as UC28
+  usecase "UC29 Tạo tài khoản cán bộ\n(quản lý: kế toán, quản lý, quản lý nhân sự —\nhai vai trò sau chỉ tài khoản gốc tạo;\nquản lý nhân sự: 4 vai trò vận hành)" as UC29
+  usecase "UC30 Khóa / mở khóa tài khoản" as UC30
+  usecase "UC36 Quản lý hồ sơ nhân sự\nvận hành (tài xế/phụ xe, giấy tờ)" as UC36
+  usecase "UC37 Cho nghỉ việc\nnhân sự vận hành" as UC37
+  usecase "UC38 Xem nhật ký thao tác" as UC38
 
-  usecase "UC-39 Xem thống kê\ndoanh thu/vận hành" as UC39
+  usecase "UC31 Xem thống kê\ndoanh thu/vận hành" as UC31
 }
 
 ' ===== Khách hàng =====
@@ -72,120 +74,131 @@ KH --> UC01
 KH --> UC02
 KH --> UC03
 KH --> UC04
-KH --> UC53
+KH --> UC39
 KH --> UC05
-KH --> UC08
-KH --> UC41
+KH --> UC06
 
 ' ===== Phụ xe =====
 PX --> UC02
+PX --> UC03
+PX --> UC09
+PX --> UC10
+PX --> UC11
 PX --> UC12
-PX --> UC13
-PX --> UC15
-PX --> UC17
-PX --> UC26
-PX --> UC27
-PX --> UC28
-PX --> UC39
+PX --> UC32
+PX --> UC20
+PX --> UC21
+PX --> UC31
 
 ' ===== Tài xế: không có use case hệ thống nào =====
 ' (không có tài khoản, không tương tác trực tiếp — chỉ cung cấp
-'  thông tin bằng lời cho phụ xe trong UC-17)
+'  thông tin bằng lời cho phụ xe trong UC12)
 
 ' ===== Nhân viên quầy vé =====
 NVQV --> UC02
+NVQV --> UC03
+NVQV --> UC06
+NVQV --> UC07
 NVQV --> UC08
-NVQV --> UC09
-NVQV --> UC11
-NVQV --> UC41
-NVQV --> UC39
+NVQV --> UC32
+NVQV --> UC31
 
 ' ===== Nhân viên gửi hàng =====
 NVGH --> UC02
-NVGH --> UC23
-NVGH --> UC24
-NVGH --> UC25
-NVGH --> UC39
+NVGH --> UC03
+NVGH --> UC17
+NVGH --> UC18
+NVGH --> UC19
+NVGH --> UC40
+NVGH --> UC31
 
 ' ===== Điều độ viên =====
 DDV --> UC02
-DDV --> UC44
-DDV --> UC19
-DDV --> UC20
-DDV --> UC39
+DDV --> UC03
+DDV --> UC33
+DDV --> UC14
+DDV --> UC15
+DDV --> UC31
 
 ' ===== Kế toán =====
 KT --> UC02
-KT --> UC22
+KT --> UC03
+KT --> UC16
 
 ' ===== Quản lý nhân sự =====
 ' Phạm vi hẹp hơn quản lý: chỉ 4 vai trò vận hành (không kế toán/quản lý/quản lý nhân sự khác) — xem NGHIEP_VU.md mục 8.9.
 QLNS --> UC02
+QLNS --> UC03
+QLNS --> UC29
+QLNS --> UC30
 QLNS --> UC36
 QLNS --> UC37
-QLNS --> UC49
-QLNS --> UC51
-QLNS --> UC52
-QLNS --> UC39
+QLNS --> UC38
+QLNS --> UC31
 
 ' ===== Quản lý =====
 QL --> UC02
-QL --> UC29
-QL --> UC30
-QL --> UC31
-QL --> UC32
-QL --> UC33
-QL --> UC18
-QL --> UC47
-QL --> UC48
+QL --> UC03
+QL --> UC22
+QL --> UC23
+QL --> UC24
+QL --> UC25
+QL --> UC26
+QL --> UC13
 QL --> UC34
 QL --> UC35
-QL --> UC36
-QL --> UC37
-QL --> UC49
-QL --> UC51
-QL --> UC52
-QL --> UC39
+QL --> UC27
+QL --> UC28
+QL --> UC29
+QL --> UC30
+QL --> UC38
+QL --> UC31
 
 ' ===== Actor phụ / hệ thống ngoài =====
-CTT --> UC05
+' Cổng thanh toán (VNPay) là tác nhân phụ: mũi tên đi từ use case sang, hệ thống gọi VNPay để thu tiền / hoàn tiền
+UC05 --> CTT
+UC14 --> CTT
+UC15 --> CTT
+UC16 --> CTT
+UC32 --> CTT
 
-' ===== Quan hệ <<include>> (tiền điều kiện đăng nhập) =====
-' UC-05 gồm 2 nhánh nội bộ (thanh toán ngay / tại quầy) trong cùng 1 activity diagram — không tách UC riêng.
-UC05 ..> UC02 : <<include>>
-UC09 ..> UC02 : <<include>>
-UC11 ..> UC02 : <<include>>
-UC12 ..> UC02 : <<include>>
-UC13 ..> UC02 : <<include>>
-UC15 ..> UC02 : <<include>>
-UC17 ..> UC02 : <<include>>
-UC18 ..> UC02 : <<include>>
-UC47 ..> UC02 : <<include>>
-UC48 ..> UC02 : <<include>>
-UC44 ..> UC02 : <<include>>
-UC19 ..> UC02 : <<include>>
-UC20 ..> UC02 : <<include>>
-UC41 ..> UC02 : <<include>>
-UC22 ..> UC02 : <<include>>
-UC23 ..> UC02 : <<include>>
-UC24 ..> UC02 : <<include>>
-UC25 ..> UC02 : <<include>>
-UC26 ..> UC02 : <<include>>
-UC27 ..> UC02 : <<include>>
-UC28 ..> UC02 : <<include>>
-UC29 ..> UC02 : <<include>>
-UC30 ..> UC02 : <<include>>
-UC31 ..> UC02 : <<include>>
-UC32 ..> UC02 : <<include>>
-UC33 ..> UC02 : <<include>>
-UC34 ..> UC02 : <<include>>
-UC35 ..> UC02 : <<include>>
-UC36 ..> UC02 : <<include>>
-UC37 ..> UC02 : <<include>>
-UC49 ..> UC02 : <<include>>
-UC51 ..> UC02 : <<include>>
-UC52 ..> UC02 : <<include>>
-UC53 ..> UC02 : <<include>>
-UC39 ..> UC02 : <<include>>
+' ===== Quan hệ «include» (tiền điều kiện đăng nhập): mũi tên nét đứt từ use case chính sang use case được bao gồm =====
+' UC05 gồm 2 nhánh nội bộ (thanh toán ngay / tại quầy) trong cùng 1 activity diagram — không tách UC riêng.
+UC05 ..> UC02 : «include»
+UC06 ..> UC02 : «include»
+UC07 ..> UC02 : «include»
+UC08 ..> UC02 : «include»
+UC09 ..> UC02 : «include»
+UC10 ..> UC02 : «include»
+UC11 ..> UC02 : «include»
+UC12 ..> UC02 : «include»
+UC13 ..> UC02 : «include»
+UC34 ..> UC02 : «include»
+UC35 ..> UC02 : «include»
+UC33 ..> UC02 : «include»
+UC14 ..> UC02 : «include»
+UC15 ..> UC02 : «include»
+UC32 ..> UC02 : «include»
+UC16 ..> UC02 : «include»
+UC17 ..> UC02 : «include»
+UC18 ..> UC02 : «include»
+UC19 ..> UC02 : «include»
+UC40 ..> UC02 : «include»
+UC20 ..> UC02 : «include»
+UC21 ..> UC02 : «include»
+UC22 ..> UC02 : «include»
+UC23 ..> UC02 : «include»
+UC24 ..> UC02 : «include»
+UC25 ..> UC02 : «include»
+UC26 ..> UC02 : «include»
+UC27 ..> UC02 : «include»
+UC28 ..> UC02 : «include»
+UC29 ..> UC02 : «include»
+UC30 ..> UC02 : «include»
+UC36 ..> UC02 : «include»
+UC37 ..> UC02 : «include»
+UC38 ..> UC02 : «include»
+UC39 ..> UC02 : «include»
+UC31 ..> UC02 : «include»
 
 @enduml

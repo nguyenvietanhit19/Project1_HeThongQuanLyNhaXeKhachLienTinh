@@ -2,7 +2,7 @@
 
 Service quản lý vòng đời đơn hàng gửi theo tuyến:
 - Tạo đơn, cân đo, nhập cước, chặn hàng cấm (UC-23).
-- Hủy đơn khi hàng còn ở kho văn phòng gửi, hoàn cước trả trước (KE_HOACH_SUA_GUI_HANG.md mục 6).
+- Hủy đơn khi hàng còn ở kho văn phòng gửi, hoàn cước trả trước (NGHIEP_VU_GUI_HANG.md mục 5.4, UC-54).
 - Giao hàng cho người nhận, kiểm tra thu COD (UC-24).
 - Xử lý hàng chờ quá lâu tại điểm nhận (UC-25) + job cảnh báo (UC-46).
 - Hàm cho Phụ xe chất/dỡ hàng, báo sự cố (UC-26, UC-27, UC-28).
@@ -234,7 +234,7 @@ def tao_don_hang(
 
 
 def huy_don_hang(don_hang_id: str, nhan_vien_id: str, van_phong_id: str, du_lieu: HuyDonRequest) -> dict:
-    """Hủy đơn tại văn phòng gửi (KE_HOACH_SUA_GUI_HANG.md mục 6).
+    """Hủy đơn tại văn phòng gửi (NGHIEP_VU_GUI_HANG.md mục 5.4, UC-54).
 
     Hủy = trả lại kiện hàng cho người gửi, nên chỉ hủy được khi hàng còn trong kho
     văn phòng gửi (`cho_van_chuyen`, chưa gắn chuyến). Đơn đã rời văn phòng gửi thì
@@ -439,7 +439,7 @@ def xac_nhan_chat_hang(don_hang_id: str, chuyen_id: str, nguoi_dung_id: str) -> 
     """UC-26: Phụ xe xác nhận đã chất 1 đơn lên chuyến của mình.
 
     Chuyến phải thuộc phụ xe, cùng tuyến + cùng chiều với đơn (mục 10.2 &
-    THAY_DOI_TUYEN_2_CHIEU.md), và đơn phải đang chờ đúng tại điểm xe đang đứng.
+    DATABASE.md mục 2.4), và đơn phải đang chờ đúng tại điểm xe đang đứng.
     """
     chuyen = _chuyen_cua_phu_xe_dang_hoat_dong(chuyen_id, nguoi_dung_id, TRANG_THAI_CHUYEN_DUOC_CHAT)
     kiem_tra_ben_da_mo(chuyen)

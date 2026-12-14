@@ -132,7 +132,7 @@ def danh_sach_van_phong() -> list[dict]:
 
 
 # ---------------------------------------------------------
-# UC-37: khóa / mở khóa tài khoản (KE_HOACH_UC37 bước 2)
+# UC-37: khóa / mở khóa tài khoản (NGHIEP_VU.md UC-37)
 # ---------------------------------------------------------
 def tim_tai_khoan(nguoi_dung_id: str) -> dict | None:
     """Thông tin tối thiểu để Service kiểm tra quyền khóa / mở khóa (None nếu không có tài khoản)."""
@@ -203,7 +203,7 @@ def xe_thieu_phu_xe(nguoi_dung_id: str) -> list[dict]:
 
 
 # ---------------------------------------------------------
-# Đổi văn phòng của cán bộ — nhánh kèm UC-36 (KE_HOACH_DOI_VAN_PHONG.md)
+# Đổi văn phòng của cán bộ — nhánh kèm UC-36 (NGHIEP_VU.md mục 12, "Nhánh kèm theo — Đổi văn phòng của cán bộ")
 # ---------------------------------------------------------
 def doi_van_phong(nguoi_dung_id: str, van_phong_moi_id: str) -> tuple[str, str | None]:
     """Đổi (hoặc gán lần đầu) văn phòng của quầy vé / gửi hàng trong MỘT transaction.

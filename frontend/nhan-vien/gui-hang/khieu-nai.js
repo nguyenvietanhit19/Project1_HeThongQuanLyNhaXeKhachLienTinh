@@ -1,4 +1,4 @@
-/* khieu-nai.js — Khối "Khiếu nại" trong hộp Chi tiết đơn + form lập biên bản (KHIEU_NAI_DON_HANG_GUI.md, đợt 1).
+/* khieu-nai.js — Khối "Khiếu nại" trong hộp Chi tiết đơn + form lập biên bản (NGHIEP_VU.md mục 10.6).
  *
  * Chỉ hiện với đơn đã giao. Nhân viên gửi hàng (văn phòng nhận) lập biên bản khi đã xem ĐỦ video đóng hàng + video mở hàng
  * (trong 72 giờ kể từ lúc giao) VÀ vụ việc đã giải quyết bên ngoài: quản lý đã đồng ý, nhà xe nhận lỗi. Lập là chốt luôn —

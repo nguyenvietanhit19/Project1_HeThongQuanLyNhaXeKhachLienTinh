@@ -72,7 +72,7 @@ def diem_theo_chieu(chuyen: dict) -> list[dict]:
     điểm cuối đứng cuối.
 
     `tuyen_diem_don_tra.thu_tu` luôn lưu theo chiều xuôi; chuyến `nguoc` đi
-    theo `thu_tu` giảm dần (THAY_DOI_TUYEN_2_CHIEU.md mục 3). Mọi nơi cần
+    theo `thu_tu` giảm dần (DATABASE.md mục 2.4). Mọi nơi cần
     "điểm đầu / điểm cuối / điểm kế tiếp / điểm phía sau" phải lấy từ danh
     sách này, không tự giả định `thu_tu` tăng = hướng xe đi. Giá trị `thu_tu`
     gốc trong từng phần tử được giữ nguyên (dùng cho truy vấn SQL)."""
@@ -186,7 +186,7 @@ def danh_sach_chuyen_cua_toi(nguoi_dung_id: str) -> list[dict]:
 
 def thong_ke_cua_toi(nguoi_dung_id: str, tu_ngay, den_ngay) -> dict:
     """UC-39 — phụ xe chỉ xem thống kê các chuyến của xe mình (mục 8.2/8.7
-    'switch theo actor' trong UML_DIAGRAMS.md AD_UC39_ThongKe). `den_ngay`
+    'switch theo actor' trong UML_DIAGRAMS.md AD_UC31_ThongKe). `den_ngay`
     là mốc loại trừ (exclusive) — Route cộng thêm 1 ngày trước khi gọi
     xuống đây để bao trọn ngày kết thúc theo lựa chọn của người dùng."""
     if tu_ngay >= den_ngay:
@@ -374,7 +374,7 @@ def xac_nhan_toi_diem(chuyen_id: str, diem_don_tra_id: str, nguoi_dung_id: str) 
 def bao_su_co(chuyen_id: str, loai_su_co: str, ly_do: str, nguoi_dung_id: str, gio_bat_dau: datetime | None = None) -> None:
     """UC-17. Phụ xe chỉ báo khi xe KHÔNG tự đi tiếp được (chốt 30/11/2026 — sự cố nhỏ sửa được tại chỗ thì không báo, có thể "Báo trễ").
     Chọn nguyên nhân theo thông tin tài xế; `gio_bat_dau` = xe dừng từ lúc (mặc định lúc báo, chỉnh lùi được, không sớm hơn lúc xuất
-    phát) — mốc tính 3 tiếng để điều độ viên được hoàn 100% với lỗi nhà xe."""
+    phát) — mốc tính 2 tiếng để khách được hủy vé nhận hoàn 100% với lỗi nhà xe (phụ xe / quầy vé thao tác, chốt 07/12/2026)."""
     if loai_su_co not in LOAI_SU_CO_HOP_LE:
         raise GiaTriLoi("Nguyên nhân sự cố không hợp lệ")
     if not ly_do.strip():
@@ -475,7 +475,7 @@ def xe_da_sua_xong(chuyen_id: str, nguoi_dung_id: str) -> None:
 
 def _bao_dieu_do_vien_su_co(chuyen: dict, loai_su_co: str, ly_do: str) -> None:
     """UC-17 bước 4 (mục 8.2 điểm 7): điều độ viên nhận cảnh báo ngay. Người nhận là điều độ viên
-    phụ trách TUYẾN của chuyến (cả chiều đi lẫn chiều về cùng một người, DIEU_DO_VIEN_THEO_TUYEN_DE_XUAT.md);
+    phụ trách TUYẾN của chuyến (cả chiều đi lẫn chiều về cùng một người, NGHIEP_VU.md mục 8.6);
     tuyến chưa có ai phụ trách thì báo toàn bộ điều độ viên đang hoạt động, và không có điều độ viên nào
     thì báo quản lý — để cảnh báo không bị bỏ sót. Sự cố đã được ghi (commit) nên lỗi gửi thông báo chỉ
     ghi log, không làm hỏng thao tác."""

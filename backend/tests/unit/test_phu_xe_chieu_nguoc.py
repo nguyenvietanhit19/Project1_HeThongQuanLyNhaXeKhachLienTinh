@@ -1,4 +1,4 @@
-"""Unit test phần phụ xe cho chuyến chạy NGƯỢC (THAY_DOI_TUYEN_2_CHIEU.md mục 4.2/4.4).
+"""Unit test phần phụ xe cho chuyến chạy NGƯỢC (DATABASE.md mục 2.4).
 
 Tuyến d1 -> d2 -> d3 -> d4 (thu_tu 1..4 theo chiều xuôi). Chuyến `xuoi` đi
 d1..d4; chuyến `nguoc` đi d4, d3, d2, d1 — điểm xuất phát là d4, điểm cuối là d1.

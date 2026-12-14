@@ -2,7 +2,7 @@
 mỏng: nhận request, gọi service, trả response (ARCHITECTURE.md mục 2).
 
 CHỈ quan_ly_nhan_su (UC-49, UC-51): từ 6/11/2026 quan_ly không còn làm hồ sơ tài xế / phụ xe và cho nghỉ việc
-(NGHIEP_VU.md mục 8.9; KE_HOACH_PHAN_QUYEN_QUAN_LY.md) — khác quan_ly.py (router đó khóa cứng vai_tro = quan_ly).
+(NGHIEP_VU.md mục 8.9, tách quyền chốt 6/11/2026) — khác quan_ly.py (router đó khóa cứng vai_tro = quan_ly).
 """
 
 from typing import Annotated

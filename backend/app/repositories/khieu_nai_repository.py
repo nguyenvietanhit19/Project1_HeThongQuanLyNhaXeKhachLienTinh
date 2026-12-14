@@ -1,4 +1,4 @@
-"""Raw SQL Repository cho khieu_nai_don_hang + lich_su_khieu_nai_don — KHIEU_NAI_DON_HANG_GUI.md.
+"""Raw SQL Repository cho khieu_nai_don_hang + lich_su_khieu_nai_don — NGHIEP_VU.md mục 10.6.
 
 Không chứa logic nghiệp vụ (thuộc services/khieu_nai_service.py). Mọi bước đổi trạng thái đặt điều kiện trạng thái NGAY TRONG câu UPDATE
 (2 người cùng bấm thì chỉ 1 người thành công, người còn lại nhận None) và ghi nhật ký trong CÙNG 1 transaction.

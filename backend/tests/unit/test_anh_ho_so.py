@@ -1,4 +1,4 @@
-"""Unit test lưu ảnh hồ sơ nhân sự bằng Cloudinary (UC-49, KE_HOACH_CLOUDINARY.md): kiểm tra file tải lên, thứ tự
+"""Unit test lưu ảnh hồ sơ nhân sự bằng Cloudinary (UC-49, ARCHITECTURE.md mục 1, dòng File/ảnh): kiểm tra file tải lên, thứ tự
 tải -> lưu DB -> xóa ảnh cũ, thư mục theo môi trường, hàm repository trả ảnh cũ. Cloudinary và DB đều được giả lập."""
 
 import importlib

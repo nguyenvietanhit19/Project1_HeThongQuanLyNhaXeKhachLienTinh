@@ -1,7 +1,15 @@
-Giao diện khách hàng: tra cứu chuyến, đặt vé online, xem lịch sử vé (`NGHIEP_VU.md` mục 8.1). HTML/CSS/JS tĩnh, chưa cần framework — xem `ARCHITECTURE.md` mục 3.
+Giao diện khách hàng (`NGHIEP_VU.md` mục 8.1). HTML/CSS/JS tĩnh, không framework — xem `ARCHITECTURE.md` mục 3.
 
-- **Trang chủ công khai** nằm ở `frontend/index.html` (đường dẫn gốc `/` khi deploy) — ô tìm chuyến (điểm đi, điểm đến, ngày); bấm "Tìm chuyến" chuyển sang trang kết quả. CSS/JS riêng: `trang-chu.css`, `trang-chu.js` (tiền tố class `.tc-*`). Đường dẫn cũ `/?di=…&den=…&ngay=…` tự chuyển sang trang kết quả.
-- **Trang kết quả tìm chuyến** `tim-chuyen.html?di=KV001&den=KV005&ngay=2026-10-08` (UC-04, không cần đăng nhập): ô tìm sửa hành trình tại chỗ, thanh chọn ngày, bộ lọc (khung giờ, loại xe, còn ghế), sắp xếp, thẻ chuyến; chọn chuyến → cửa sổ sơ đồ ghế + đặt vé. CSS/JS: `tim-chuyen.css` (tiền tố `.tk-*`), `tim-chuyen.js`.
-- Mã dùng chung giữa trang chủ và trang kết quả: `tien-ich-ngay.js` (ngày giờ giờ Việt Nam, định dạng tiền), `o-tim-kiem.js` (ô chọn điểm đi/đến, ngày dd/mm/yyyy, đổi chiều; mỗi trang tự định nghĩa `thucHienTim`), `dat-ve.js` (cửa sổ sơ đồ ghế + các bước đặt vé + thanh toán; trang chủ chỉ dùng để mở lại lượt đặt từ giỏ hàng `?tiep-tuc=MÃ`).
-- `dang-nhap.html`, `dang-ky.html`, `quen-mat-khau.html` + `auth.css` (tiền tố `.kh-*`): UC-01/02/03.
-- `khung-trang.js` (thanh trên + footer + tiện ích dùng chung), `ho-so.js` (cửa sổ "Tài khoản của tôi": xem/sửa họ tên, số điện thoại, đổi mật khẩu, đăng xuất — mở ngay tại trang, không có trang riêng).
+**Trang**
+- **Trang chủ** `frontend/index.html` (đường dẫn `/`): ô tìm chuyến (điểm đi, điểm đến, ngày) và mục **Tuyến đường phổ biến** (thẻ do quản lý cấu hình, bấm là tìm luôn chặng đó). CSS/JS: `trang-chu.css`, `trang-chu.js` (tiền tố `.tc-*`). Đường dẫn cũ `/?di=…&den=…&ngay=…` tự chuyển sang trang kết quả.
+- `tim-chuyen.html?di=KV001&den=KV005&ngay=2026-10-08` (UC-04, không cần đăng nhập): sửa hành trình tại chỗ, thanh chọn ngày, bộ lọc, sắp xếp; chọn chuyến → sơ đồ ghế + đặt vé (UC-05). CSS/JS: `tim-chuyen.css` (`.tk-*`), `tim-chuyen.js`.
+- `ve-cua-toi.html` (Booking): vé sắp đi / đã đi / đã hủy, chi tiết lượt đặt, hủy vé. JS/CSS: `booking.js`, `booking.css`.
+- `thong-bao.html`: thông báo của khách. `thong-bao.js`, `thong-bao.css`.
+- `tra-cuu-don.html?ma=…`: tra cứu hành trình đơn gửi hàng (mở bằng QR trên biên nhận / nhãn), công khai, không hiện tên / SĐT / cước.
+- `ket-qua-thanh-toan.html`: kết quả sau khi thanh toán VNPay. `cong-thanh-toan-gia.html`: cổng VNPay giả lập để demo (dùng khi `VNPAY_CHE_DO = gia_lap`). CSS: `thanh-toan.css`.
+- `dang-nhap.html`, `dang-ky.html`, `quen-mat-khau.html` + `auth.css` (`.kh-*`), `otp-input.js`: UC-01/02/03.
+
+**Mã dùng chung**
+- `khung-trang.js`: thanh trên (có popup hotline) + footer + tiện ích chung; `ho-so.js`: cửa sổ "Tài khoản của tôi" (sửa họ tên, SĐT, đổi mật khẩu, đăng xuất).
+- `tien-ich-ngay.js` (ngày giờ Việt Nam, định dạng tiền), `o-tim-kiem.js` (ô chọn điểm đi / đến, ngày, đổi chiều; mỗi trang tự định nghĩa `thucHienTim`), `dat-ve.js` (sơ đồ ghế, các bước đặt vé, thanh toán; trang chủ dùng để mở lại lượt đặt từ giỏ hàng `?tiep-tuc=MÃ`).
+- Ở `frontend/shared/`: `api-client.js`, `hotline.js` (hotline chung do quản lý sửa, phần tử `[data-hotline]` tự cập nhật), `so-dien-thoai.js`, `thoi-gian-thuc.js` (WebSocket), `hanh-trinh-don.js|css`, `design-tokens.css`.
