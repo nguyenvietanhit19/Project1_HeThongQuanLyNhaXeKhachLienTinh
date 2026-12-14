@@ -1,4 +1,4 @@
-"""Phân công điều độ viên phụ trách tuyến — DIEU_DO_VIEN_THEO_TUYEN_DE_XUAT.md mục 3.2, NGHIEP_VU.md mục 2.
+"""Phân công điều độ viên phụ trách tuyến — DATABASE.md mục 2.6, NGHIEP_VU.md mục 2.
 
 Quản lý chọn điều độ viên cho từng tuyến ở trang Tuyến (quan hệ nhiều–nhiều: 1 tuyến nhiều điều độ viên để chia ca, 1 điều độ viên
 nhiều tuyến). Tuyến chưa có ai phụ trách không bị chặn gì — giao diện chỉ hiện nhãn cảnh báo, quản lý tạm xử lý thay.

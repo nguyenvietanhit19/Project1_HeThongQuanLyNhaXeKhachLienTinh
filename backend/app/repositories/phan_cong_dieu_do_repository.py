@@ -1,5 +1,5 @@
 """Raw SQL cho phân công điều độ viên phụ trách tuyến — bảng dieu_do_vien_tuyen (DATABASE.md mục 2.x,
-DIEU_DO_VIEN_THEO_TUYEN_DE_XUAT.md). Không chứa quy tắc nghiệp vụ — việc đó thuộc services/phan_cong_dieu_do_service.py.
+DATABASE.md mục 2.6). Không chứa quy tắc nghiệp vụ — việc đó thuộc services/phan_cong_dieu_do_service.py.
 
 Chỉ tính điều độ viên ĐANG HOẠT ĐỘNG là người phụ trách: tài khoản bị khóa vẫn còn dòng phân công nhưng bị bỏ qua ở mọi truy vấn đọc.
 """

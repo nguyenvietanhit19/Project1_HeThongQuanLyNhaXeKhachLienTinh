@@ -1,4 +1,4 @@
-"""Unit test mã nhân viên (KE_HOACH_MA_NHAN_VIEN.md): hàm dựng mã (utils/ma_tu_sinh.py) và hàm cấp mã
+"""Unit test mã nhân viên (DATABASE.md mục 10.2): hàm dựng mã (utils/ma_tu_sinh.py) và hàm cấp mã
 (repositories/ma_repository.py) — không cần DB, cursor giả."""
 
 import re

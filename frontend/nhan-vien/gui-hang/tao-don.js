@@ -318,7 +318,7 @@ async function xacNhanTaoDon() {
 }
 
 // ====================================================================
-// Đơn đang tạo dở khi tải lại trang (chống tạo trùng — KE_HOACH_SUA_GUI_HANG.md B2)
+// Đơn đang tạo dở khi tải lại trang (chống tạo trùng — NGHIEP_VU_GUI_HANG.md mục 5.1)
 // Khóa chống trùng chỉ nằm trong bộ nhớ thì F5 lúc đang chờ phản hồi sẽ mất khóa: nhập lại → đơn thứ 2.
 // sessionStorage giữ theo từng tab nên 2 tab không đè đơn của nhau.
 // ====================================================================

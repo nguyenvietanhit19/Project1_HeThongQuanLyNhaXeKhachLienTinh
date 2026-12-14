@@ -1,5 +1,5 @@
 /*
- * Phân công điều độ viên phụ trách tuyến — dùng ở trang Tuyến của Quản lý (DIEU_DO_VIEN_THEO_TUYEN_DE_XUAT.md mục 3.2).
+ * Phân công điều độ viên phụ trách tuyến — dùng ở trang Tuyến của Quản lý (DATABASE.md mục 2.6).
  * Mỗi thẻ tuyến hiện tên các điều độ viên phụ trách (hoặc nhãn "Chưa có điều độ viên") kèm nút "Phân công" mở hộp tích chọn.
  * API: GET /quan-ly/phan-cong-dieu-do, GET /quan-ly/dieu-do-vien, PUT /quan-ly/phan-cong-dieu-do/{tuyen_id} (thay cả danh sách).
  * Cần nạp SAU api-client.js; CSS ở phan-cong-dieu-do.css cùng thư mục.

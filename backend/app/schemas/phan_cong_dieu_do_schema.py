@@ -1,4 +1,4 @@
-"""Pydantic schemas cho phân công điều độ viên phụ trách tuyến — DIEU_DO_VIEN_THEO_TUYEN_DE_XUAT.md mục 3.2."""
+"""Pydantic schemas cho phân công điều độ viên phụ trách tuyến — DATABASE.md mục 2.6."""
 
 from uuid import UUID
 

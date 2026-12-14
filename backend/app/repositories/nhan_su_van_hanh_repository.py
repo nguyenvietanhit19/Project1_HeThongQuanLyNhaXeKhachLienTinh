@@ -223,7 +223,7 @@ def tim_ho_so_day_du(nhan_su_id: str) -> dict | None:
     (DATABASE.md mục 9, "Phân quyền đọc hồ sơ nhân sự").
 
     `ma` = mã nhân viên: tài xế lấy mã của hồ sơ (TX...), phụ xe không có mã riêng nên lấy mã của tài khoản
-    liên kết (PX...) — KE_HOACH_MA_NHAN_VIEN.md mục 3.2."""
+    liên kết (PX...) — DATABASE.md mục 10.2."""
     conn = get_connection()
     try:
         with conn.cursor() as cur:

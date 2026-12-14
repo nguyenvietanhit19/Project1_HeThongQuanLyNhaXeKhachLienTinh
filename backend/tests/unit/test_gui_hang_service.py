@@ -933,7 +933,7 @@ def test_doi_soat_tien_cong_tong_tien_hoan():
 
 
 # ---------------------------------------------------------------------
-# Thống kê chia theo giờ / ngày / tháng (KE_HOACH_SUA_GUI_HANG.md mục 10)
+# Thống kê chia theo giờ / ngày / tháng (NGHIEP_VU_GUI_HANG.md mục 8.6, UC-39)
 # ---------------------------------------------------------------------
 
 def test_thong_ke_phan_bo_truyen_xuong_repo():
@@ -1004,7 +1004,7 @@ def test_thong_ke_chuoi_diem_khong_ton_tai():
 
 
 # ---------------------------------------------------------------------
-# Hủy đơn tại văn phòng gửi (KE_HOACH_SUA_GUI_HANG.md mục 6)
+# Hủy đơn tại văn phòng gửi (NGHIEP_VU_GUI_HANG.md mục 5.4, UC-54)
 # ---------------------------------------------------------------------
 
 def _don_huy(trang_thai="cho_van_chuyen", gui=None, **them):

@@ -109,7 +109,7 @@ class SuaThongTinLienHeRequest(BaseModel):
 
 
 # ---------------------------------------------------------
-# 3c. Schema Hủy đơn tại văn phòng gửi (KE_HOACH_SUA_GUI_HANG.md mục 6)
+# 3c. Schema Hủy đơn tại văn phòng gửi (NGHIEP_VU_GUI_HANG.md mục 5.4, UC-54)
 # ---------------------------------------------------------
 class HuyDonRequest(BaseModel):
     """Hủy = trả lại kiện hàng cho người gửi khi hàng còn trong kho văn phòng gửi.
@@ -262,7 +262,7 @@ class DonHangResponse(BaseModel):
     da_thong_bao_nguoi_nhan: bool = False
     co_canh_bao_cho_lau: bool = False
     so_lan_chinh_sua: int = 0
-    trang_thai_khieu_nai: str | None = None  # 'cho_chi' / 'hoan_tat' khi đơn có biên bản khiếu nại (KHIEU_NAI_DON_HANG_GUI.md)
+    trang_thai_khieu_nai: str | None = None  # 'cho_chi' / 'hoan_tat' khi đơn có biên bản khiếu nại (NGHIEP_VU.md mục 10.6)
 
     # Thông tin chuyến đang chở (chỉ có khi đơn đã lên xe) — màn "Hàng sắp đến"
     ma_chuyen: str | None = None

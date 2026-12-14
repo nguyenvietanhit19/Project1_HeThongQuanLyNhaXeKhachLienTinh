@@ -517,7 +517,7 @@ def test_mo_khoa_khong_tra_bien_che_khong_thong_bao(khoa_gia_lap):
 
 
 # =========================================================
-# Mã nhân viên (KE_HOACH_MA_NHAN_VIEN.md)
+# Mã nhân viên (DATABASE.md mục 10.2)
 # =========================================================
 @pytest.mark.parametrize(
     "vai_tro, ma_mong_doi",

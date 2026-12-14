@@ -1,4 +1,4 @@
-"""Kiểm tra file ảnh tải lên (ảnh hồ sơ, ảnh giấy tờ nhân sự) — KE_HOACH_CLOUDINARY.md, quyết định 4.
+"""Kiểm tra file ảnh tải lên (ảnh hồ sơ, ảnh giấy tờ nhân sự) — ARCHITECTURE.md mục 1, dòng File/ảnh.
 
 Quy tắc: tối đa 5MB, chỉ JPEG / PNG / WebP, xác định theo NỘI DUNG THẬT của file (chữ ký đầu file, "magic bytes") chứ
 không tin đuôi file hay Content-Type do client tự khai (kẻ xấu đổi tên `virus.exe` thành `anh.jpg` rất dễ).

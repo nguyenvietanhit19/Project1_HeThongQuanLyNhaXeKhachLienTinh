@@ -335,7 +335,7 @@ def cap_nhat_chat_hang_len_chuyen(don_hang_id: str, chuyen_id: str, nguoi_dung_i
 def huy_don(
     don_hang_id: str, nhan_vien_id: str, van_phong_gui_id: str, ly_do: str, ghi_chu: str | None
 ) -> dict | None:
-    """Hủy đơn tại văn phòng gửi (KE_HOACH_SUA_GUI_HANG.md mục 6).
+    """Hủy đơn tại văn phòng gửi (NGHIEP_VU_GUI_HANG.md mục 5.4, UC-54).
 
     Điều kiện nằm ngay trong UPDATE (cùng kiểu chất hàng UC-26): phụ xe vừa chất đơn lên xe,
     hoặc nhân viên khác vừa hủy, thì UPDATE không khớp dòng nào → trả None.
@@ -732,7 +732,7 @@ def tim_chuyen_xe_theo_id(chuyen_id: str) -> dict | None:
 def lay_danh_sach_cho_xep_xe(tuyen_id: str, chuyen_id: str | None = None) -> list[dict]:
     """UC-26: Lấy các đơn hàng đang chờ chất lên xe tại tuyến này.
 
-    Nếu có chuyen_id, chỉ lấy các đơn CÙNG CHIỀU với chuyến xe (mục 10.2 & THAY_DOI_TUYEN_2_CHIEU.md).
+    Nếu có chuyen_id, chỉ lấy các đơn CÙNG CHIỀU với chuyến xe (mục 10.2 & DATABASE.md mục 2.4).
     """
     conn = get_connection()
     try:
@@ -1247,7 +1247,7 @@ def thong_ke_hang_tai_diem(diem_id: str | None, tu_ngay: date, den_ngay: date) -
                                        AND ngay_giao - thoi_gian_den_diem_nhan <= interval '7 days') AS so_don_giao_trong_7_ngay,
                     -- Chất lượng: đơn tiếp nhận trong kỳ phải sửa thông tin
                     count(*) FILTER (WHERE la_gui AND tao_trong_ky AND bi_sua) AS so_don_bi_sua,
-                    -- Biên bản khiếu nại hàng thiếu/hỏng lập trong kỳ tại văn phòng NHẬN (KHIEU_NAI_DON_HANG_GUI.md):
+                    -- Biên bản khiếu nại hàng thiếu/hỏng lập trong kỳ tại văn phòng NHẬN (NGHIEP_VU.md mục 10.6):
                     -- tiền bồi hoàn do kế toán chuyển khoản nên chỉ để xem, KHÔNG trừ vào két quầy
                     (SELECT count(*) FROM khieu_nai_don_hang k JOIN d dd ON dd.id = k.don_hang_id
                       WHERE dd.la_nhan AND (k.thoi_gian_lap AT TIME ZONE '{MUI_GIO_VN}')::date BETWEEN %(tu)s::date AND %(den)s::date)

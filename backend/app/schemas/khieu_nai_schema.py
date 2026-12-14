@@ -1,4 +1,4 @@
-"""Schema Pydantic cho khiếu nại hàng thiếu / hỏng bên trong kiện — KHIEU_NAI_DON_HANG_GUI.md."""
+"""Schema Pydantic cho khiếu nại hàng thiếu / hỏng bên trong kiện — NGHIEP_VU.md mục 10.6."""
 
 from datetime import datetime
 from typing import Annotated, Literal

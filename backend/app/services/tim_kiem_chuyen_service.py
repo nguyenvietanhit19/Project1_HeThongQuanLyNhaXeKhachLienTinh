@@ -29,7 +29,7 @@ def chon_gia_goc(dong_gia: list[dict], chieu: str, khu_vuc_di: str, khu_vuc_den:
     có thể rỗng nếu bộ đó không có giá cặp này). Bộ áp dụng cho ngày đi = bộ có `ngay` nằm trong khoảng của nó (các bộ
     của 1 tuyến nối liền, không chồng). Không có bộ nào bao ngày đó, hoặc bộ đó thiếu cặp → None.
 
-    Giá lưu theo thứ tự CHIỀU ĐI, dùng chung 2 chiều (THAY_DOI_TUYEN_2_CHIEU.md mục 3) → chuyến về phải đảo cặp
+    Giá lưu theo thứ tự CHIỀU ĐI, dùng chung 2 chiều (DATABASE.md mục 2.5) → chuyến về phải đảo cặp
     đi/đến trước khi so.
     """
     cap = (khu_vuc_di, khu_vuc_den) if chieu == "xuoi" else (khu_vuc_den, khu_vuc_di)

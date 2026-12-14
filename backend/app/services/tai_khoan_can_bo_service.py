@@ -38,7 +38,7 @@ MAT_KHAU_MAC_DINH = "12345678"
 # ---------------------------------------------------------
 _VAI_TRO_VAN_HANH = ("phu_xe", "nhan_vien_quay_ve", "nhan_vien_gui_hang", "dieu_do_vien")
 
-# Từ 6/11/2026 hai bên TÁCH HẲN (KE_HOACH_PHAN_QUYEN_QUAN_LY.md): quan_ly_nhan_su lo 4 vai trò vận hành, quan_ly chỉ lo 3 vai trò cấp
+# Từ 6/11/2026 hai bên TÁCH HẲN (NGHIEP_VU.md mục 8.9): quan_ly_nhan_su lo 4 vai trò vận hành, quan_ly chỉ lo 3 vai trò cấp
 # cao (ke_toan, quan_ly, quan_ly_nhan_su) — bên này không tạo / khóa / xem vai trò của bên kia.
 _VAI_TRO_CAP_CAO = ("ke_toan", "quan_ly", "quan_ly_nhan_su")
 
@@ -164,7 +164,7 @@ def danh_sach_van_phong() -> list[dict]:
 
 
 # ---------------------------------------------------------
-# UC-37: khóa / mở khóa tài khoản cán bộ (KE_HOACH_UC37 bước 3)
+# UC-37: khóa / mở khóa tài khoản cán bộ (NGHIEP_VU.md UC-37)
 # ---------------------------------------------------------
 # Quy tắc bậc: gốc > (quan_ly thường = ke_toan) > quan_ly_nhan_su > 4 vai trò vận hành.
 # Chỉ khóa / mở khóa được bậc THẤP HƠN mình. Khóa và mở khóa dùng chung bảng này.
@@ -239,7 +239,7 @@ def mo_khoa_tai_khoan(actor_id: str, actor_vai_tro: str, muc_tieu_id: str, ly_do
 
 
 # ---------------------------------------------------------
-# Đổi văn phòng của cán bộ — nhánh kèm UC-36 (NGHIEP_VU.md; KE_HOACH_DOI_VAN_PHONG.md)
+# Đổi văn phòng của cán bộ — nhánh kèm UC-36 (NGHIEP_VU.md mục 12)
 # ---------------------------------------------------------
 def doi_van_phong(actor_id: str, actor_vai_tro: str, muc_tieu_id: str, van_phong_id: str, ly_do: str) -> dict:
     """Quyền: CHỈ quan_ly_nhan_su (quan_ly không còn làm từ 6/11/2026); đối tượng: quầy vé / gửi hàng. Thứ tự: quyền -> tài khoản ->

@@ -1,4 +1,4 @@
-"""Unit test mã nhân viên ở hồ sơ nhân sự (UC-49) — KE_HOACH_MA_NHAN_VIEN.md mục 3.2.
+"""Unit test mã nhân viên ở hồ sơ nhân sự (UC-49) — DATABASE.md mục 10.2.
 
 Tài xế: hồ sơ có mã riêng TX... (cấp trong cùng transaction khi tạo). Phụ xe: hồ sơ KHÔNG có mã riêng, lấy mã của
 tài khoản liên kết. Repository dùng kết nối giả, không cần DB."""

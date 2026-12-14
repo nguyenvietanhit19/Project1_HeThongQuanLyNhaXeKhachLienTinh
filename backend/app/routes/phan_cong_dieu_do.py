@@ -1,4 +1,4 @@
-"""Phân công điều độ viên phụ trách tuyến (trang Tuyến của quản lý) — DIEU_DO_VIEN_THEO_TUYEN_DE_XUAT.md mục 3.2. Route chỉ mỏng:
+"""Phân công điều độ viên phụ trách tuyến (trang Tuyến của quản lý) — DATABASE.md mục 2.6. Route chỉ mỏng:
 nhận request, gọi service, trả response (ARCHITECTURE.md mục 2). Chỉ `quan_ly` gọi được — tuyến là danh mục của quản lý."""
 
 from uuid import UUID
