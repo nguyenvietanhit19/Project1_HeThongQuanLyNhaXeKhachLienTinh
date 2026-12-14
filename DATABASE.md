@@ -52,7 +52,7 @@ Số lần vi phạm no-show **không lưu thành cột đếm riêng** (mục 7
 
 ### 1.3. `ho_so_can_bo_diem` (con dùng chung — `nhan_vien_quay_ve`, `nhan_vien_gui_hang`)
 
-Cả 2 vai trò chỉ cần thêm đúng 1 thông tin giống nhau: văn phòng phụ trách hiện tại (chọn lúc tạo tài khoản, đổi được khi điều chuyển — nhánh kèm theo UC-36 `NGHIEP_VU.md`; mỗi cán bộ đúng 1 dòng nên đổi là `UPDATE`) — gộp chung 1 bảng con, phân biệt qua `nguoi_dung.vai_tro`. **`dieu_do_vien` không còn gắn văn phòng** (phụ trách theo tuyến — nhóm đã duyệt, xem `DIEU_DO_VIEN_THEO_TUYEN_DE_XUAT.md`) nên không có dòng nào ở bảng này; UC-36 chặn việc gán văn phòng cho vai trò này.
+Cả 2 vai trò chỉ cần thêm đúng 1 thông tin giống nhau: văn phòng phụ trách hiện tại (chọn lúc tạo tài khoản, đổi được khi điều chuyển — nhánh kèm theo UC-36 `NGHIEP_VU.md`; mỗi cán bộ đúng 1 dòng nên đổi là `UPDATE`) — gộp chung 1 bảng con, phân biệt qua `nguoi_dung.vai_tro`. **`dieu_do_vien` không còn gắn văn phòng** (phụ trách theo tuyến, `NGHIEP_VU.md` mục 8.6) nên không có dòng nào ở bảng này; UC-36 chặn việc gán văn phòng cho vai trò này.
 
 | Cột | Kiểu | Ghi chú |
 |---|---|---|
@@ -212,7 +212,7 @@ UNIQUE (`bo_gia_id`, `diem_di_id`, `diem_den_id`). **Bộ phải đủ mọi ch�
 
 ### 2.6. `dieu_do_vien_tuyen` (điều độ viên phụ trách tuyến)
 
-Quan hệ nhiều–nhiều giữa tài khoản `dieu_do_vien` và `tuyen` (`DIEU_DO_VIEN_THEO_TUYEN_DE_XUAT.md`). `quan_ly` phân công ở trang Tuyến; điều độ viên **không** có dòng nào ở `ho_so_can_bo_diem`.
+Quan hệ nhiều–nhiều giữa tài khoản `dieu_do_vien` và `tuyen` (`NGHIEP_VU.md` mục 8.6, UC-44). `quan_ly` phân công ở trang Tuyến; điều độ viên **không** có dòng nào ở `ho_so_can_bo_diem`.
 
 | Cột | Kiểu | Ghi chú |
 |---|---|---|
@@ -264,13 +264,13 @@ Danh mục loại xe — **`quan_ly` tự thêm/sửa tùy ý** (VD "Ghế ngồ
 | `xe_id` | UUID NULLABLE, FK → `xe(id)` | **Xe gốc** — quyết định biên chế tài xế/phụ xe (mục 3.2) và vị trí suy luận cho các chuyến sau (mục 3.3). **Không đổi** khi xe hỏng — xem `xe_thuc_te_id`. **`NULL`** = chuyến đã sinh sẵn từ lịch chạy định kỳ nhưng **chưa được gán xe cụ thể** (mục 3.5 `NGHIEP_VU.md`, UC-44) — vẫn bán vé bình thường dựa vào `loai_xe_id` bên dưới, biên chế tài xế/phụ xe và vị trí suy luận chỉ có ý nghĩa từ lúc gán xe. Nếu còn `NULL` khi tới đúng `gio_khoi_hanh` → job tự động bật `dang_hoan` (UC-44, mục 3.3) — không tự hủy |
 | `loai_xe_id` | UUID NOT NULL, FK → `loai_xe(id)` | Loại xe **cam kết** phục vụ chuyến này (copy từ `lich_chay_dinh_ky.loai_xe_id` lúc sinh chuyến) — dùng để hiển thị sơ đồ ghế + tính giá **ngay cả khi chưa gán `xe_id`** (mục 3.5 `NGHIEP_VU.md`). Khi gán `xe_id`, Service bắt buộc `xe.loai_xe_id = chuyen_xe.loai_xe_id` |
 | `lich_chay_dinh_ky_id` | UUID NULLABLE, FK → `lich_chay_dinh_ky(id)` | Lịch chạy định kỳ đã sinh ra chuyến này (mục 3.5) — `NULL` nếu chuyến được tạo cách khác (không bắt buộc phải qua lịch định kỳ, dự phòng cho các trường hợp đặc biệt) |
-| `chu_trinh_id` | UUID NULLABLE | **Chu trình** = chuyến đi + chuyến về của cùng 1 chu kỳ (cùng cặp lịch, ngày đi D; chuyến về chạy ngày D + `ngay_lech`): hai chuyến mang CHUNG giá trị này để điều độ viên gán xe cho cả chu trình (`DIEU_DO_VIEN_THEO_TUYEN_DE_XUAT.md`). Sinh cùng lúc ở UC-47 (sinh bù một chuyến thì nhận lại id của chuyến còn lại); `NULL` = chuyến không sinh từ lịch định kỳ. Index `(chu_trinh_id)` có điều kiện `IS NOT NULL`. Migration: `20261024_0910_chu_trinh_chuyen_xe.sql` |
+| `chu_trinh_id` | UUID NULLABLE | **Chu trình** = chuyến đi + chuyến về của cùng 1 chu kỳ (cùng cặp lịch, ngày đi D; chuyến về chạy ngày D + `ngay_lech`): hai chuyến mang CHUNG giá trị này để điều độ viên gán xe cho cả chu trình (`NGHIEP_VU.md` mục 8.6, UC-44). Sinh cùng lúc ở UC-47 (sinh bù một chuyến thì nhận lại id của chuyến còn lại); `NULL` = chuyến không sinh từ lịch định kỳ. Index `(chu_trinh_id)` có điều kiện `IS NOT NULL`. Migration: `20261024_0910_chu_trinh_chuyen_xe.sql` |
 | `xe_thuc_te_id` | UUID NULLABLE, FK → `xe(id)` | Phương tiện vật lý thực sự chạy chuyến này, nếu khác `xe_id` (mục 3.3 — đổi xe khi hỏng đột xuất). `NULL` = đúng xe gốc đang chạy. Ưu tiên cùng `loai_xe` với `xe_id` (khác loại chỉ cảnh báo, điều độ viên tự quyết — chốt 30/11/2026; Service trả cảnh báo, không chặn). Sự cố giữa đường: xe thay giữa đường cũng ghi vào đây (UC-19) |
 | `gio_khoi_hanh` | TIMESTAMPTZ NOT NULL | |
 | `he_so_ghe` | JSONB NOT NULL DEFAULT `{}` | Hệ số từng ghế **chốt lúc sinh chuyến** (copy từ `loai_xe.he_so_ghe`, đọc 1 lần cho cả lô sinh chuyến với `FOR SHARE`) — giá ghế = `gia_goc × he_so_gia × he_so_ghe[ma_ghe]` làm tròn 1 lần ở cuối |
 | `he_so_gia` | NUMERIC(4,2) NOT NULL DEFAULT 1.0, CHECK > 0 | Hệ số giá **chốt lúc sinh chuyến** (copy từ `lich_chay_dinh_ky.he_so_gia`) — giá vé = `gia_ve.gia_goc × he_so_gia`; sửa lịch sau đó không đổi giá chuyến đã sinh |
 | `trang_thai` | TEXT NOT NULL DEFAULT `'chua_khoi_hanh'`, CHECK IN (`chua_khoi_hanh`, `dang_chay`, `gap_su_co`, `hoan_thanh`, `da_huy`) | Không có trạng thái "hủy vì ít khách" **và không có trạng thái riêng cho "hoãn"** — chuyến luôn chạy (mục 1, mục 4); khi hoãn trước giờ chạy do hết xe thay thế (mục 3.3), chuyến vẫn ở `chua_khoi_hanh`, chỉ đổi `gio_khoi_hanh` + bật cờ `dang_hoan` dưới đây. `da_huy` **không dùng** cho hết xe thay thế trước giờ chạy, và **không dùng** cho `gap_su_co` do `loai_su_co = 'loi_nha_xe'` (luôn tìm được xe thay thế) — chỉ dùng cho (1) `gap_su_co` do `loai_su_co = 'loi_khach_quan'` khi điều độ viên xác nhận thực sự không thể tiếp tục, và (2) **từ 12/12/2026**: chuyến `chua_khoi_hanh` bị điều độ viên hủy trước giờ chạy do bất khả kháng (cột `huy_truoc_gio_chay_luc` bên dưới) |
-| `dang_hoan` | BOOLEAN NOT NULL DEFAULT false | `true` khi chuyến đang chờ tìm xe trước giờ khởi hành — 2 nguồn gốc dùng chung cờ này (mục 3.3): (a) xe đã gán (`xe_id` có giá trị) hỏng đột xuất, chưa tìm được xe thay thế kịp (lệch >30 phút, điều độ viên bật thủ công qua UC-20); (b) chưa từng gán được xe (`xe_id` vẫn `NULL`), tới đúng `gio_khoi_hanh` mà vẫn chưa có (job tự động bật qua UC-44 ⏱). Cả 2 đều mở quyền hủy nhận hoàn 100% cho vé `da_thanh_toan` (UC-41, ngoại lệ duy nhất). Tắt lại khi điều độ viên tìm được xe (gán `xe_id` nếu trường hợp (b), hoặc `xe_thuc_te_id` nếu trường hợp (a)) hoặc bấm "Bỏ hoãn". **Không dời `gio_khoi_hanh`** khi hoãn; lý do hoãn ở `ly_do_hoan` |
+| `dang_hoan` | BOOLEAN NOT NULL DEFAULT false | `true` khi chuyến đang chờ tìm xe trước giờ khởi hành — 2 nguồn gốc dùng chung cờ này (mục 3.3): (a) xe đã gán (`xe_id` có giá trị) hỏng đột xuất, chưa tìm được xe thay thế (điều độ viên bấm "Báo hoãn" qua UC-20); (b) chưa từng gán được xe (`xe_id` vẫn `NULL`), tới đúng `gio_khoi_hanh` mà vẫn chưa có (job tự động bật qua UC-44 ⏱). Cả 2 đều mở quyền hủy nhận hoàn 100% cho vé `da_thanh_toan` (UC-41, ngoại lệ duy nhất). Tắt lại khi điều độ viên tìm được xe (gán `xe_id` nếu trường hợp (b), hoặc `xe_thuc_te_id` nếu trường hợp (a)) hoặc bấm "Bỏ hoãn". **Không dời `gio_khoi_hanh`** khi hoãn; lý do hoãn ở `ly_do_hoan` |
 | `gio_xac_nhan_xuat_phat` | TIMESTAMPTZ NULLABLE | Giờ xe thực sự xuất phát: phụ xe bấm "Xuất phát" ở điểm đầu từ đúng `gio_khoi_hanh` (mục 8.2 điểm 2) |
 | `dang_di_chuyen` | BOOLEAN NOT NULL DEFAULT false | Chuyến `dang_chay` có 2 pha: **đang dừng** tại điểm (`false` — cho khách lên/xuống, chất/dỡ hàng) và **đang di chuyển** tới điểm kế tiếp (`true` — không lên/xuống/chất/dỡ được). Bật khi phụ xe bấm "Bắt đầu di chuyển" (kể cả lúc xuất phát), tắt khi xác nhận đến điểm kế tiếp hoặc chuyến `hoan_thanh`. Migration `20261011_0900` |
 | `gio_roi_diem` | TIMESTAMPTZ NULLABLE | Giờ xe rời điểm dừng gần nhất (chỉ có giá trị khi `dang_di_chuyen = true`) |
@@ -290,7 +290,7 @@ Danh mục loại xe — **`quan_ly` tự thêm/sửa tùy ý** (VD "Ghế ngồ
 
 **Sửa/xóa chuyến bởi `quan_ly`** (UC-48) chỉ khi chuyến còn "sạch": `xe_id IS NULL`, `trang_thai = 'chua_khoi_hanh'`, không có `ve` nào `giu_cho`/`da_thanh_toan` — kiểm tra ở Service. Sửa giờ chỉ đổi phần giờ, **giữ nguyên ngày** (tính theo giờ VN), giờ mới phải ở tương lai và không trùng (`loai_xe_id`, ngày, giờ) với chuyến khác.
 
-Ràng buộc "không trùng lịch", "đúng vị trí xe", "đúng tuyến cố định của xe" (mục 3.2/3.3) đều kiểm tra ở Service lúc `INSERT`/`UPDATE xe_id`, không phải constraint DB. Khác `loai_xe` khi gán `xe_id` / `xe_thuc_te_id` **không bị chặn** (khác loại chỉ cảnh báo, điều độ viên tự quyết — chốt 30/11/2026) — Service trả kèm cảnh báo `khac_loai`, giao diện hỏi lại trước khi chọn. **Xe thuê ngoài** (mục 3.3, khi hết xe dự phòng nội bộ) không cần cột/bảng riêng — chỉ là 1 bản ghi `xe` bình thường được điều độ viên thêm tạm vào hệ thống, đủ điều kiện `loai_xe`/vị trí như xe nội bộ.
+Ràng buộc "không trùng lịch", "đúng vị trí xe", "đúng tuyến cố định của xe" (mục 3.2/3.3) đều kiểm tra ở Service lúc `INSERT`/`UPDATE xe_id`, không phải constraint DB. Khác `loai_xe` khi gán `xe_id` / `xe_thuc_te_id` **không bị chặn** (khác loại chỉ cảnh báo, điều độ viên tự quyết — chốt 30/11/2026) — Service trả kèm cảnh báo `khac_loai`, giao diện hỏi lại trước khi chọn. Xe chạy thay chỉ chọn trong các xe đang có của nhà xe — điều độ viên không thêm xe (thêm xe là việc của `quan_ly`, UC-34); xe thuê / mượn ngoài, nếu có, được quản lý thêm như 1 bản ghi `xe` bình thường, không cần cột / bảng riêng.
 
 ### 3.4. `lich_su_diem_dung_chuyen`
 
@@ -572,7 +572,7 @@ Lưu vết báo cáo thất lạc/hư hỏng của phụ xe (UC-28) — nếu ch
 
 Không đổi `don_hang.trang_thai` — chỉ ghi nhận, không chặn UC-26/UC-27 (`NGHIEP_VU.md` mục 12, UC-28).
 
-### 5.3b. `khieu_nai_don_hang` + `lich_su_khieu_nai_don` *(bảng bổ sung — migration `20261209_1200`, đặc tả `KHIEU_NAI_DON_HANG_GUI.md`)*
+### 5.3b. `khieu_nai_don_hang` + `lich_su_khieu_nai_don` *(bảng bổ sung — migration `20261209_1200`, đặc tả `NGHIEP_VU.md` mục 10.6)*
 
 Biên bản khiếu nại hàng thiếu / hỏng **bên trong** kiện: nhân viên gửi hàng (văn phòng nhận) lập sau khi xem đủ video đóng hàng + mở hàng (trong 72 giờ từ `don_hang.ngay_giao`) **khi quản lý đã đồng ý bên ngoài và nhà xe nhận lỗi** — không có bước quản lý xác nhận trong hệ thống (migration `20261209_1500` bỏ bước này); kế toán chuyển khoản một khoản gộp. Không lưu file video.
 

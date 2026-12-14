@@ -15,7 +15,9 @@ cp backend/.env.example backend/.env
 Mở `backend/.env` vừa tạo ra, điền giá trị thật:
 - `JWT_SECRET`: gõ bừa 1 chuỗi dài ngẫu nhiên (không cần nhớ).
 - `BREVO_API_KEY`/`BREVO_SENDER_EMAIL`: để trống được nếu chưa cần test gửi email — hỏi trưởng nhóm nếu cần dùng tài khoản Brevo chung của dự án.
-- Các dòng còn lại giữ nguyên mặc định.
+- `VNPAY_CHE_DO`: để `gia_lap` (cổng thanh toán giả lập trong backend, không cần `VNPAY_TMN_CODE`/`VNPAY_HASH_SECRET`). Chỉ đổi sang `sandbox` khi cần thử VNPay thật, lúc đó phải điền 2 khóa sandbox.
+- `CLOUDINARY_URL`: để trống được — chỉ phần tải / xem ảnh (hồ sơ nhân sự, ảnh tuyến phổ biến) báo lỗi. Cần thử ảnh thì tự tạo tài khoản Cloudinary miễn phí, copy dòng "API Environment variable".
+- Các dòng còn lại (`DATABASE_URL` trỏ vào container `db`, `APP_ENV`, `CORS_ORIGINS`...) giữ nguyên mặc định.
 
 **Lỗi hay gặp: form frontend báo "Failed to fetch" dù backend đang chạy** — kiểm tra thanh địa chỉ trình duyệt đang mở `http://localhost:5500/...` hay `http://127.0.0.1:5500/...`. Với trình duyệt, `localhost` và `127.0.0.1` là **2 origin khác nhau** dù cùng trỏ về máy mình, nên phải khớp đúng với `CORS_ORIGINS` trong `.env` (mặc định đã liệt kê cả 2, nhưng nếu bạn tự sửa thì nhớ giữ cả 2). Sau khi sửa `.env` phải chạy `docker-compose up -d --force-recreate backend` — `docker-compose restart` **không** nạp lại `.env` mới.
 
@@ -31,6 +33,10 @@ docker-compose exec backend sh -c 'yoyo apply --database "$DATABASE_URL" ./migra
 *(Bọc trong `sh -c '...'` để bên trong container tự đọc biến `DATABASE_URL` từ `.env` nó đang có — chạy đúng trên cả PowerShell lẫn Bash. Nếu chỉ viết `--database "$DATABASE_URL"` trần, PowerShell/Bash ở máy bạn sẽ tìm biến đó trên chính máy bạn — không có, thành chuỗi rỗng, báo lỗi kết nối.)*
 
 Kiểm tra chạy đúng: mở trình duyệt vào `http://localhost:8000/docs` — thấy trang Swagger hiện ra là backend đã sống.
+
+Mở giao diện: trong VSCode mở thư mục repo, chuột phải `frontend/index.html` → **Open with Live Server** (trang chạy ở `http://127.0.0.1:5500`). `frontend/shared/api-client.js` tự gọi backend ở `http://localhost:8000` khi trang mở bằng localhost / 127.0.0.1, không cần sửa gì. Trang cán bộ: `http://127.0.0.1:5500/nhan-vien/dang-nhap.html`.
+
+Chạy unit test: `docker compose exec backend python -m pytest tests/unit -q`.
 
 ---
 
@@ -129,7 +135,7 @@ Trưởng nhóm (chủ repo) mặc định được phép bấm **"Merge without
 
 ### Nguyên tắc
 
-Mỗi thay đổi cấu trúc database (thêm bảng, thêm cột...) viết thành **1 file `.sql` mới** trong `backend/migrations/`, đặt tên theo thời điểm: `20260920_1000_tao_bang_chuyen_xe.sql`. Không tự tay vào database sửa trực tiếp — vì máy mỗi người + Supabase (production) là 3 nơi khác nhau, chỉ có cách này mới giữ chúng giống hệt nhau.
+Mỗi thay đổi cấu trúc database (thêm bảng, thêm cột...) viết thành **1 file `.sql` mới** trong `backend/migrations/`, đặt tên theo thời điểm: `20260920_1000_tao_bang_chuyen_xe.sql` (các file mới từ 12/12/2026 có thêm `..._tao_bang_chuyen_xe.rollback.sql` chứa lệnh hoàn tác — nên làm theo). Không tự tay vào database sửa trực tiếp — vì máy mỗi người + Supabase (production) là 3 nơi khác nhau, chỉ có cách này mới giữ chúng giống hệt nhau.
 
 ### Các bước
 
@@ -137,6 +143,7 @@ Mỗi thay đổi cấu trúc database (thêm bảng, thêm cột...) viết th�
 2. Tạo file mới trong `backend/migrations/`, viết câu `CREATE TABLE`/`ALTER TABLE` (xem file `20260917_0900_tao_bang_nguoi_dung.sql` làm mẫu).
 3. Chạy thử local: `docker-compose exec backend sh -c 'yoyo apply --database "$DATABASE_URL" ./migrations'` — chỉ file mới sẽ chạy, các file cũ được bỏ qua (yoyo tự nhớ đã chạy rồi).
 4. Commit + mở PR như bình thường.
+5. **Production không cần làm gì thêm**: sau khi merge vào `main`, Render build lại backend và lệnh khởi động trong `backend/Dockerfile` tự chạy `yoyo apply` lên Supabase. Không ai chạy migration tay trên Supabase.
 
 ### Quy tắc vàng: KHÔNG sửa lại file migration đã merge vào `main`
 

@@ -34,14 +34,17 @@ Tài liệu này ghi lại phong cách thiết kế cả nhóm thống nhất th
 | Pill/chip | Bo tròn hoàn toàn (`border-radius: 999px`) | `.pill`, `.pill--primary`, `.pill--dark`, `.pill--success` |
 | Card lớn | Bo góc ~24px, chỉ đổ bóng, không viền | `.card`, `.card--hero` |
 | Ghế trong sơ đồ chọn ghế | Ô tròn nhỏ, 3 trạng thái màu | `.seat--trong`, `.seat--da-chon`, `.seat--da-dat` |
+| Ô nhập | Bo góc, viền nhạt, focus đổi màu viền | `.input-field` |
+| Nút chính | Nền cam, chữ đậm — **rộng 100%** (dùng cho form dọc). Đặt cạnh ô nhập trên cùng 1 hàng thì phải ghi đè `width: auto` để không ép ô nhập | `.btn-primary` |
+| Chữ báo lỗi / thành công / liên kết | Cỡ nhỏ theo màu trạng thái | `.text-error`, `.text-success`, `.text-link` |
 
 ### Áp dụng đúng nghiệp vụ, không chỉ đẹp mắt
 
-3 trạng thái `.seat--*` map thẳng vào đúng khái niệm "còn trống / đã khóa / đã có người" ở `NGHIEP_VU.md` mục 6 (chống trùng ghế) — khi domain 2 (Khách hàng + Quầy vé) dựng sơ đồ ghế thật, dùng đúng 3 class này, không tự nghĩ màu khác.
+3 trạng thái `.seat--*` map vào khái niệm "còn trống / đang chọn / đã có người" ở `NGHIEP_VU.md` mục 6 (chống trùng ghế). **Thực tế (đối chiếu code 15/12/2026):** sơ đồ ghế của khách (`khach-hang/booking.css`, `tim-chuyen.css`) và quầy vé (`quay-ve/style.css`) dùng class riêng của từng trang, chưa trang nào dùng `.seat--*` — nhưng vẫn lấy màu từ biến `--color-*` ở trên.
 
 ## 4. Cách dùng trong trang HTML
 
-Mọi trang (cả `frontend/khach-hang/` và `frontend/nhan-vien/`) nhúng file dùng chung này **trước** CSS riêng của trang:
+Mọi trang (cả `frontend/khach-hang/` và `frontend/nhan-vien/`, hiện 46 trang HTML) đều nhúng file dùng chung này **trước** CSS riêng của trang:
 
 ```html
 <link rel="stylesheet" href="/shared/design-tokens.css">
@@ -60,4 +63,4 @@ Trong CSS riêng, luôn tham chiếu qua biến, không tự viết lại mã he
 
 ## 5. Khi cần đổi/thêm màu hoặc component mới
 
-Chỉ sửa đúng `frontend/shared/design-tokens.css` — file này do người 1 (trưởng nhóm) quản lý chung (giống `nav-*.js`/`api-client.js` đã bàn ở `CONTRIBUTING.md` mục 6), người khác cần thêm màu/component mới thì **thêm biến/class mới vào cuối file**, không sửa giá trị đã có nếu chưa hỏi cả nhóm — tránh 1 người đổi màu chủ đạo làm lệch giao diện của người khác đang code song song.
+Chỉ sửa đúng `frontend/shared/design-tokens.css` — file này do người 1 (trưởng nhóm) quản lý chung (các file dùng chung khác trong `frontend/shared/` xem `CONTRIBUTING.md` mục 4), người khác cần thêm màu/component mới thì **thêm biến/class mới vào cuối file**, không sửa giá trị đã có nếu chưa hỏi cả nhóm — tránh 1 người đổi màu chủ đạo làm lệch giao diện của người khác đang code song song.

@@ -4,9 +4,9 @@
 > - Phần gốc chép từ `NGHIEP_VU.md` (mục 2, 8.5, 10, 11, 12 — UC-23, 24, 25, 26, 27, 28, 39). **`NGHIEP_VU.md` không bị sửa**; mỗi mục ở đây ghi rõ nguồn.
 > - Phần bổ sung đã làm sau này, ký hiệu:
 >   - 🆕 **đã chốt** — nhóm đã đồng ý (hủy đơn, UC-54, chốt ngày 09/10/2026).
->   - ⏳ **đã có trong code, chờ nhóm xác nhận** — chưa có trong `NGHIEP_VU.md` (KE_HOACH_SUA_GUI_HANG.md, điểm D8).
+>   - ⏳ **đã có trong code, chờ nhóm xác nhận** — chưa có trong `NGHIEP_VU.md` (mục 9.2).
 >
-> Cơ sở dữ liệu: `DATABASE.md` mục 5. Tiến độ và kế hoạch code: `KE_HOACH_SUA_GUI_HANG.md`.
+> Cơ sở dữ liệu: `DATABASE.md` mục 5. Lịch sử thay đổi: `LICH_SU_THAY_DOI.md`.
 
 ---
 
@@ -151,7 +151,7 @@ Hỗ trợ tại quầy (đã có trong code): gợi ý tên khách quen theo S�
 - Mỗi lần sửa ghi **nhật ký** (trường nào, cũ → mới, ai sửa, lúc nào, lý do). Văn phòng còn lại nhận thông báo để gọi đúng số.
 - ⏳ **Đổi SĐT người nhận** = đổi người được báo và được giao hàng, nên **bắt buộc ghi lý do / căn cứ xác minh** (vd: người gửi gọi báo số mới). Đơn quay về **"cần gọi báo"** (đã báo cho số cũ không có nghĩa số mới đã được báo) và được nhắc lại sau 24 giờ theo mốc mới; lịch sử liên hệ cũ vẫn giữ nguyên. Văn phòng gửi đổi số khi hàng đã ở văn phòng nhận thì thông báo cho văn phòng nhận ghi rõ "gọi báo lại theo số mới". Chỉ sửa chính tả tên thì không cần lý do, không đổi tình trạng đã báo.
 
-### 5.6. Khiếu nại hàng thiếu / hỏng bên trong kiện *(chốt 09/12/2026, đặc tả `KHIEU_NAI_DON_HANG_GUI.md`)*
+### 5.6. Khiếu nại hàng thiếu / hỏng bên trong kiện *(chốt 09/12/2026, đặc tả `NGHIEP_VU.md` mục 10.6)*
 
 - Người nhận về mở hàng, thấy **thiếu số lượng bên trong** (đủ kiện) hoặc **hỏng hàng bên trong**, mang tới **văn phòng nhận** khiếu nại. Chỉ bao bì ngoài hỏng mà hàng bên trong ổn thì không có gì để khiếu nại.
 - **Điều kiện:** đơn đã giao, trong **72 giờ** kể từ lúc giao, và người nhận xuất trình **đủ cả video đóng hàng lẫn video mở hàng** có sẵn (không bổ sung sau). Thiếu video → **không lập biên bản**, nhân viên chỉ ghi một dòng "chưa đủ điều kiện" vào lịch sử đơn.
@@ -273,7 +273,7 @@ Hỗ trợ tại quầy (đã có trong code): gợi ý tên khách quen theo S�
 
 - **UC-26 Chất hàng lên xe**: chuyến chưa khởi hành/đang chạy, đang đứng tại điểm gửi. Phụ xe xem đơn chờ cùng tuyến, cùng chiều, tại điểm đang đứng (cũ trước), tự chọn đơn chất lên → gán chuyến, `da_len_xe`. Đơn không chọn giữ nguyên chờ chuyến sau.
 - **UC-27 Dỡ hàng**: xe tới đúng điểm nhận của đơn → xác nhận dỡ → `cho_lay`, ghi thời điểm tới (mốc tính 7/14 ngày), thông báo nhân viên văn phòng nhận gọi báo người nhận.
-- **UC-28 Báo thất lạc/hư hỏng — ĐÃ BỎ (12/12/2026, Vanh):** phụ xe không báo trên hệ thống nữa. Hàng thiếu / hỏng bên trong kiện do người nhận khiếu nại tại văn phòng nhận (mục 5.6, `KHIEU_NAI_DON_HANG_GUI.md`).
+- **UC-28 Báo thất lạc/hư hỏng — ĐÃ BỎ (12/12/2026, Vanh):** phụ xe không báo trên hệ thống nữa. Hàng thiếu / hỏng bên trong kiện do người nhận khiếu nại tại văn phòng nhận (mục 5.6, `NGHIEP_VU.md` mục 10.6).
 
 ### 8.6. UC-39. Xem thống kê (phần nhân viên gửi hàng)
 
@@ -327,7 +327,7 @@ Hỗ trợ tại quầy (đã có trong code): gợi ý tên khách quen theo S�
 | B13 | Ảnh hưởng phụ xe | Không phải sửa UC-26 |
 | B14 | Số UC | UC-54 |
 
-### 9.2. ⏳ Đã có trong code, chờ nhóm xác nhận (KE_HOACH D8)
+### 9.2. ⏳ Đã có trong code, chờ nhóm xác nhận
 
 | Điểm | Code đang làm | `NGHIEP_VU.md` đang ghi |
 |---|---|---|
